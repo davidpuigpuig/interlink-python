@@ -96,7 +96,7 @@ dialog::backdrop { background: #03071499; }
   body { display: flex; flex-direction: column; height: auto; overflow: visible; }
   #stage { position: sticky; top: 0; height: 48vh; margin: -10px -10px 0; flex: none; z-index: 2; background: var(--space); }
   #timeline { order: 1; } #inspector { order: 2; } #setup { order: 3; } #code { order: 4; align-self: flex-end; padding: 4px; }
-  #timeline .controls { flex-wrap: wrap; } #satellites, #windows { max-height: 260px; }
+  #timeline .controls { flex-wrap: wrap; } #satellites, #windows { max-height: 260px; } .panel section.grow { flex: none; }
   #welcome { left: 50%; width: 90%; }
   dialog { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
