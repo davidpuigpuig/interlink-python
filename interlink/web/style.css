@@ -61,6 +61,8 @@ dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: spa
 #route:not(:empty) { max-height: 190px; overflow-y: auto; margin: 0 -6px; } #route li p { padding: 4px 6px; } #route strong { color: var(--route); }
 #code { grid-area: code; justify-self: end; z-index: 1; text-shadow: 0 0 4px var(--space); }
 a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
+#downloads { display: flex; flex-wrap: wrap; gap: 2px 14px; } #downloads h3 { width: 100%; margin: 0; font-size: 13px; font-weight: 650; }
+#downloads button { font-size: 13px; font-weight: 400; padding: 0; }
 #clock, #open-links { white-space: nowrap; }
 #clock { font-size: 16px; font-weight: 650; }
 /* The slider spans the bars plus half a handle on each side, so the handle centre is always on the white line. */

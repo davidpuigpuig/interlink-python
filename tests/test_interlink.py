@@ -1,3 +1,4 @@
+import csv
 import json
 import urllib.error
 import urllib.request
@@ -169,5 +170,11 @@ def test_api_round_trip():
     assert client.get(f"{base}/pair?a=0&b=1").status_code == 200
     assert client.get(f"{base}/route?a=0&b=1&transfer_s=100&ready_s=0").json["hops"][0]["end_s"] == 100
     assert client.get(f"{base}/windows.csv").text.count("\n") == 7
+    pairs = len(body["satellites"]) * (len(body["satellites"]) - 1) // 2
+    assert client.get(f"{base}/steps.csv").text.count("\n") == 1 + pairs * 121
+    header, *rows = csv.reader(client.get(f"{base}/steps.csv?a=1&b=0").text.splitlines())
+    assert len(rows) == 121 and rows[-1][:2] == ["2019-05-07T14:00:00Z", "7200.000"]
+    assert dict(zip(header, rows[0]))["satellite_1"] == body["satellites"][1]["name"]
+    assert client.get(f"{base}/steps.csv?a=0").status_code == 400
     assert client.get(f"{base}/pair?a=0&b=9").status_code == 400
     assert client.post("/api/simulations", json=body | {"satellites": []}).json["error"].startswith("Select between")

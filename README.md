@@ -23,7 +23,12 @@ Only this computer can reach it.
 2. Set the start, duration, time step and margin, then run the simulation. Up to 150 satellites per run.
 3. Click a satellite to make it the first of the pair. Shift-click to make it the second.
 4. Click any window, chart or timeline row to jump to that moment. Space plays and pauses, arrow keys step.
-5. In Pathfinder, find the fastest path for a message sent at the time shown and watch it travel. Download all windows as CSV, or record a video.
+5. In Pathfinder, find the fastest path for a message sent at the time shown and watch it travel. Download the results as CSV, or record a video.
+
+## CSV files
+
+- **All windows**: one row per window, with both satellites, start, end and duration.
+- **Every step**, for one pair or all pairs: one row per pair and time step. Time, both positions (km, inertial TEME frame), distance, clearance of the link above the Earth plus the margin, and `in_sight` as 1 or 0. Up to 1,000,000 rows, so that Excel can open it.
 
 ## Method
 
@@ -42,6 +47,7 @@ Only this computer can reach it.
 | `interlink/visibility.py` | Clearance and window edges |
 | `interlink/routing.py` | Fastest relay |
 | `interlink/celestrak.py` | Live groups, cached for 2 hours |
+| `interlink/export.py` | CSV of every time step |
 | `interlink/server.py` | JSON API and static files |
 | `interlink/web/scene.js` | 3D view, independent of the server |
 | `interlink/web/api.js` | The only file that calls the server |

@@ -32,4 +32,11 @@ export async function loadPair(id, a, b) {
 export const findRoute = async (id, a, b, transfer, ready) =>
   (await request(`api/simulations/${id}/route?${new URLSearchParams({ a, b, transfer_s: transfer, ready_s: ready })}`)).hops;
 
+/** Every time step of one pair, or of all pairs when none is given. */
+export async function stepsBlob(id, pair) {
+  const response = await fetch(`api/simulations/${id}/steps.csv${pair ? `?a=${pair[0]}&b=${pair[1]}` : ""}`);
+  if (!response.ok) throw new Error((await response.json()).error);
+  return response.blob();
+}
+
 export const csvUrl = (id) => `api/simulations/${id}/windows.csv`;

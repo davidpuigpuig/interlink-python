@@ -210,6 +210,12 @@ async function showRoute() {
   }));
 }
 
+async function downloadSteps(pairWanted, filename) {
+  const url = URL.createObjectURL(await api.stepsBlob(sim.id, pairWanted));
+  Object.assign(document.createElement("a"), { href: url, download: filename }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60e3);
+}
+
 // ---------- layout
 
 function fitScene() {
@@ -317,6 +323,8 @@ $("sat-a").addEventListener("change", (event) => choosePair(Number(event.target.
 $("sat-b").addEventListener("change", (event) => choosePair(a, Number(event.target.value)));
 $("swap").addEventListener("click", () => choosePair(b, a));
 $("find-route").addEventListener("click", () => attempt($("find-route"), showRoute));
+$("csv-pair").addEventListener("click", () => attempt($("csv-pair"), () => downloadSteps([a, b], "interlink-pair-steps.csv")));
+$("csv-all").addEventListener("click", () => attempt($("csv-all"), () => downloadSteps(null, "interlink-all-steps.csv")));
 $("play").addEventListener("click", () => setPlaying(!playing));
 $("scrub").addEventListener("input", (event) => seek(Number(event.target.value)));
 $("link-mode").addEventListener("change", () => (lastDetail = 0));

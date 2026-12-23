@@ -16,6 +16,7 @@ from flask import Flask, Response, abort, jsonify, request
 from . import celestrak
 from .earth import ROTATION_RAD_PER_S, sidereal_angle, sun_direction
 from .elements import ElementsError, from_record, parse_tle_text
+from .export import steps_csv
 from .routing import fastest_route
 from .simulation import MAX_SATELLITES, Simulation, SimulationError, simulate
 
@@ -178,3 +179,10 @@ def windows_csv(simulation_id: str):
                 round(closes - opens, 1),
             ])
     return Response(out.getvalue(), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=interlink-windows.csv"})
+
+
+@app.get("/api/simulations/<simulation_id>/steps.csv")
+def every_step_csv(simulation_id: str):
+    simulation = _simulation(simulation_id)
+    pairs = [_pair(simulation)] if request.args else list(simulation.pair_windows)
+    return Response(steps_csv(simulation, pairs), mimetype="text/csv")
