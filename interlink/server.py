@@ -18,10 +18,11 @@ from .earth import ROTATION_RAD_PER_S, sidereal_angle, sun_direction
 from .elements import ElementsError, from_record, parse_tle_text
 from .export import steps_csv
 from .routing import fastest_route
-from .simulation import MAX_SATELLITES, Simulation, SimulationError, simulate
+from .simulation import ALL_PAIRS_LIMIT, Simulation, SimulationError, simulate, simulate_large
 
 PACKAGE = Path(__file__).resolve().parent
 KEPT_SIMULATIONS = 5
+KEPT_BYTES = 300_000_000  # of positions
 
 app = Flask(__name__, static_folder=str(PACKAGE / "web"), static_url_path="")
 simulations: OrderedDict[str, Simulation] = OrderedDict()
@@ -91,7 +92,7 @@ def index():
 
 @app.get("/api/sources")
 def sources():
-    return jsonify(groups=celestrak.GROUPS, max_satellites=MAX_SATELLITES)
+    return jsonify(groups=celestrak.GROUPS, all_pairs_limit=ALL_PAIRS_LIMIT)
 
 
 @app.get("/api/groups/<group>")
@@ -111,13 +112,16 @@ def create_simulation():
         start = datetime.fromisoformat(body["start"])
     except (KeyError, TypeError, ValueError):
         abort(400, "The start time is not a valid date.")
-    simulation = simulate(
-        [from_record(record) for record in body.get("satellites", [])],
-        start, _number(body, "hours"), _number(body, "step_s"), _number(body, "margin_km"),
+    satellites = [from_record(record) for record in body.get("satellites", [])]
+    large = len(satellites) > ALL_PAIRS_LIMIT
+    simulation = (simulate_large if large else simulate)(
+        satellites, start, _number(body, "hours"), _number(body, "step_s"), _number(body, "margin_km"),
     )
     simulation_id = str(next(_ids))
     simulations[simulation_id] = simulation
-    while len(simulations) > KEPT_SIMULATIONS:
+    while len(simulations) > KEPT_SIMULATIONS or (
+        len(simulations) > 1 and sum(s.positions_km.nbytes for s in simulations.values()) > KEPT_BYTES
+    ):
         simulations.popitem(last=False)
 
     end = simulation.start + timedelta(seconds=float(simulation.times_s[-1]))
@@ -130,9 +134,10 @@ def create_simulation():
             {"name": s.name, "catalog_number": s.catalog_number, "period_s": s.period_minutes * 60}
             for s in simulation.satellites
         ],
-        positions_km=_base64_floats(simulation.positions_km),
-        windows=[[i, j, spans] for (i, j), spans in simulation.pair_windows.items()],
+        positions_km=None if large else _base64_floats(simulation.positions_km),  # large ones: /positions
+        windows=None if large else [[i, j, spans] for (i, j), spans in simulation.pair_windows.items()],
         stale=simulation.stale_satellites(),
+        excluded=simulation.excluded,
         earth={
             "sidereal_angle": sidereal_angle(simulation.start),
             "rotation_rad_per_s": ROTATION_RAD_PER_S,
@@ -140,6 +145,17 @@ def create_simulation():
             "sun_end": sun_direction(end),
         },
     )
+
+
+@app.get("/api/simulations/<simulation_id>/positions")
+def positions(simulation_id: str):
+    return Response(_simulation(simulation_id).positions_km.astype("<f4").tobytes(), mimetype="application/octet-stream")
+
+
+@app.get("/api/simulations/<simulation_id>/sight")
+def sight(simulation_id: str):
+    simulation = _simulation(simulation_id)
+    return jsonify(windows=simulation.windows_from(_satellite_index(simulation, "a")))
 
 
 @app.get("/api/simulations/<simulation_id>/pair")
@@ -171,7 +187,12 @@ def windows_csv(simulation_id: str):
     writer = csv.writer(out)
     writer.writerow(["satellite_1", "satellite_2", "start_utc", "end_utc", "duration_s"])
     start = simulation.start.astimezone(timezone.utc)
-    for (i, j), spans in simulation.pair_windows.items():
+    if simulation.pair_windows is None:
+        a = _satellite_index(simulation, "a")
+        pairs = [((a, j), spans) for j, spans in enumerate(simulation.windows_from(a))]
+    else:
+        pairs = simulation.pair_windows.items()
+    for (i, j), spans in pairs:
         for opens, closes in spans:
             writer.writerow([
                 simulation.satellites[i].name, simulation.satellites[j].name,
@@ -184,5 +205,7 @@ def windows_csv(simulation_id: str):
 @app.get("/api/simulations/<simulation_id>/steps.csv")
 def every_step_csv(simulation_id: str):
     simulation = _simulation(simulation_id)
+    if not request.args and simulation.pair_windows is None:
+        abort(400, "This simulation is too large to export every pair.")
     pairs = [_pair(simulation)] if request.args else list(simulation.pair_windows)
     return Response(steps_csv(simulation, pairs), mimetype="text/csv")

@@ -27,6 +27,7 @@
 
   <section class="grow">
     <div class="row between"><h2>Satellites</h2><span id="count"></span></div>
+    <p id="large-note" hidden></p>
     <button type="button" id="add">Add satellites</button>
     <input type="search" id="search" placeholder="Search your list" aria-label="Search your list" hidden>
     <ul id="satellites"></ul>
@@ -80,7 +81,7 @@
     <ol id="windows"></ol>
     <div id="downloads">
       <h3>Download CSV</h3>
-      <a id="csv" download="interlink-windows.csv">All windows</a>
+      <button type="button" id="csv" class="quiet">All windows</button>
       <button type="button" id="csv-pair" class="quiet">This pair, every step</button>
       <button type="button" id="csv-all" class="quiet">All pairs, every step</button>
     </div>
@@ -95,7 +96,7 @@
     </select></label>
     <time id="clock"></time>
     <label class="inline push">Show links <select id="link-mode">
-      <option value="pair">This pair</option><option value="from">From the first satellite</option><option value="all" selected>All in sight</option>
+      <option value="pair">This pair</option><option value="from">From the first satellite</option><option value="all" id="all-links" selected>All in sight</option>
     </select></label>
     <button type="button" id="record" class="quiet">Record video</button>
   </div>
@@ -103,6 +104,7 @@
     <div id="ruler"><span id="open-links"></span><input type="range" id="scrub" min="0" step="any" value="0" aria-label="Simulation time"><span id="route-span" aria-hidden="true" hidden></span></div>
     <canvas id="gantt" role="img" aria-label="Visibility windows between the first satellite and every other"></canvas>
   </div>
+  <p id="rows-note" hidden></p>
 </section>
 
 <a id="code" href="https://github.com/davidpuigpuig/interlink-python" target="_blank" rel="noopener">Python version on GitHub</a>

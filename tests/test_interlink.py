@@ -12,7 +12,7 @@ from interlink import celestrak
 from interlink.elements import ElementsError, from_record, parse_tle_text
 from interlink.routing import fastest_route
 from interlink.server import app
-from interlink.simulation import Simulation, SimulationError, simulate
+from interlink.simulation import ALL_PAIRS_LIMIT, Simulation, SimulationError, simulate
 from interlink.visibility import EARTH_RADIUS_KM, clearance_km, windows
 
 PRESETS = {p["id"]: p for p in json.loads((Path(__file__).with_name("presets.json")).read_text())}
@@ -178,3 +178,21 @@ def test_api_round_trip():
     assert client.get(f"{base}/steps.csv?a=0").status_code == 400
     assert client.get(f"{base}/pair?a=0&b=9").status_code == 400
     assert client.post("/api/simulations", json=body | {"satellites": []}).json["error"].startswith("Select between")
+
+
+def test_large_simulation_agrees_with_a_normal_one():
+    preset = PRESETS["iridium"]
+    client = app.test_client()
+    body = {"satellites": preset["satellites"], "start": preset["start"] + "+00:00", "hours": 6, "step_s": 60, "margin_km": 20}
+    satellites = [from_record(r) for r in body["satellites"]]
+    normal = simulate(satellites, datetime.fromisoformat(body["start"]), 6, 60, 20)
+    copies = ALL_PAIRS_LIMIT // len(satellites) + 1
+    created = client.post("/api/simulations", json=body | {"satellites": body["satellites"] * copies}).json
+    base = f"/api/simulations/{created['id']}"
+    assert created["windows"] is None and created["positions_km"] is None
+    assert len(client.get(f"{base}/positions").data) == len(satellites) * copies * created["steps"] * 12
+    found = client.get(f"{base}/sight?a=0").json["windows"]
+    for j in range(1, len(satellites)):
+        assert np.allclose(found[j], normal.windows_between(0, j), atol=0.1)
+    assert client.get(f"{base}/windows.csv?a=0").text.count("\n") == 1 + sum(map(len, found))
+    assert client.get(f"{base}/steps.csv").status_code == 400

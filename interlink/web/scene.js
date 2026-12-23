@@ -10,6 +10,7 @@ import { DAY_MAP, NIGHT_MAP } from "./assets.js";
 
 const KM = 1 / 6378;
 const TRAIL_POINTS = 48;
+const LARGE_TRAILS = 32; // satellites with a trail when there are too many for all
 const TRAIL_FRACTION = 0.3; // of one orbit
 export const COLORS = { open: "#3ddc97", blocked: "#ff6262", route: "#ffc53d", routeIdle: "#8a7436", a: "#7cc7ff", b: "#f59bff", other: "#dfe7ff" };
 const rgb = Object.fromEntries(Object.entries(COLORS).map(([key, hex]) => [key, new THREE.Color(hex)]));
@@ -208,6 +209,7 @@ export class OrbitScene {
     for (const old of this.objects ?? []) { this.scene.remove(old); old.geometry.dispose(); old.material.dispose(); }
     this.simulation = simulation;
     const count = simulation.satellites.length;
+    this.large = simulation.windows === null;
     this.current = Array.from({ length: count }, () => new THREE.Vector3());
     this.hovered = null;
 
@@ -217,24 +219,20 @@ export class OrbitScene {
       vertexShader: POINT_VERTEX, fragmentShader: POINT_FRAGMENT, transparent: true, depthWrite: false,
       uniforms: { ratio: { value: this.renderer.getPixelRatio() } },
     }));
-    this.trails = new THREE.LineSegments(dynamicGeometry(count * TRAIL_POINTS * 2, "color", 4),
+    this.trails = new THREE.LineSegments(dynamicGeometry((this.large ? LARGE_TRAILS : count) * TRAIL_POINTS * 2, "color", 4),
       new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
-    this.thinLinks = new THREE.LineSegments(dynamicGeometry(count * (count - 1), "color", 3),
+    this.thinLinks = new THREE.LineSegments(dynamicGeometry(this.large ? 2 * count : count * (count - 1), "color", 3),
       new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false }));
     this.boldLinks = this.#boldLines();
     this.objects = [this.trails, this.thinLinks, this.boldLinks, this.points];
     for (const object of this.objects) { object.frustumCulled = false; this.scene.add(object); }
     this.points.renderOrder = 3;
 
-    this.labels.replaceChildren(...simulation.satellites.map(({ name }) => {
-      const label = document.createElement("span");
-      label.textContent = name;
-      return label;
-    }));
     let farthest = 0;
     for (let i = 0; i < count; i++) farthest = Math.max(farthest, this.#position(i, 0, this.current[i]).length());
     // Start over the lit side, a little off the Sun so the day and night edge shows.
-    const sun = toScene(simulation.earth.sun_start), angle = Math.atan2(sun.z, sun.x) + 0.7;
+    // A large simulation starts over its first satellite, to show what it sees.
+    const toward = this.large ? this.current[0] : toScene(simulation.earth.sun_start), angle = Math.atan2(toward.z, toward.x) + (this.large ? 0.3 : 0.7);
     this.camera.position.set(Math.cos(angle), 0.45, Math.sin(angle)).setLength(Math.max(4.6, farthest * 3));
   }
 
@@ -254,16 +252,17 @@ export class OrbitScene {
     position.normalize().lerp(target.normalize(), 0.05).setLength(distance);
   }
 
-  /** links: [{a, b, open}], bold: [{a, b, color}], message: {from, to, progress} or nothing. All are satellite indices. */
-  draw(time, { a, b, links, bold, message }) {
+  /** links: [{a, b, open}], bold: [{a, b, color}], message: {from, to, progress} or nothing.
+   *  lit: satellites to mark as in sight. All are satellite indices. */
+  draw(time, { a, b, links, bold, lit = [], message }) {
     this.controls.update();
     if (this.simulation) {
       const { satellites, earth, duration } = this.simulation;
       this.earth.rotation.y = earth.sidereal_angle + earth.rotation_rad_per_s * time;
       this.sun.value.copy(toScene(earth.sun_start)).lerp(toScene(earth.sun_end), time / duration).normalize();
       satellites.forEach((_, i) => this.#position(i, time, this.current[i]));
-      this.#drawPoints(a, b);
-      this.#drawTrails(time, a, b);
+      this.#drawPoints(a, b, lit);
+      this.#drawTrails(time, a, b, bold);
       this.#drawLinks(links, bold);
       this.message.visible = Boolean(message);
       if (message) {
@@ -277,22 +276,30 @@ export class OrbitScene {
 
   #colorOf(i, a, b) { return i === a ? rgb.a : i === b ? rgb.b : rgb.other; }
 
-  #drawPoints(a, b) {
+  #drawPoints(a, b, lit) {
     const { position, tint, size } = this.points.geometry.attributes;
     this.current.forEach((p, i) => {
       position.setXYZ(i, p.x, p.y, p.z);
       const color = this.#colorOf(i, a, b);
       tint.setXYZ(i, color.r, color.g, color.b);
-      size.setX(i, i === a || i === b ? 30 : i === this.hovered ? 26 : 17);
+      size.setX(i, i === a || i === b ? 30 : i === this.hovered ? 26 : this.large ? 7 : 17);
     });
+    for (const i of lit) {
+      if (i === b) continue;
+      tint.setXYZ(i, rgb.open.r, rgb.open.g, rgb.open.b);
+      if (i !== this.hovered) size.setX(i, 11);
+    }
     position.needsUpdate = tint.needsUpdate = size.needsUpdate = true;
   }
 
-  #drawTrails(time, a, b) {
+  #drawTrails(time, a, b, bold) {
     const { position, color } = this.trails.geometry.attributes;
     const from = new THREE.Vector3(), to = new THREE.Vector3();
     let v = 0;
-    this.simulation.satellites.forEach(({ period_s: period }, i) => {
+    const { satellites } = this.simulation;
+    const trailed = this.large ? [...new Set([a, b, ...bold.flatMap((link) => [link.a, link.b])])].slice(0, LARGE_TRAILS) : satellites.keys();
+    for (const i of trailed) {
+      const period = satellites[i].period_s;
       const tint = this.#colorOf(i, a, b), strength = i === a || i === b ? 0.95 : 0.3;
       to.copy(this.current[i]);
       for (let k = 1; k <= TRAIL_POINTS; k++) {
@@ -303,7 +310,8 @@ export class OrbitScene {
           color.setXYZW(v++, tint.r, tint.g, tint.b, strength * (1 - age / TRAIL_POINTS));
         }
       }
-    });
+    }
+    this.trails.geometry.setDrawRange(0, v);
     position.needsUpdate = color.needsUpdate = true;
   }
 
@@ -333,11 +341,13 @@ export class OrbitScene {
 
   #drawLabels(a, b, path) {
     const showAll = this.current.length <= 12, onPath = new Set(path.flatMap((hop) => [hop.a, hop.b]));
-    [...this.labels.children].forEach((label, i) => {
-      const wanted = showAll || i === a || i === b || i === this.hovered || onPath.has(i);
-      const point = wanted ? this.#screenPosition(i) : null;
+    const wanted = showAll ? [...this.current.keys()] : [...new Set([a, b, ...onPath, ...(this.hovered === null ? [] : [this.hovered])])];
+    while (this.labels.children.length < wanted.length) this.labels.append(document.createElement("span"));
+    [...this.labels.children].forEach((label, n) => {
+      const i = wanted[n], point = i === undefined ? null : this.#screenPosition(i);
       label.hidden = !point?.visible;
       if (label.hidden) return;
+      label.textContent = this.simulation.satellites[i].name;
       label.style.transform = `translate(${point.x + 11}px, ${point.y - 8}px)`;
       label.style.color = i === a ? COLORS.a : i === b ? COLORS.b : "";
     });

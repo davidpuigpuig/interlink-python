@@ -7,6 +7,12 @@ async function request(path, options) {
   return body;
 }
 
+async function file(path, kind) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error((await response.json()).error);
+  return response[kind]();
+}
+
 const post = (path, body) =>
   request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -19,10 +25,15 @@ export const loadSources = () => request("api/sources");
 export const loadGroup = async (group) => (await request(`api/groups/${group}`)).satellites;
 export const parseTle = async (text) => (await post("api/tle", { text })).satellites;
 
+/** Above all_pairs_limit satellites the result has windows: null, and loadSight gives those of one satellite. */
 export async function runSimulation(setup) {
   const result = await post("api/simulations", setup);
-  return { ...result, startMs: Date.parse(result.start), duration: (result.steps - 1) * result.step_s, positions: floats(result.positions_km) };
+  const positions = result.positions_km === null ? new Float32Array(await file(`api/simulations/${result.id}/positions`, "arrayBuffer")) : floats(result.positions_km);
+  return { ...result, startMs: Date.parse(result.start), duration: (result.steps - 1) * result.step_s, positions };
 }
+
+/** Windows from satellite a to each satellite, by index, in a large simulation. */
+export const loadSight = async (id, a) => (await request(`api/simulations/${id}/sight?a=${a}`)).windows;
 
 export async function loadPair(id, a, b) {
   const pair = await request(`api/simulations/${id}/pair?a=${a}&b=${b}`);
@@ -32,11 +43,8 @@ export async function loadPair(id, a, b) {
 export const findRoute = async (id, a, b, transfer, ready) =>
   (await request(`api/simulations/${id}/route?${new URLSearchParams({ a, b, transfer_s: transfer, ready_s: ready })}`)).hops;
 
-/** Every time step of one pair, or of all pairs when none is given. */
-export async function stepsBlob(id, pair) {
-  const response = await fetch(`api/simulations/${id}/steps.csv${pair ? `?a=${pair[0]}&b=${pair[1]}` : ""}`);
-  if (!response.ok) throw new Error((await response.json()).error);
-  return response.blob();
-}
+/** Windows of every pair or, in a large simulation, from satellite a to the others. */
+export const windowsBlob = (id, a) => file(`api/simulations/${id}/windows.csv?a=${a}`, "blob");
 
-export const csvUrl = (id) => `api/simulations/${id}/windows.csv`;
+/** Every time step of one pair, or of all pairs when none is given. */
+export const stepsBlob = (id, pair) => file(`api/simulations/${id}/steps.csv${pair ? `?a=${pair[0]}&b=${pair[1]}` : ""}`, "blob");

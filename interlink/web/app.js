@@ -11,11 +11,14 @@ const $ = (id) => document.getElementById(id);
 const LIST_LIMIT = 200;
 const MIN_REPLAY_SECONDS = 6;
 const STALE_MS = 14 * 86400e3;
+const LARGE_ROWS = 100;
 
-let maxSatellites, picker;
+let allPairsLimit, picker;
 let listed = [];           // the working list of satellite records
 let selected = new Set();  // those of the list that take part in the next run
-let sim = null;            // latest simulation, with windows keyed by satellite pair
+let sim = null;            // latest simulation. A large one has no windows of its own
+let sight = [];            // windows from satellite a to each satellite, by index
+let rowSatellites = [];    // satellites with a timeline row
 let pair = null;           // clearance and distance of the inspected pair
 let a = 0, b = 1, pairRequest = 0;
 let route = null;          // hops of the path found, and when its message is sent and delivered
@@ -76,10 +79,8 @@ function showList() {
 }
 
 function showCount() {
-  const tooMany = selected.size > maxSatellites;
-  $("count").textContent = !listed.length ? "" : tooMany
-    ? `${selected.size.toLocaleString("en")} selected, the limit is ${maxSatellites}` : `${selected.size} of ${listed.length.toLocaleString("en")} selected`;
-  $("count").classList.toggle("too-many", tooMany);
+  $("count").textContent = !listed.length ? "" : `${selected.size.toLocaleString("en")} of ${listed.length.toLocaleString("en")} selected`;
+  $("large-note").hidden = selected.size <= allPairsLimit;
   $("remove-selected").disabled = !selected.size;
   $("save-simulation").disabled = !listed.length;
 }
@@ -109,8 +110,7 @@ function addToList(records) {
 
 function runIfPossible() {
   if (selected.size < 2) notify("Select at least two satellites to run a simulation.");
-  else if (selected.size <= maxSatellites) attempt($("run"), run);
-  else notify(`You have ${selected.size.toLocaleString("en")} satellites selected and a simulation takes up to ${maxSatellites}. Clear some to run it.`);
+  else attempt($("run"), run);
 }
 
 // ---------- files
@@ -143,34 +143,63 @@ function openSimulation(text) {
 
 // ---------- running and inspecting
 
-const pairKey = (i, j) => (i < j ? i * sim.satellites.length + j : j * sim.satellites.length + i);
-const windowsBetween = (i, j) => sim.windowsByPair.get(pairKey(i, j));
+const isLarge = () => sim.windows === null;
 const isOpen = (spans) => spans.some(([from, to]) => from <= time && time <= to);
 
 async function run() {
   const satellites = listed.filter((record) => selected.has(record));
-  const result = await api.runSimulation({
-    satellites, start: `${$("start").value}+00:00`,
-    hours: Number($("hours").value), step_s: Number($("step").value), margin_km: Number($("margin").value),
-  });
-  const pairData = await api.loadPair(result.id, 0, 1);
+  let result, data, spans, second = 1;
+  $("run").textContent = "Calculating";
+  try {
+    result = await api.runSimulation({
+      satellites, start: `${$("start").value}+00:00`,
+      hours: Number($("hours").value), step_s: Number($("step").value), margin_km: Number($("margin").value),
+    }, (progress) => ($("run").textContent = `Calculating ${Math.round(100 * progress)}%`));
+    spans = await loadSight(result, 0);
+    if (result.windows === null) second = Math.max(1, spans.findIndex(([first]) => first?.[0] === 0)); // start with one in sight
+    data = await api.loadPair(result.id, 0, second);
+  } finally {
+    $("run").textContent = "Run simulation";
+  }
+  const modeChanged = (sim !== null && isLarge()) !== (result.windows === null);
   sim = result;
-  sim.windowsByPair = new Map(sim.windows.map(([i, j, spans]) => [pairKey(i, j), spans]));
-  [a, b, pair, time] = [0, 1, pairData, 0];
+  [a, b, pair, sight, time] = [0, second, data, spans, 0];
+  if (modeChanged) showMode();
   scene.setSimulation(sim);
   for (const select of [$("sat-a"), $("sat-b")]) {
     select.replaceChildren(...sim.satellites.map((s, i) => new Option(s.name, i)));
   }
   $("scrub").max = sim.duration;
-  $("csv").href = api.csvUrl(sim.id);
   $("welcome").hidden = true;
   $("inspector").hidden = $("timeline").hidden = false;
   showPair();
   setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-  if (sim.stale.length) {
+  if (sim.excluded.length) {
+    const others = sim.excluded.length - 1;
+    notify(`Left out because their position cannot be calculated: ${sim.excluded[0]}${others ? ` and ${others} more` : ""}.`);
+  } else if (sim.stale.length) {
     const [name, days] = sim.stale[0], others = sim.stale.length - 1;
     notify(`Positions may be far off: the elements of ${name}${others ? ` and ${others} more` : ""} are ${Math.round(Math.abs(days))} days from the start time.`);
   }
+}
+
+/** Windows from satellite i to each satellite: already in a normal simulation, calculated on request in a large one. */
+async function loadSight(simulation, i) {
+  if (simulation.windows === null) return api.loadSight(simulation.id, i);
+  const spans = simulation.satellites.map(() => []);
+  for (const [from, to, windows] of simulation.windows) {
+    if (from === i) spans[to] = windows;
+    if (to === i) spans[from] = windows;
+  }
+  return spans;
+}
+
+/** A large simulation shows what one satellite sees, so the choices about all pairs go away. */
+function showMode() {
+  const large = isLarge();
+  $("all-links").hidden = $("all-links").disabled = $("csv-all").hidden = $("pathfinder").hidden = large;
+  $("link-mode").value = large ? "from" : "all";
+  $("csv").textContent = large ? "Windows of the first satellite" : "All windows";
 }
 
 async function choosePair(i, j) {
@@ -178,9 +207,9 @@ async function choosePair(i, j) {
   if (i === j) return;
   const wanted = sim.id, request = ++pairRequest;
   await attempt(null, async () => {
-    const data = await api.loadPair(wanted, i, j);
+    const [data, spans] = await Promise.all([api.loadPair(wanted, i, j), i === a ? sight : loadSight(sim, i)]);
     if (sim.id !== wanted || request !== pairRequest) return; // a newer choice replaced this one
-    [a, b, pair] = [i, j, data];
+    [a, b, pair, sight] = [i, j, data, spans];
     showPair();
   });
 }
@@ -191,7 +220,8 @@ function showPair() {
   $("route-span").hidden = true;
   $("sat-a").value = a;
   $("sat-b").value = b;
-  const spans = windowsBetween(a, b);
+  chooseRows();
+  const spans = sight[b];
   const total = spans.reduce((sum, [from, to]) => sum + to - from, 0);
   $("share").textContent = `${((100 * total) / sim.duration).toFixed(1)}%`;
   $("windows").replaceChildren(...(spans.length ? spans.map(([from, to]) => {
@@ -204,10 +234,21 @@ function showPair() {
   lastDetail = 0;
 }
 
+/** Every other satellite or, in a large simulation, the inspected one and those longest in sight. */
+function chooseRows() {
+  rowSatellites = sim.satellites.map((_, i) => i).filter((i) => i !== a);
+  $("rows-note").hidden = !isLarge();
+  if (!isLarge()) return;
+  const seconds = sight.map((spans) => spans.reduce((sum, [from, to]) => sum + to - from, 0));
+  const count = rowSatellites.length, longest = rowSatellites.filter((i) => i !== b).sort((i, j) => seconds[j] - seconds[i]);
+  rowSatellites = [b, ...longest.slice(0, LARGE_ROWS - 1)];
+  $("rows-note").textContent = `Rows: ${sim.satellites[b].name}, then the ${LARGE_ROWS - 1} satellites longest in sight of ${sim.satellites[a].name}, out of ${count.toLocaleString("en")}.`;
+}
+
 function directComparison(hops, ready) {
   if (hops.length === 1) return "The direct link is the fastest.";
   const transfer = Number($("transfer").value);
-  const direct = windowsBetween(a, b).map(([from, to]) => [Math.max(from, ready) + transfer, to]).find(([end, to]) => end <= to);
+  const direct = sight[b].map(([from, to]) => [Math.max(from, ready) + transfer, to]).find(([end, to]) => end <= to);
   return direct ? `Waiting for a direct link would take ${duration(direct[0] - ready)}.` : "There is no direct link in this period.";
 }
 
@@ -272,30 +313,33 @@ function setPlaying(value) {
 
 function linksToDraw() {
   const mode = $("link-mode").value;
+  if (mode === "from" && isLarge()) return inSight.filter((i) => i !== b).map((i) => ({ a, b: i, open: true }));
   if (mode === "from") {
-    return sim.satellites.flatMap((_, i) => (i === a || i === b ? [] : [{ a, b: i, open: isOpen(windowsBetween(a, i)) }]));
+    return sim.satellites.flatMap((_, i) => (i === a || i === b ? [] : [{ a, b: i, open: isOpen(sight[i]) }]));
   }
   if (mode === "all") return sim.windows.filter(([, , spans]) => isOpen(spans)).map(([i, j]) => ({ a: i, b: j, open: true }));
   return [];
 }
 
-let links = [];
+let links = [], inSight = []; // inSight: satellites that a sees now
 function showDetails() {
+  inSight = sight.flatMap((spans, i) => (isOpen(spans) ? [i] : []));
   links = linksToDraw();
-  const open = isOpen(windowsBetween(a, b)), at = Math.min(Math.round(time / sim.step_s), sim.steps - 1);
+  const open = isOpen(sight[b]), at = Math.min(Math.round(time / sim.step_s), sim.steps - 1);
   $("status").textContent = open ? "In line of sight" : "Blocked by Earth";
   $("status").className = open ? "open" : "blocked";
   $("distance").textContent = km(pair.distance[at]);
   $("clearance").textContent = km(pair.clearance[at]);
   $("clock").textContent = `${clockAt(time).slice(0, 19).replace("T", " ")} UTC`;
   $("clock").dateTime = clockAt(time);
-  $("open-links").textContent = `${sim.windows.filter(([, , spans]) => isOpen(spans)).length.toLocaleString("en")} of ${sim.windows.length.toLocaleString("en")} in sight`;
+  const [seen, total] = isLarge() ? [inSight.length, sim.satellites.length - 1] : [sim.windows.filter(([, , spans]) => isOpen(spans)).length, sim.windows.length];
+  $("open-links").textContent = `${seen.toLocaleString("en")} of ${total.toLocaleString("en")} in sight`;
   $("scrub").value = time;
-  windowsBetween(a, b).forEach(([from, to], i) => $("windows").children[i].firstChild.classList.toggle("current", from <= time && time <= to));
+  sight[b].forEach(([from, to], i) => $("windows").children[i].firstChild.classList.toggle("current", from <= time && time <= to));
   route?.forEach((hop, i) => $("route").children[i + 1].firstChild.classList.toggle("current", hop.start_s <= time && time < hop.end_s));
   drawClearance($("chart"), pair.clearance, time / sim.duration);
   const inRoute = new Set(routeActive() ? route.map((hop) => hop.receiver) : []); // the sender is the pair's first satellite, which has no row
-  const rows = others().map((i) => ({ name: sim.satellites[i].name, spans: windowsBetween(a, i), selected: i === b, inRoute: inRoute.has(i) }));
+  const rows = rowSatellites.map((i) => ({ name: sim.satellites[i].name, spans: sight[i], selected: i === b, inRoute: inRoute.has(i) }));
   drawRows($("gantt"), rows, sim.duration, time / sim.duration);
 }
 
@@ -306,8 +350,6 @@ function messageAt(hops) {
   const hop = hops.find((h) => time < h.end_s) ?? hops.at(-1);
   return { from: hop.sender, to: hop.receiver, progress: Math.min(Math.max((time - hop.start_s) / (hop.end_s - hop.start_s), 0), 1) };
 }
-
-const others = () => sim.satellites.map((_, i) => i).filter((i) => i !== a);
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -322,8 +364,8 @@ function frame(now) {
   const active = routeActive();
   const bold = active
     ? route.map((hop) => ({ a: hop.sender, b: hop.receiver, color: hop.start_s <= time && time <= hop.end_s ? "route" : "routeIdle" }))
-    : [{ a, b, color: isOpen(windowsBetween(a, b)) ? "open" : "blocked" }];
-  scene.draw(time, { a, b, links, bold, message: active ? messageAt(route) : null });
+    : [{ a, b, color: isOpen(sight[b]) ? "open" : "blocked" }];
+  scene.draw(time, { a, b, links, bold, lit: isLarge() ? inSight : [], message: active ? messageAt(route) : null });
 }
 
 // ---------- video
@@ -374,6 +416,7 @@ $("sat-a").addEventListener("change", (event) => choosePair(Number(event.target.
 $("sat-b").addEventListener("change", (event) => choosePair(a, Number(event.target.value)));
 $("swap").addEventListener("click", () => choosePair(b, a));
 $("find-route").addEventListener("click", () => attempt($("find-route"), showRoute));
+$("csv").addEventListener("click", () => attempt($("csv"), async () => download(await api.windowsBlob(sim.id, a), "interlink-windows.csv")));
 $("csv-pair").addEventListener("click", () => attempt($("csv-pair"), () => downloadSteps([a, b], "interlink-pair-steps.csv")));
 $("csv-all").addEventListener("click", () => attempt($("csv-all"), () => downloadSteps(null, "interlink-all-steps.csv")));
 $("play").addEventListener("click", () => setPlaying(!playing));
@@ -383,7 +426,7 @@ $("record").addEventListener("click", () => attempt(null, async () => toggleReco
 $("chart").addEventListener("click", (event) => seek((event.offsetX / $("chart").clientWidth) * sim.duration));
 $("gantt").addEventListener("click", (event) => {
   const { row, progress } = rowsHit($("gantt"), event);
-  const other = others()[row];
+  const other = rowSatellites[row];
   if (progress !== null) seek(progress * sim.duration);
   if (other !== undefined && other !== b) choosePair(a, other);
 });
@@ -397,7 +440,8 @@ document.addEventListener("keydown", (event) => {
 attempt(null, async () => {
   requestAnimationFrame(frame);
   const sources = await api.loadSources();
-  maxSatellites = sources.max_satellites;
+  allPairsLimit = sources.all_pairs_limit;
+  $("large-note").textContent = `Over ${allPairsLimit}, you see what one satellite sees: the first of the pair. With ${allPairsLimit} or fewer, all are compared with each other.`;
   picker = new Picker({ groups: sources.groups, loadGroup: api.loadGroup, parseTle: api.parseTle, onAdd: addToList });
   setStart(new Date());
   showList();

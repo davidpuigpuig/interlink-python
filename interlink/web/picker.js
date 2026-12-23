@@ -111,8 +111,8 @@ export class Picker {
   #showRecords() {
     const matches = this.#matches(), available = this.#available().length, loaded = (this.records.get(this.source) ?? []).length > 0;
     $("picker-tools").hidden = !loaded;
-    $("picker-all").hidden = available === 0 || available > SHOWN_LIMIT;
-    $("picker-all").textContent = `Choose all ${available}`;
+    $("picker-all").hidden = available === 0;
+    $("picker-all").textContent = `Choose all ${available.toLocaleString("en")}`;
     $("picker-spread").hidden = available <= SPREAD;
     $("picker-spread").textContent = `Choose ${SPREAD} spread out`;
     $("picker-list").replaceChildren(...matches.slice(0, SHOWN_LIMIT).map((record) => this.#row(record)));

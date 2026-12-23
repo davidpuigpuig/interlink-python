@@ -20,10 +20,14 @@ Only this computer can reach it.
 ## Use
 
 1. Press Add satellites and choose from live CelesTrak groups, your own TLE text or a file. You can mix several sources. The list on the left keeps them.
-2. Set the start, duration, time step and margin, then run the simulation. Up to 150 satellites per run.
+2. Set the start, duration, time step and margin, then run the simulation.
 3. Click a satellite to make it the first of the pair. Shift-click to make it the second.
 4. Click any window, chart or timeline row to jump to that moment. Space plays and pauses, arrow keys step.
 5. In Pathfinder, find the fastest path for a message sent at the time shown and watch it travel. Download the results as CSV, or record a video.
+
+## Large simulations
+
+Up to 150 satellites, every pair is calculated. Above 150, all satellites move in the 3D view and windows are calculated from one satellite at a time, the first of the pair. The limit is 10 million positions (satellites x time steps): all of Starlink, about 11,000 satellites, fits for 6 hours at 30 s per step. Satellites that SGP4 cannot propagate are left out, and the page names them.
 
 ## Saved simulations
 

@@ -48,7 +48,7 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 #satellites .remove { background: none; color: var(--muted); font-size: 18px; font-weight: 400; line-height: 1; padding: 3px 7px; } #satellites .remove:hover { color: var(--blocked); }
 #file-tools { margin: -6px -6px -4px; } #file-tools button { font-size: 13px; font-weight: 400; }
 #list-tools { gap: 0; margin: 0 -6px; }
-#count.too-many { color: var(--route); }
+#large-note, #rows-note { color: var(--muted); font-size: 13px; line-height: 1.35; }
 #satellites p { color: var(--muted); padding: 6px 0; }
 .pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px; align-items: end; }
 .key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; } .key.a { background: var(--sat-a); } .key.b { background: var(--sat-b); }
