@@ -54,15 +54,23 @@ def _number(source, key: str) -> float:
     return value
 
 
-def _satellite_index(simulation: Simulation, key: str) -> int:
-    index = _number(request.args, key)
+def _satellite_index(simulation: Simulation, source, key: str) -> int:
+    index = _number(source, key)
     if index not in range(len(simulation.satellites)):
         abort(400, f"'{key}' is not a satellite in this simulation.")
     return int(index)
 
 
-def _pair(simulation: Simulation) -> tuple[int, int]:
-    a, b = _satellite_index(simulation, "a"), _satellite_index(simulation, "b")
+def _hidden(simulation: Simulation, body: dict) -> set[int]:
+    """Satellites that take no part in a route or a file of every pair."""
+    hidden = body.get("hidden", [])
+    if not isinstance(hidden, list) or not all(isinstance(i, int) and 0 <= i < len(simulation.satellites) for i in hidden):
+        abort(400, "'hidden' must be a list of satellites in this simulation.")
+    return set(hidden)
+
+
+def _pair(simulation: Simulation, source) -> tuple[int, int]:
+    a, b = _satellite_index(simulation, source, "a"), _satellite_index(simulation, source, "b")
     if a == b:
         abort(400, "Choose two different satellites.")
     return a, b
@@ -156,13 +164,13 @@ def positions(simulation_id: str):
 @app.get("/api/simulations/<simulation_id>/sight")
 def sight(simulation_id: str):
     simulation = _simulation(simulation_id)
-    return jsonify(windows=simulation.windows_from(_satellite_index(simulation, "a")))
+    return jsonify(windows=simulation.windows_from(_satellite_index(simulation, request.args, "a")))
 
 
 @app.get("/api/simulations/<simulation_id>/pair")
 def pair(simulation_id: str):
     simulation = _simulation(simulation_id)
-    a, b = _pair(simulation)
+    a, b = _pair(simulation, request.args)
     distance = np.linalg.norm(simulation.positions_km[a] - simulation.positions_km[b], axis=-1)
     return jsonify(
         clearance_km=_base64_floats(simulation.clearance_between(a, b)),
@@ -170,37 +178,40 @@ def pair(simulation_id: str):
     )
 
 
-@app.get("/api/simulations/<simulation_id>/route")
+@app.post("/api/simulations/<simulation_id>/route")
 def route(simulation_id: str):
-    simulation = _simulation(simulation_id)
-    a, b = _pair(simulation)
-    transfer_s = _number(request.args, "transfer_s")
+    simulation, body = _simulation(simulation_id), request.get_json()
+    a, b = _pair(simulation, body)
+    transfer_s = _number(body, "transfer_s")
     if transfer_s <= 0:
         abort(400, "Transfer time must be above zero.")
-    ready_s = max(0.0, _number(request.args, "ready_s"))
+    ready_s = max(0.0, _number(body, "ready_s"))
     if simulation.pair_windows is None:
-        range_km = _number(request.args, "range_km")
+        range_km = _number(body, "range_km")
         if range_km <= 0:
             abort(400, "Laser range must be above zero.")
-        hops = fastest_laser_route(simulation, a, b, transfer_s, ready_s, range_km)
+        hops = fastest_laser_route(simulation, a, b, transfer_s, ready_s, range_km, _hidden(simulation, body))
     else:
-        hops = fastest_route(simulation, a, b, transfer_s, ready_s)
+        hops = fastest_route(simulation, a, b, transfer_s, ready_s, _hidden(simulation, body))
     return jsonify(hops=None if hops is None else [vars(hop) for hop in hops])
 
 
-@app.get("/api/simulations/<simulation_id>/windows.csv")
+@app.post("/api/simulations/<simulation_id>/windows.csv")
 def windows_csv(simulation_id: str):
-    simulation = _simulation(simulation_id)
+    simulation, body = _simulation(simulation_id), request.get_json()
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(["satellite_1", "satellite_2", "start_utc", "end_utc", "duration_s"])
     start = simulation.start.astimezone(timezone.utc)
     if simulation.pair_windows is None:
-        a = _satellite_index(simulation, "a")
+        a = _satellite_index(simulation, body, "a")
         pairs = [((a, j), spans) for j, spans in enumerate(simulation.windows_from(a))]
     else:
         pairs = simulation.pair_windows.items()
+    hidden = _hidden(simulation, body)
     for (i, j), spans in pairs:
+        if i in hidden or j in hidden:
+            continue
         for opens, closes in spans:
             writer.writerow([
                 simulation.satellites[i].name, simulation.satellites[j].name,
@@ -210,10 +221,14 @@ def windows_csv(simulation_id: str):
     return Response(out.getvalue(), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=interlink-windows.csv"})
 
 
-@app.get("/api/simulations/<simulation_id>/steps.csv")
+@app.post("/api/simulations/<simulation_id>/steps.csv")
 def every_step_csv(simulation_id: str):
-    simulation = _simulation(simulation_id)
-    if not request.args and simulation.pair_windows is None:
+    simulation, body = _simulation(simulation_id), request.get_json()
+    if "a" in body:
+        pairs = [_pair(simulation, body)]
+    elif simulation.pair_windows is None:
         abort(400, "This simulation is too large to export every pair.")
-    pairs = [_pair(simulation)] if request.args else list(simulation.pair_windows)
+    else:
+        hidden = _hidden(simulation, body)
+        pairs = [(i, j) for i, j in simulation.pair_windows if i not in hidden and j not in hidden]
     return Response(steps_csv(simulation, pairs), mimetype="text/csv")

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import heapq
 import math
+from collections.abc import Collection
 
 import numpy as np
 
@@ -43,8 +44,9 @@ def _altitudes_connect(positions: np.ndarray, source: int, target: int, range_km
 
 def fastest_laser_route(
     simulation: Simulation, source: int, target: int, transfer_s: float, ready_s: float, range_km: float,
+    hidden: Collection[int] = (),
 ) -> list[Hop] | None:
-    """Hops that deliver the data soonest, or None if it cannot arrive in the period."""
+    """Hops that deliver the data soonest, or None if it cannot arrive in the period. Hidden satellites take no part."""
     if source == target:
         raise ValueError("Sender and receiver must be different satellites.")
     if transfer_s <= 0 or range_km <= 0:
@@ -90,6 +92,7 @@ def fastest_laser_route(
         arrival[source] = ready_s
         came_by: dict[int, Hop] = {}
         done = np.zeros(count, dtype=bool)
+        done[list(hidden)] = True
         queue = [(ready_s, source)]
         while queue:
             _, node = heapq.heappop(queue)

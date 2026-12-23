@@ -169,14 +169,16 @@ def test_api_round_trip():
     assert created.status_code == 200 and created.json["steps"] == 121
     base = f"/api/simulations/{created.json['id']}"
     assert client.get(f"{base}/pair?a=0&b=1").status_code == 200
-    assert client.get(f"{base}/route?a=0&b=1&transfer_s=100&ready_s=0").json["hops"][0]["end_s"] == 100
-    assert client.get(f"{base}/windows.csv").text.count("\n") == 7
+    assert client.post(f"{base}/route", json={"a": 0, "b": 1, "transfer_s": 100, "ready_s": 0}).json["hops"][0]["end_s"] == 100
+    assert client.post(f"{base}/windows.csv", json={}).text.count("\n") == 7
+    assert "Anik G1" not in client.post(f"{base}/windows.csv", json={"hidden": [0]}).text
+    assert client.post(f"{base}/windows.csv", json={"hidden": [99]}).status_code == 400
     pairs = len(body["satellites"]) * (len(body["satellites"]) - 1) // 2
-    assert client.get(f"{base}/steps.csv").text.count("\n") == 1 + pairs * 121
-    header, *rows = csv.reader(client.get(f"{base}/steps.csv?a=1&b=0").text.splitlines())
+    assert client.post(f"{base}/steps.csv", json={}).text.count("\n") == 1 + pairs * 121
+    header, *rows = csv.reader(client.post(f"{base}/steps.csv", json={"a": 1, "b": 0}).text.splitlines())
     assert len(rows) == 121 and rows[-1][:2] == ["2019-05-07T14:00:00Z", "7200.000"]
     assert dict(zip(header, rows[0]))["satellite_1"] == body["satellites"][1]["name"]
-    assert client.get(f"{base}/steps.csv?a=0").status_code == 400
+    assert client.post(f"{base}/steps.csv", json={"a": 0}).status_code == 400
     assert client.get(f"{base}/pair?a=0&b=9").status_code == 400
     assert client.post("/api/simulations", json=body | {"satellites": []}).json["error"].startswith("Select between")
 
@@ -195,8 +197,8 @@ def test_large_simulation_agrees_with_a_normal_one():
     found = client.get(f"{base}/sight?a=0").json["windows"]
     for j in range(1, len(satellites)):
         assert np.allclose(found[j], normal.windows_between(0, j), atol=0.1)
-    assert client.get(f"{base}/windows.csv?a=0").text.count("\n") == 1 + sum(map(len, found))
-    assert client.get(f"{base}/steps.csv").status_code == 400
+    assert client.post(f"{base}/windows.csv", json={"a": 0}).text.count("\n") == 1 + sum(map(len, found))
+    assert client.post(f"{base}/steps.csv", json={}).status_code == 400
 
 
 def test_large_route_arrives_when_the_normal_one_does():
@@ -213,3 +215,14 @@ def test_large_route_arrives_when_the_normal_one_does():
             during = (large.times_s >= hop.start_s) & (large.times_s <= hop.end_s)
             gap = large.positions_km[hop.sender] - large.positions_km[hop.receiver]
             assert (np.linalg.norm(gap, axis=-1)[during] <= 5400).all()
+
+
+def test_a_route_never_uses_a_hidden_satellite():
+    normal = run_preset("iridium")
+    last = len(normal.satellites) - 1
+    free = fastest_route(normal, 0, last, 100)
+    hidden = [free[0].receiver]
+    assert len(free) > 1
+    found = [fastest_route(normal, 0, last, 100, 0, hidden), fastest_laser_route(normal, 0, last, 100, 0, 1e6, hidden)]
+    assert all(hop.receiver not in hidden for hops in found for hop in hops)
+    assert abs(found[0][-1].end_s - found[1][-1].end_s) < 0.1

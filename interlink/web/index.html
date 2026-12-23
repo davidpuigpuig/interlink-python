@@ -26,10 +26,10 @@
   </header>
 
   <section class="grow">
-    <div class="row between"><h2>Satellites</h2><span id="count"></span></div>
+    <div class="row"><h2>Satellites</h2><span id="count" class="push"></span><button type="button" id="expand-list" class="expand" title="Open the full list" aria-label="Open the full list" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button></div>
     <p id="large-note" hidden></p>
     <button type="button" id="add">Add satellites</button>
-    <input type="search" id="search" placeholder="Search your list" aria-label="Search your list" hidden>
+    <p id="list-empty-note">Your list is empty.</p>
     <ul id="satellites"></ul>
     <div class="row" id="list-tools" hidden>
       <button type="button" id="select-all" class="quiet">Select all</button>
@@ -44,6 +44,7 @@
     <label>Step, s <input type="number" id="step" min="1" step="any" value="30" required></label>
     <label>Margin, km <input type="number" id="margin" min="0" step="any" value="20" required title="Height above the ground that the signal must clear"></label>
   </section>
+  <p id="run-note" hidden></p>
   <button id="run" class="primary">Run simulation</button>
   <div class="row between" id="file-tools">
     <button type="button" id="save-simulation" class="quiet">Save to a file</button>
@@ -105,10 +106,11 @@
       <option value="pair">This pair</option><option value="from">From the first satellite</option><option value="all" id="all-links" selected>All in sight</option>
     </select></label>
     <button type="button" id="record" class="quiet">Record video</button>
+    <button type="button" id="expand-rows" class="expand" title="Open the full list" aria-label="Open the full list"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button>
   </div>
   <div id="rows">
     <div id="ruler"><span id="open-links"></span><input type="range" id="scrub" min="0" step="any" value="0" aria-label="Simulation time"><span id="route-span" aria-hidden="true" hidden></span></div>
-    <canvas id="gantt" role="img" aria-label="Visibility windows between the first satellite and every other"></canvas>
+    <div id="rows-space"><canvas id="gantt" role="img" aria-label="Visibility windows between the first satellite and every other"></canvas></div>
   </div>
   <p id="rows-note" hidden></p>
 </section>
@@ -142,9 +144,27 @@
       </div>
       <div class="row"><p id="picker-message" role="status"></p><button type="button" id="picker-retry" hidden>Try again</button></div>
       <ul id="picker-list"></ul>
-      <p id="picker-more"></p>
+      <p id="picker-empty" hidden>No satellite matches this search.</p>
     </section>
     <footer class="row"><p>You can choose from several sources before adding.</p><button type="button" id="picker-add" class="primary push">Add satellites</button></footer>
+  </div>
+</dialog>
+
+<dialog id="list-window" aria-labelledby="list-title">
+  <div class="picker single">
+    <div class="row between"><h2 id="list-title">Your satellites</h2><button type="button" id="list-close" class="quiet">Close</button></div>
+    <section>
+      <div class="row">
+        <input type="search" id="list-search" placeholder="Search by name or number" aria-label="Search your satellites">
+        <select id="list-filter" aria-label="Filter"><option value="all">All</option><option value="shown">Shown</option><option value="hidden">Hidden</option></select>
+        <button type="button" id="list-show"></button>
+        <button type="button" id="list-hide"></button>
+        <button type="button" id="list-remove" class="quiet"></button>
+      </div>
+      <p id="list-empty" hidden>No satellite matches.</p>
+      <ul id="list-items"></ul>
+    </section>
+    <footer class="row"><p>Hidden satellites leave the 3D view, the timeline, the paths and the CSV files.</p><span id="list-count" class="push"></span></footer>
   </div>
 </dialog>
 </body>

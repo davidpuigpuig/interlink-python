@@ -50,13 +50,13 @@ export function drawClearance(canvas, clearance, progress) {
   context.fillRect(progress * width - 1, 0, 2, height);
 }
 
-/** rows: [{name, spans, selected, inRoute}]. */
-export function drawRows(canvas, rows, duration, progress) {
-  const height = rows.length * ROW_HEIGHT;
+/** Draws the rows in view: height pixels, starting scroll pixels below the first. rowAt(i) returns {name, spans, selected, inRoute}. */
+export function drawRows(canvas, { count, rowAt, height, scroll }, duration, progress) {
+  canvas.style.height = `${height}px`;
   canvas.style.height = `${height}px`;
   const { context, width } = prepare(canvas, height), plot = width - LABEL_WIDTH - EDGE;
-  rows.forEach(({ name, spans, selected, inRoute }, i) => {
-    const top = i * ROW_HEIGHT;
+  for (let i = Math.floor(scroll / ROW_HEIGHT); i < count && i * ROW_HEIGHT < scroll + height; i++) {
+    const { name, spans, selected, inRoute } = rowAt(i), top = i * ROW_HEIGHT - scroll;
     context.fillStyle = inRoute ? COLORS.route : selected ? TEXT : MUTED;
     context.fillText(name, 0, top + ROW_HEIGHT / 2, LABEL_WIDTH - 8);
     context.fillStyle = RULE;
@@ -71,13 +71,13 @@ export function drawRows(canvas, rows, duration, progress) {
       context.fillRect(LABEL_WIDTH + (from / duration) * plot, top + (selected ? 2 : 4), Math.max(1, ((to - from) / duration) * plot), ROW_HEIGHT - (selected ? 4 : 8));
     }
     context.globalAlpha = 1;
-  });
+  }
   context.fillStyle = TEXT;
   context.fillRect(LABEL_WIDTH + progress * plot - 1, 0, 2, height);
 }
 
 /** Where a click on the rows canvas landed: row index and progress from 0 to 1, or null progress on a name. */
-export function rowsHit(canvas, event) {
+export function rowsHit(canvas, event, scroll) {
   const box = canvas.getBoundingClientRect(), x = event.clientX - box.left - LABEL_WIDTH;
-  return { row: Math.floor((event.clientY - box.top) / ROW_HEIGHT), progress: x < 0 ? null : Math.min(1, x / (box.width - LABEL_WIDTH - EDGE)) };
+  return { row: Math.floor((event.clientY - box.top + scroll) / ROW_HEIGHT), progress: x < 0 ? null : Math.min(1, x / (box.width - LABEL_WIDTH - EDGE)) };
 }

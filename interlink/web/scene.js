@@ -179,7 +179,7 @@ export class OrbitScene {
     if (!this.simulation) return null;
     const box = this.canvas.getBoundingClientRect();
     let best = null, bestDistance = 16;
-    for (let i = 0; i < this.simulation.satellites.length; i++) {
+    for (const i of this.shown) {
       const point = this.#screenPosition(i);
       const distance = Math.hypot(point.x - event.clientX + box.left, point.y - event.clientY + box.top);
       if (point.visible && distance < bestDistance) [best, bestDistance] = [i, distance];
@@ -210,6 +210,7 @@ export class OrbitScene {
     this.simulation = simulation;
     const count = simulation.satellites.length;
     this.large = simulation.windows === null;
+    this.shown = [...simulation.satellites.keys()];
     this.current = Array.from({ length: count }, () => new THREE.Vector3());
     this.hovered = null;
 
@@ -236,6 +237,12 @@ export class OrbitScene {
     this.camera.position.set(Math.cos(angle), 0.45, Math.sin(angle)).setLength(Math.max(4.6, farthest * 3));
   }
 
+  /** Draw only these satellites, by index. */
+  setShown(indices) {
+    this.shown = indices;
+    this.hovered = null;
+  }
+
   #boldLines() {
     const lines = new LineSegments2(new LineSegmentsGeometry(), new LineMaterial({ linewidth: 3, vertexColors: true, transparent: true }));
     lines.renderOrder = 2;
@@ -253,14 +260,14 @@ export class OrbitScene {
   }
 
   /** links: [{a, b, open}], bold: [{a, b, color}], message: {from, to, progress} or nothing.
-   *  lit: satellites to mark as in sight. All are satellite indices. */
+   *  lit: satellites to mark as in sight. All are satellite indices; a or b is null when hidden. */
   draw(time, { a, b, links, bold, lit = [], message }) {
     this.controls.update();
     if (this.simulation) {
-      const { satellites, earth, duration } = this.simulation;
+      const { earth, duration } = this.simulation;
       this.earth.rotation.y = earth.sidereal_angle + earth.rotation_rad_per_s * time;
       this.sun.value.copy(toScene(earth.sun_start)).lerp(toScene(earth.sun_end), time / duration).normalize();
-      satellites.forEach((_, i) => this.#position(i, time, this.current[i]));
+      for (const i of this.shown) this.#position(i, time, this.current[i]);
       this.#drawPoints(a, b, lit);
       this.#drawTrails(time, a, b, bold);
       this.#drawLinks(links, bold);
@@ -279,17 +286,15 @@ export class OrbitScene {
   #drawPoints(a, b, lit) {
     const { position, tint, size } = this.points.geometry.attributes;
     const zoom = Math.min(1, Math.max(0.35, 5 / this.camera.position.length())); // from afar, thousands of points would merge
-    this.current.forEach((p, i) => {
-      position.setXYZ(i, p.x, p.y, p.z);
-      const color = this.#colorOf(i, a, b);
-      tint.setXYZ(i, color.r, color.g, color.b);
-      size.setX(i, i === a || i === b ? 30 : i === this.hovered ? 26 : this.large ? 7 * zoom : 17);
+    const marked = new Set(lit);
+    this.shown.forEach((i, n) => {
+      const p = this.current[i];
+      position.setXYZ(n, p.x, p.y, p.z);
+      const isLit = marked.has(i) && i !== b, color = isLit ? rgb.open : this.#colorOf(i, a, b);
+      tint.setXYZ(n, color.r, color.g, color.b);
+      size.setX(n, i === a || i === b ? 30 : i === this.hovered ? 26 : isLit ? 11 * zoom : this.large ? 7 * zoom : 17);
     });
-    for (const i of lit) {
-      if (i === b) continue;
-      tint.setXYZ(i, rgb.open.r, rgb.open.g, rgb.open.b);
-      if (i !== this.hovered) size.setX(i, 11 * zoom);
-    }
+    this.points.geometry.setDrawRange(0, this.shown.length);
     position.needsUpdate = tint.needsUpdate = size.needsUpdate = true;
   }
 
@@ -298,7 +303,7 @@ export class OrbitScene {
     const from = new THREE.Vector3(), to = new THREE.Vector3();
     let v = 0;
     const { satellites } = this.simulation;
-    const trailed = this.large ? [...new Set([a, b, ...bold.flatMap((link) => [link.a, link.b])])].slice(0, LARGE_TRAILS) : satellites.keys();
+    const trailed = this.large ? [...new Set([a, b, ...bold.flatMap((link) => [link.a, link.b])])].filter((i) => i !== null).slice(0, LARGE_TRAILS) : this.shown;
     for (const i of trailed) {
       const period = satellites[i].period_s;
       const tint = this.#colorOf(i, a, b), strength = i === a || i === b ? 0.95 : 0.3;
@@ -341,8 +346,8 @@ export class OrbitScene {
   }
 
   #drawLabels(a, b, path) {
-    const showAll = this.current.length <= 12, onPath = new Set(path.flatMap((hop) => [hop.a, hop.b]));
-    const wanted = showAll ? [...this.current.keys()] : [...new Set([a, b, ...onPath, ...(this.hovered === null ? [] : [this.hovered])])];
+    const showAll = this.shown.length <= 12, onPath = new Set(path.flatMap((hop) => [hop.a, hop.b]));
+    const wanted = showAll ? this.shown : [...new Set([a, b, ...onPath, this.hovered])].filter((i) => i !== null);
     while (this.labels.children.length < wanted.length) this.labels.append(document.createElement("span"));
     [...this.labels.children].forEach((label, n) => {
       const i = wanted[n], point = i === undefined ? null : this.#screenPosition(i);

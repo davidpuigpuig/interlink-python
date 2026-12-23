@@ -26,7 +26,7 @@ h2 { font-size: 15px; font-weight: 650; margin: 0; }
 p, dl, dd, ul, ol { margin: 0; padding: 0; } ul, ol { list-style: none; }
 label { color: var(--muted); font-size: 13px; }
 .row { display: flex; align-items: center; gap: 8px; } .between { justify-content: space-between; } .push { margin-left: auto; }
-#count, #open-links { color: var(--muted); font-size: 13px; }
+#count { white-space: nowrap; } #count, #open-links { color: var(--muted); font-size: 13px; }
 input:not([type=checkbox], [type=range]), select, textarea {
   width: 100%; min-width: 0; font: inherit; color: var(--text); background: var(--field); border: 1px solid transparent; border-radius: 5px; padding: 6px 8px;
 }
@@ -45,11 +45,11 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 #satellites, #windows { overflow-y: auto; flex: 1; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 #satellites li { display: flex; align-items: center; padding-right: 4px; }
 #satellites label { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; color: var(--text); padding: 3px 0; overflow-wrap: anywhere; }
-#satellites .remove { background: none; color: var(--muted); font-size: 18px; font-weight: 400; line-height: 1; padding: 3px 7px; } #satellites .remove:hover { color: var(--blocked); }
+.remove { background: none; color: var(--muted); font-size: 18px; font-weight: 400; line-height: 1; padding: 3px 7px; } .remove:hover { color: var(--blocked); }
 #file-tools { margin: -6px -6px -4px; } #file-tools button { font-size: 13px; font-weight: 400; }
 #list-tools { gap: 0; margin: 0 -6px; }
-#large-note, #rows-note { color: var(--muted); font-size: 13px; line-height: 1.35; }
-#satellites p { color: var(--muted); padding: 6px 0; }
+#large-note, #rows-note, #run-note, #list-count, #list-empty { color: var(--muted); font-size: 13px; line-height: 1.35; }
+#list-empty-note { color: var(--muted); }
 .pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px; align-items: end; }
 .pair { position: relative; } .pair input { text-overflow: ellipsis; }
 .options {
@@ -85,6 +85,10 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
   position: absolute; height: 100%; min-width: 8px; pointer-events: none; background: #ffc53d40; border: solid var(--route); border-width: 0 2px;
   left: calc(var(--names) - 1px + var(--from) * (100% - var(--names) - var(--edge))); width: calc(2px + var(--length) * (100% - var(--names) - var(--edge)));
 }
+/* Only the rows in view are drawn: the space gives the scroll its length and the canvas stays in place. */
+#gantt { position: sticky; top: 24px; }
+.expand { flex: none; background: none; padding: 4px; line-height: 0; color: var(--muted); } .expand:hover { color: var(--text); }
+.expand svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #rows { max-height: 136px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #gantt { display: block; width: 100%; cursor: pointer; }
 #record.on { color: var(--blocked); }
 #labels span { position: absolute; left: 0; top: 0; font-size: 12px; font-weight: 600; white-space: nowrap; text-shadow: 0 0 4px var(--space), 0 0 4px var(--space); pointer-events: none; will-change: transform; }
@@ -101,12 +105,13 @@ dialog::backdrop { background: #03071499; }
 .picker nav { overflow-y: auto; } .picker h3 { font-size: 13px; font-weight: 400; color: var(--muted); margin: 0 0 4px 10px; } .picker h3:not(:first-child) { margin-top: 16px; }
 .picker nav button { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: none; font-weight: 500; text-align: left; padding: 7px 10px; white-space: normal; }
 .picker nav button[aria-pressed=true] { background: var(--rule); font-weight: 650; } .picker nav span:not(:empty) { align-self: center; background: var(--open); color: #06251a; border-radius: 9px; padding: 0 7px; font-size: 12px; font-weight: 650; }
-.picker section { min-height: 0; } .picker section .row { flex-wrap: wrap; } #picker-search { flex: 1 1 200px; width: auto; }
+.picker.single { grid: auto minmax(0, 1fr) auto / minmax(0, 1fr); } .picker.single li { display: flex; align-items: center; } .picker.single label { flex: 1; min-width: 0; } #list-filter { width: auto; }
+.picker section { min-height: 0; } .picker section .row { flex-wrap: wrap; } .picker input[type=search] { flex: 1 1 200px; width: auto; }
 #own-tle { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
-#picker-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-content: start; gap: 0 14px; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
-#picker-list label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 5px; color: var(--text); cursor: pointer; } #picker-list label:hover, #picker-list label:has(:checked:enabled) { background: var(--field); }
-#picker-list span { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
-#picker-message.failed { color: var(--blocked); max-width: 60ch; } #picker-more, .picker footer p { color: var(--muted); font-size: 13px; }
+.picker ul { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-content: start; gap: 0 14px; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+.picker ul label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 5px; color: var(--text); cursor: pointer; } .picker ul label:hover, #picker-list label:has(:checked:enabled) { background: var(--field); }
+.picker ul span { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+#picker-message.failed { color: var(--blocked); max-width: 60ch; } #picker-empty, .picker footer p { color: var(--muted); font-size: 13px; }
 #picker-add { font-size: 15px; padding: 9px 18px; }
 @media (max-width: 1000px) {
   body { display: flex; flex-direction: column; height: auto; overflow: visible; }

@@ -1,12 +1,13 @@
 // A field to choose one satellite: it shows the current one, and typing filters the list that opens below.
 
-const BATCH = 200; // options added each time the scroll nears the end
+import { GrowingList } from "./growing-list.js";
 const tidy = (text) => text.trim().toLowerCase().replace(/\s+/g, " "); // some names have double spaces
 
 export class SatelliteSelect {
-  /** onChoose(index) runs when the user picks a satellite. The page then sets `value`. */
-  constructor(input, list, onChoose) {
-    Object.assign(this, { input, list, onChoose, satellites: [], current: 0, matches: [], active: 0 });
+  /** isShown(index) says which satellites to offer. onChoose(index) runs when the user picks one, and the page then sets `value`. */
+  constructor(input, list, isShown, onChoose) {
+    Object.assign(this, { input, list, isShown, onChoose, satellites: [], current: 0, matches: [], active: 0 });
+    this.options = new GrowingList(list, (index, at) => this.#option(index, at));
     input.addEventListener("focus", () => this.#open());
     input.addEventListener("click", () => this.#open());
     input.addEventListener("input", () => this.#filter());
@@ -16,9 +17,6 @@ export class SatelliteSelect {
     list.addEventListener("click", (event) => {
       const option = event.target.closest("li");
       if (option) this.#choose(Number(option.dataset.at));
-    });
-    list.addEventListener("scroll", () => {
-      if (list.scrollTop + list.clientHeight > list.scrollHeight - 200) this.#addOptions();
     });
   }
 
@@ -50,32 +48,28 @@ export class SatelliteSelect {
     const text = tidy(this.input.value);
     const byName = [], byNumber = [];
     this.satellites.forEach(({ search, number }, i) => {
+      if (!this.isShown(i)) return;
       if (search.includes(text)) byName.push(i);
       else if (number.includes(text)) byNumber.push(i);
     });
     this.matches = [...byName, ...byNumber];
-    this.list.replaceChildren();
-    this.list.scrollTop = 0;
+    this.options.show(this.matches);
     if (!this.matches.length) {
       this.list.append(Object.assign(document.createElement("p"), { textContent: "No satellite matches this search." }));
       this.input.removeAttribute("aria-activedescendant");
       return;
     }
-    this.#addOptions();
     this.#activate(0);
   }
 
-  #addOptions() {
-    const from = this.list.querySelectorAll("li").length;
-    this.list.append(...this.matches.slice(from, from + BATCH).map((i, n) => {
-      const option = document.createElement("li"), number = document.createElement("span");
-      Object.assign(option, { id: `${this.list.id}-${from + n}`, role: "option" });
-      option.dataset.at = from + n;
-      option.setAttribute("aria-selected", i === this.current);
-      number.textContent = this.satellites[i].number;
-      option.append(this.satellites[i].name, number);
-      return option;
-    }));
+  #option(index, at) {
+    const option = document.createElement("li"), number = document.createElement("span");
+    Object.assign(option, { id: `${this.list.id}-${at}`, role: "option" });
+    option.dataset.at = at;
+    option.setAttribute("aria-selected", index === this.current);
+    number.textContent = this.satellites[index].number;
+    option.append(this.satellites[index].name, number);
+    return option;
   }
 
   #activate(at) {
@@ -101,7 +95,7 @@ export class SatelliteSelect {
     if (!move) return;
     event.preventDefault();
     const at = Math.min(Math.max(this.active + move, 0), this.matches.length - 1);
-    if (at >= this.list.children.length) this.#addOptions();
+    if (at >= this.list.children.length) this.options.grow();
     this.#activate(at);
   }
 }

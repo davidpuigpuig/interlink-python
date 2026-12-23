@@ -1,10 +1,10 @@
 // The window where satellites are chosen, from several sources in one go.
 
+import { GrowingList } from "./growing-list.js";
 import { catalogNumber, matching, recordKey } from "./records.js";
 
 const $ = (id) => document.getElementById(id);
 const OWN = "own";
-const SHOWN_LIMIT = 300;
 const SPREAD = 50;
 
 export class Picker {
@@ -15,6 +15,7 @@ export class Picker {
     this.chosen = new Map();             // key -> record, across all sources
     this.listed = new Set();             // keys already in the page's list
     this.source = Object.keys(groups)[0];
+    this.list = new GrowingList($("picker-list"), (record) => this.#row(record));
     this.#buildSources();
 
     $("picker-search").addEventListener("input", () => this.#showRecords());
@@ -115,9 +116,8 @@ export class Picker {
     $("picker-all").textContent = `Choose all ${available.toLocaleString("en")}`;
     $("picker-spread").hidden = available <= SPREAD;
     $("picker-spread").textContent = `Choose ${SPREAD} spread out`;
-    $("picker-list").replaceChildren(...matches.slice(0, SHOWN_LIMIT).map((record) => this.#row(record)));
-    $("picker-more").textContent = !loaded ? "" : !matches.length ? "No satellite matches this search."
-      : matches.length > SHOWN_LIMIT ? `Showing ${SHOWN_LIMIT} of ${matches.length.toLocaleString("en")}. Search to see the others.` : "";
+    this.list.show(matches);
+    $("picker-empty").hidden = !loaded || matches.length > 0;
     this.#showCounts();
   }
 

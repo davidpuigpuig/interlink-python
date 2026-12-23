@@ -7,14 +7,14 @@ async function request(path, options) {
   return body;
 }
 
-async function file(path, kind) {
-  const response = await fetch(path);
+async function file(path, kind, body) {
+  const response = await fetch(path, body && jsonPost(body));
   if (!response.ok) throw new Error((await response.json()).error);
   return response[kind]();
 }
 
-const post = (path, body) =>
-  request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const jsonPost = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const post = (path, body) => request(path, jsonPost(body));
 
 function floats(base64) {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -40,12 +40,14 @@ export async function loadPair(id, a, b) {
   return { clearance: floats(pair.clearance_km), distance: floats(pair.distance_km) };
 }
 
+// `hidden` holds the indices of satellites that take no part in a route or a file of every pair.
+
 /** rangeKm, the maximum laser range, applies to large simulations only. */
-export const findRoute = async (id, a, b, transfer, ready, rangeKm) =>
-  (await request(`api/simulations/${id}/route?${new URLSearchParams({ a, b, transfer_s: transfer, ready_s: ready, range_km: rangeKm })}`)).hops;
+export const findRoute = async (id, a, b, transfer, ready, rangeKm, hidden) =>
+  (await post(`api/simulations/${id}/route`, { a, b, transfer_s: transfer, ready_s: ready, range_km: rangeKm, hidden })).hops;
 
 /** Windows of every pair or, in a large simulation, from satellite a to the others. */
-export const windowsBlob = (id, a) => file(`api/simulations/${id}/windows.csv?a=${a}`, "blob");
+export const windowsBlob = (id, a, hidden) => file(`api/simulations/${id}/windows.csv`, "blob", { a, hidden });
 
 /** Every time step of one pair, or of all pairs when none is given. */
-export const stepsBlob = (id, pair) => file(`api/simulations/${id}/steps.csv${pair ? `?a=${pair[0]}&b=${pair[1]}` : ""}`, "blob");
+export const stepsBlob = (id, pair, hidden) => file(`api/simulations/${id}/steps.csv`, "blob", pair ? { a: pair[0], b: pair[1] } : { hidden });

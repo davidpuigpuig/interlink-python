@@ -3,21 +3,23 @@
 import * as api from "./api.js";
 import { OrbitScene } from "./scene.js";
 import { Picker } from "./picker.js";
-import { catalogNumber, matching, recordKey } from "./records.js";
+import { catalogNumber, recordKey } from "./records.js";
+import { GrowingList } from "./growing-list.js";
+import { ListWindow } from "./list-window.js";
 import { readSimulation, simulationText } from "./simulation-file.js";
 import { SatelliteSelect } from "./satellite-select.js";
-import { EDGE, LABEL_WIDTH, drawClearance, drawRows, rowsHit } from "./charts.js";
+import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawClearance, drawRows, rowsHit } from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
-const LIST_LIMIT = 200;
 const MIN_REPLAY_SECONDS = 6;
 const STALE_MS = 14 * 86400e3;
-const LARGE_ROWS = 100;
+const RULER_HEIGHT = 24; // as in style.css
 
 let allPairsLimit, picker;
 let listed = [];           // the working list of satellite records
-let selected = new Set();  // those of the list that take part in the next run
+let selected = new Set();  // those of the list that are ticked: shown now if they were simulated, and part of the next run
 let sim = null;            // latest simulation. A large one has no windows of its own
+let simRecords = [];       // the record of each simulated satellite, by index
 let sight = [];            // windows from satellite a to each satellite, by index
 let rowSatellites = [];    // satellites with a timeline row
 let pair = null;           // clearance and distance of the inspected pair
@@ -29,8 +31,12 @@ let recorder = null;
 
 const scene = new OrbitScene($("stage"), $("labels"), (index, extend) => (extend ? choosePair(a, index) : choosePair(index, b)));
 
-const fromSelect = new SatelliteSelect($("sat-a"), $("sat-a-list"), (index) => choosePair(index, b));
-const toSelect = new SatelliteSelect($("sat-b"), $("sat-b-list"), (index) => choosePair(a, index));
+/** Whether a simulated satellite is ticked. Hidden ones leave the view, the timeline, the routes and the files. */
+function isShown(index) { return selected.has(simRecords[index]); }
+const hiddenSatellites = () => simRecords.flatMap((record, i) => (selected.has(record) ? [] : [i]));
+
+const fromSelect = new SatelliteSelect($("sat-a"), $("sat-a-list"), isShown, (index) => choosePair(index, b));
+const toSelect = new SatelliteSelect($("sat-b"), $("sat-b-list"), isShown, (index) => choosePair(a, index));
 
 // ---------- messages and formatting
 
@@ -60,41 +66,80 @@ function duration(seconds) {
 
 // ---------- the working list
 
-function showList() {
-  const matches = matching(listed, $("search").value);
-  const items = matches.slice(0, LIST_LIMIT).map((record) => {
-    const item = document.createElement("li"), label = document.createElement("label");
-    const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: selected.has(record) });
-    box.addEventListener("change", () => { box.checked ? selected.add(record) : selected.delete(record); showCount(); });
-    label.append(box, record.name);
-    label.title = `Catalogue number ${catalogNumber(record)}`;
-    const remove = Object.assign(element("button", "\u00d7", "remove"), { type: "button", title: "Remove from the list" });
-    remove.setAttribute("aria-label", `Remove ${record.name}`);
-    remove.addEventListener("click", () => removeFromList([record]));
-    item.append(label, remove);
-    return item;
+const list = new GrowingList($("satellites"), (record) => {
+  const item = document.createElement("li"), label = document.createElement("label");
+  const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: selected.has(record) });
+  box.addEventListener("change", () => {
+    box.checked ? selected.add(record) : selected.delete(record);
+    applySelection();
   });
-  if (!listed.length) items.push(element("p", "Your list is empty."));
-  else if (!matches.length) items.push(element("p", "No satellite matches this search."));
-  else if (matches.length > LIST_LIMIT) items.push(element("p", `Showing ${LIST_LIMIT} of ${matches.length.toLocaleString("en")}. Search to see the others.`));
-  $("satellites").replaceChildren(...items);
-  $("search").hidden = $("list-tools").hidden = !listed.length;
-  showCount();
+  label.append(box, record.name);
+  label.title = `Catalogue number ${catalogNumber(record)}`;
+  const remove = Object.assign(element("button", "\u00d7", "remove"), { type: "button", title: "Remove from the list" });
+  remove.setAttribute("aria-label", `Remove ${record.name}`);
+  remove.addEventListener("click", () => removeFromList([record]));
+  item.append(label, remove);
+  return item;
+});
+
+const listWindow = new ListWindow({ getList: () => ({ listed, selected }), onSelect: select, onRemove: removeFromList });
+
+/** Redraw the list after its records or their ticks changed, and apply them to the simulation on screen. */
+function showList(options) {
+  list.show(listed, options);
+  $("list-empty-note").hidden = listed.length > 0;
+  $("list-tools").hidden = $("expand-list").hidden = !listed.length;
+  $("welcome").hidden = listed.length > 0;
+  applySelection();
 }
 
-function showCount() {
-  $("count").textContent = !listed.length ? "" : `${selected.size.toLocaleString("en")} of ${listed.length.toLocaleString("en")} selected`;
-  $("large-note").hidden = selected.size <= allPairsLimit;
-  $("remove-selected").disabled = !selected.size;
-  $("save-simulation").disabled = !listed.length;
+function select(records, isSelected) {
+  for (const record of records) isSelected ? selected.add(record) : selected.delete(record);
+  showList({ keepScroll: true });
 }
 
 function removeFromList(records) {
   const gone = new Set(records);
   listed = listed.filter((record) => !gone.has(record));
   gone.forEach((record) => selected.delete(record));
-  if (!listed.length) $("search").value = "";
-  showList();
+  showList({ keepScroll: true });
+}
+
+function showCount() {
+  $("count").textContent = !listed.length ? "" : `${selected.size.toLocaleString("en")} of ${listed.length.toLocaleString("en")}`;
+  $("large-note").hidden = selected.size <= allPairsLimit;
+  $("remove-selected").disabled = !selected.size;
+  $("save-simulation").disabled = !listed.length;
+  const missing = sim ? selected.size - shownCount : 0;
+  const note = missing > 0 ? `${missing.toLocaleString("en")} selected ${missing === 1 ? "satellite is" : "satellites are"} not in this simulation yet. Run it again to include ${missing === 1 ? "it" : "them"}.`
+    : sim && isLarge() && selected.size >= 2 && selected.size <= allPairsLimit ? `Run it again to compare these ${selected.size} with each other.` : "";
+  $("run-note").textContent = note;
+  $("run-note").hidden = !note;
+}
+
+let shownCount = 0;      // simulated satellites that are ticked
+let shownWindows = [];   // windows of the pairs where both are, in a normal simulation
+
+/** Show the ticked satellites of the simulation and hide the rest. Moves the pair on when one of its two is hidden. */
+function applySelection() {
+  if (sim) {
+    const shown = [...simRecords.keys()].filter(isShown);
+    shownCount = shown.length;
+    shownWindows = isLarge() ? [] : sim.windows.filter(([i, j]) => isShown(i) && isShown(j));
+    scene.setShown(shown);
+    $("inspector").hidden = $("timeline").hidden = shownCount < 2;
+    const routeBroken = route?.some((hop) => !isShown(hop.sender) || !isShown(hop.receiver));
+    if (routeBroken) clearRoute();
+    if (shownCount >= 2) {
+      const first = isShown(a) ? a : shown.find((i) => i !== b);
+      const second = isShown(b) && b !== first ? b : (isShown(a) && inSight.find((i) => i !== first && isShown(i))) || shown.find((i) => i !== first);
+      if (first !== a || second !== b) choosePair(first, second);
+      chooseRows();
+      lastDetail = 0;
+    }
+    if (routeBroken && shownCount >= 2) notify("The path used a satellite that is now hidden. Find it again to go around it.");
+  }
+  showCount();
 }
 
 function setStart(date) { $("start").value = date.toISOString().slice(0, 16); }
@@ -107,7 +152,6 @@ function addToList(records) {
   if (!listed.length && oldElements) setStart(new Date(Math.max(...added.map((record) => Date.parse(record.epoch)))));
   listed = [...listed, ...added];
   added.forEach((record) => selected.add(record));
-  $("search").value = "";
   showList();
   runIfPossible();
 }
@@ -140,7 +184,6 @@ function openSimulation(text) {
   setStart(new Date(setup.start));
   for (const [key, id] of Object.entries(SETTINGS)) if (setup[key] !== undefined) $(id).value = setup[key];
   ({ satellites: listed, selected } = setup);
-  $("search").value = "";
   showList();
   runIfPossible();
 }
@@ -165,20 +208,22 @@ async function run() {
   } finally {
     $("run").textContent = "Run simulation";
   }
+  const leftOut = new Set(result.excluded.map(({ index }) => index));
   const modeChanged = (sim !== null && isLarge()) !== (result.windows === null);
   sim = result;
+  simRecords = satellites.filter((_, i) => !leftOut.has(i));
   [a, b, pair, sight, time] = [0, second, data, spans, 0];
   if (modeChanged) showMode();
+  $("rows").scrollTop = 0;
   scene.setSimulation(sim);
   for (const select of [fromSelect, toSelect]) select.setSatellites(sim.satellites);
   $("scrub").max = sim.duration;
-  $("welcome").hidden = true;
-  $("inspector").hidden = $("timeline").hidden = false;
   showPair();
+  applySelection();
   setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   if (sim.excluded.length) {
     const others = sim.excluded.length - 1;
-    notify(`Left out because their position cannot be calculated: ${sim.excluded[0]}${others ? ` and ${others} more` : ""}.`);
+    notify(`Left out because their position cannot be calculated: ${sim.excluded[0].reason}${others ? ` and ${others} more` : ""}.`);
   } else if (sim.stale.length) {
     const [name, days] = sim.stale[0], others = sim.stale.length - 1;
     notify(`Positions may be far off: the elements of ${name}${others ? ` and ${others} more` : ""} are ${Math.round(Math.abs(days))} days from the start time.`);
@@ -212,15 +257,21 @@ async function choosePair(i, j) {
   await attempt(null, async () => {
     const [data, spans] = await Promise.all([api.loadPair(wanted, i, j), i === a ? sight : loadSight(sim, i)]);
     if (sim.id !== wanted || request !== pairRequest) return; // a newer choice replaced this one
+    if (isLarge() && i !== a) $("rows").scrollTop = 0; // the rows are in another order
     [a, b, pair, sight] = [i, j, data, spans];
     showPair();
+    if (!isShown(a) || !isShown(b)) applySelection(); // hidden while the data was on its way
   });
 }
 
-function showPair() {
+function clearRoute() {
   route = null;
   $("route").replaceChildren();
   $("route-span").hidden = true;
+}
+
+function showPair() {
+  clearRoute();
   fromSelect.value = a;
   toSelect.value = b;
   chooseRows();
@@ -237,16 +288,17 @@ function showPair() {
   lastDetail = 0;
 }
 
-/** Every other satellite or, in a large simulation, the inspected one, those of the route and those longest in sight. */
+/** Every other shown satellite. In a large simulation, the route or the inspected one come first, then those longest in sight. */
 function chooseRows() {
-  rowSatellites = sim.satellites.map((_, i) => i).filter((i) => i !== a);
+  rowSatellites = [...sim.satellites.keys()].filter((i) => i !== a && isShown(i));
+  $("rows-space").style.height = `${rowSatellites.length * ROW_HEIGHT}px`;
   $("rows-note").hidden = !isLarge();
   if (!isLarge()) return;
   const first = [...new Set([...(route ?? []).map((hop) => hop.receiver), b])];
   const seconds = sight.map((spans) => spans.reduce((sum, [from, to]) => sum + to - from, 0));
-  const count = rowSatellites.length, longest = rowSatellites.filter((i) => !first.includes(i)).sort((i, j) => seconds[j] - seconds[i]);
-  rowSatellites = [...first, ...longest.slice(0, LARGE_ROWS - first.length)];
-  $("rows-note").textContent = `Rows: ${route ? "the path" : sim.satellites[b].name}, then the ${rowSatellites.length - first.length} satellites longest in sight of ${sim.satellites[a].name}, out of ${count.toLocaleString("en")}.`;
+  const longest = rowSatellites.filter((i) => !first.includes(i)).sort((i, j) => seconds[j] - seconds[i]);
+  rowSatellites = [...first, ...longest];
+  $("rows-note").textContent = `Rows: ${route ? "the path" : sim.satellites[b].name}, then the others by time in sight of ${sim.satellites[a].name}.`;
 }
 
 function directComparison(hops, ready) {
@@ -271,13 +323,15 @@ async function showRoute() {
   $("find-route").textContent = "Searching";
   let hops;
   try {
-    hops = await api.findRoute(id, from, to, Number($("transfer").value), ready, Number($("range").value));
+    hops = await api.findRoute(id, from, to, Number($("transfer").value), ready, Number($("range").value), hiddenSatellites());
   } finally {
     $("find-route").textContent = "Find path";
   }
   if (sim.id !== id || a !== from || b !== to) return;
+  if (hops?.some((hop) => !isShown(hop.receiver))) return; // hidden during the search
   route = hops;
   chooseRows();
+  if (isLarge()) $("rows").scrollTop = 0;
   $("route-span").hidden = !hops;
   if (!hops) {
     $("route").replaceChildren(element("p", "No path delivers the message before the simulation ends."));
@@ -302,7 +356,7 @@ async function showRoute() {
 }
 
 async function downloadSteps(pairWanted, filename) {
-  download(await api.stepsBlob(sim.id, pairWanted), filename);
+  download(await api.stepsBlob(sim.id, pairWanted, hiddenSatellites()), filename);
 }
 
 // ---------- layout
@@ -326,15 +380,15 @@ function linksToDraw() {
   const mode = $("link-mode").value;
   if (mode === "from" && isLarge()) return inSight.filter((i) => i !== b).map((i) => ({ a, b: i, open: true }));
   if (mode === "from") {
-    return sim.satellites.flatMap((_, i) => (i === a || i === b ? [] : [{ a, b: i, open: isOpen(sight[i]) }]));
+    return sim.satellites.flatMap((_, i) => (i === a || i === b || !isShown(i) ? [] : [{ a, b: i, open: isOpen(sight[i]) }]));
   }
-  if (mode === "all") return sim.windows.filter(([, , spans]) => isOpen(spans)).map(([i, j]) => ({ a: i, b: j, open: true }));
+  if (mode === "all") return shownWindows.filter(([, , spans]) => isOpen(spans)).map(([i, j]) => ({ a: i, b: j, open: true }));
   return [];
 }
 
-let links = [], inSight = []; // inSight: satellites that a sees now
+let links = [], inSight = []; // inSight: shown satellites that a sees now
 function showDetails() {
-  inSight = sight.flatMap((spans, i) => (isOpen(spans) ? [i] : []));
+  inSight = sight.flatMap((spans, i) => (isOpen(spans) && isShown(i) ? [i] : []));
   links = linksToDraw();
   const open = isOpen(sight[b]), at = Math.min(Math.round(time / sim.step_s), sim.steps - 1);
   $("status").textContent = open ? "In line of sight" : "Blocked by Earth";
@@ -343,15 +397,19 @@ function showDetails() {
   $("clearance").textContent = km(pair.clearance[at]);
   $("clock").textContent = `${clockAt(time).slice(0, 19).replace("T", " ")} UTC`;
   $("clock").dateTime = clockAt(time);
-  const [seen, total] = isLarge() ? [inSight.length, sim.satellites.length - 1] : [sim.windows.filter(([, , spans]) => isOpen(spans)).length, sim.windows.length];
+  const [seen, total] = isLarge() ? [inSight.length, shownCount - 1] : [shownWindows.filter(([, , spans]) => isOpen(spans)).length, shownWindows.length];
   $("open-links").textContent = `${seen.toLocaleString("en")} of ${total.toLocaleString("en")} in sight`;
   $("scrub").value = time;
   sight[b].forEach(([from, to], i) => $("windows").children[i].firstChild.classList.toggle("current", from <= time && time <= to));
   route?.forEach((hop, i) => $("route").children[i + 1].firstChild.classList.toggle("current", hop.start_s <= time && time < hop.end_s));
   drawClearance($("chart"), pair.clearance, time / sim.duration);
   const inRoute = new Set(routeActive() ? route.map((hop) => hop.receiver) : []); // the sender is the pair's first satellite, which has no row
-  const rows = rowSatellites.map((i) => ({ name: sim.satellites[i].name, spans: sight[i], selected: i === b, inRoute: inRoute.has(i) }));
-  drawRows($("gantt"), rows, sim.duration, time / sim.duration);
+  const count = rowSatellites.length, height = Math.min(count * ROW_HEIGHT, $("rows").clientHeight - RULER_HEIGHT);
+  const rowAt = (n) => {
+    const i = rowSatellites[n];
+    return { name: sim.satellites[i].name, spans: sight[i], selected: i === b, inRoute: inRoute.has(i) };
+  };
+  drawRows($("gantt"), { count, rowAt, height, scroll: $("rows").scrollTop }, sim.duration, time / sim.duration);
 }
 
 const routeActive = () => route !== null && sentAt <= time && time <= deliveredAt;
@@ -371,12 +429,13 @@ function frame(now) {
     time = Math.min(time + elapsed * Number($("speed").value), sim.duration);
     if (time >= sim.duration) setPlaying(false);
   }
+  if (shownCount < 2) { scene.draw(time, { a: null, b: null, links: [], bold: [] }); return; }
   if (now - lastDetail > 80 || lastDetail === 0) { showDetails(); lastDetail = now; }
   const active = routeActive();
   const bold = active
     ? route.map((hop) => ({ a: hop.sender, b: hop.receiver, color: hop.start_s <= time && time <= hop.end_s ? "route" : "routeIdle" }))
-    : [{ a, b, color: isOpen(sight[b]) ? "open" : "blocked" }];
-  scene.draw(time, { a, b, links, bold, lit: isLarge() ? inSight : [], message: active ? messageAt(route) : null });
+    : isShown(a) && isShown(b) ? [{ a, b, color: isOpen(sight[b]) ? "open" : "blocked" }] : []; // a replacement is on its way
+  scene.draw(time, { a: isShown(a) ? a : null, b: isShown(b) ? b : null, links, bold, lit: isLarge() ? inSight : [], message: active ? messageAt(route) : null });
 }
 
 // ---------- video
@@ -407,10 +466,10 @@ $("rows").style.setProperty("--edge", `${EDGE}px`);
 new ResizeObserver(fitScene).observe($("timeline"));
 addEventListener("resize", fitScene);
 for (const id of ["add", "welcome-add"]) $(id).addEventListener("click", () => picker.open(new Set(listed.map(recordKey))));
-$("search").addEventListener("input", showList);
-$("search").addEventListener("keydown", (event) => { if (event.key === "Enter") event.preventDefault(); });
-$("select-all").addEventListener("click", () => { matching(listed, $("search").value).forEach((record) => selected.add(record)); showList(); });
-$("select-none").addEventListener("click", () => { matching(listed, $("search").value).forEach((record) => selected.delete(record)); showList(); });
+for (const id of ["expand-list", "expand-rows"]) $(id).addEventListener("click", () => listWindow.open());
+$("rows").addEventListener("scroll", () => (lastDetail = 0));
+$("select-all").addEventListener("click", () => select(listed, true));
+$("select-none").addEventListener("click", () => select(listed, false));
 $("remove-selected").addEventListener("click", () => removeFromList([...selected]));
 $("save-simulation").addEventListener("click", () => attempt(null, async () => saveSimulation()));
 $("open-simulation").addEventListener("click", () => $("simulation-file").click());
@@ -425,7 +484,7 @@ $("now").addEventListener("click", () => setStart(new Date()));
 $("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), run); });
 $("swap").addEventListener("click", () => choosePair(b, a));
 $("find-route").addEventListener("click", () => attempt($("find-route"), showRoute));
-$("csv").addEventListener("click", () => attempt($("csv"), async () => download(await api.windowsBlob(sim.id, a), "interlink-windows.csv")));
+$("csv").addEventListener("click", () => attempt($("csv"), async () => download(await api.windowsBlob(sim.id, a, hiddenSatellites()), "interlink-windows.csv")));
 $("csv-pair").addEventListener("click", () => attempt($("csv-pair"), () => downloadSteps([a, b], "interlink-pair-steps.csv")));
 $("csv-all").addEventListener("click", () => attempt($("csv-all"), () => downloadSteps(null, "interlink-all-steps.csv")));
 $("play").addEventListener("click", () => setPlaying(!playing));
@@ -434,7 +493,7 @@ $("link-mode").addEventListener("change", () => (lastDetail = 0));
 $("record").addEventListener("click", () => attempt(null, async () => toggleRecording()));
 $("chart").addEventListener("click", (event) => seek((event.offsetX / $("chart").clientWidth) * sim.duration));
 $("gantt").addEventListener("click", (event) => {
-  const { row, progress } = rowsHit($("gantt"), event);
+  const { row, progress } = rowsHit($("gantt"), event, $("rows").scrollTop);
   const other = rowSatellites[row];
   if (progress !== null) seek(progress * sim.duration);
   if (other !== undefined && other !== b) choosePair(a, other);

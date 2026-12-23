@@ -31,7 +31,7 @@ class Simulation:
     positions_km: np.ndarray       # (satellites, steps, 3), inertial TEME frame
     margin_km: float
     pair_windows: dict[tuple[int, int], list[Window]] | None  # keys have i < j. None in a large simulation
-    excluded: tuple[str, ...] = ()  # satellites left out of a large simulation, with the reason
+    excluded: tuple[tuple[int, str], ...] = ()  # left out of a large simulation: number in the request, and why
 
     def windows_between(self, a: int, b: int) -> list[Window]:
         return self.pair_windows[(min(a, b), max(a, b))]
@@ -104,7 +104,7 @@ def simulate(satellites: list[Satellite], start: datetime, hours: float, step_s:
 
 
 def simulate_large(satellites: list[Satellite], start: datetime, hours: float, step_s: float, margin_km: float) -> Simulation:
-    """Positions only, for thousands of satellites. Those that SGP4 cannot propagate are left out and named in `excluded`."""
+    """Positions only, for thousands of satellites. Those that SGP4 cannot propagate are left out, and `excluded` says which and why."""
     times_s = _times(satellites, start, hours, step_s, margin_km, MAX_LARGE_SAMPLES)
     parts, kept, excluded = [], [], []
     for first in range(0, len(satellites), CHUNK):
@@ -113,7 +113,7 @@ def simulate_large(satellites: list[Satellite], start: datetime, hours: float, s
         good = [i for i in range(len(chunk)) if i not in failed]
         parts.append(positions[good].astype(np.float32))
         kept += [chunk[i] for i in good]
-        excluded += failed.values()
+        excluded += [(first + i, reason) for i, reason in failed.items()]
     if len(kept) < 2:
         raise SimulationError("SGP4 cannot propagate these satellites. Use newer elements.")
     return Simulation(kept, start, times_s, np.concatenate(parts), margin_km, None, tuple(excluded))
