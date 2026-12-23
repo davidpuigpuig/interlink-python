@@ -25,6 +25,10 @@ Only this computer can reach it.
 4. Click any window, chart or timeline row to jump to that moment. Space plays and pauses, arrow keys step.
 5. In Pathfinder, find the fastest path for a message sent at the time shown and watch it travel. Download the results as CSV, or record a video.
 
+## Saved simulations
+
+**Save to a file** keeps the satellites with their orbital data, the start, the duration, the step, the margin and the seconds per hop. **Open a saved one** restores them and runs the simulation again, with the same result even after CelesTrak updates its data.
+
 ## CSV files
 
 - **All windows**: one row per window, with both satellites, start, end and duration.

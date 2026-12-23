@@ -46,6 +46,7 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 #satellites li { display: flex; align-items: center; padding-right: 4px; }
 #satellites label { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; color: var(--text); padding: 3px 0; overflow-wrap: anywhere; }
 #satellites .remove { background: none; color: var(--muted); font-size: 18px; font-weight: 400; line-height: 1; padding: 3px 7px; } #satellites .remove:hover { color: var(--blocked); }
+#file-tools { margin: -6px -6px -4px; } #file-tools button { font-size: 13px; font-weight: 400; }
 #list-tools { gap: 0; margin: 0 -6px; }
 #count.too-many { color: var(--route); }
 #satellites p { color: var(--muted); padding: 6px 0; }

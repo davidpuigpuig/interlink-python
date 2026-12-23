@@ -4,6 +4,7 @@ import * as api from "./api.js";
 import { OrbitScene } from "./scene.js";
 import { Picker } from "./picker.js";
 import { catalogNumber, matching, recordKey } from "./records.js";
+import { readSimulation, simulationText } from "./simulation-file.js";
 import { EDGE, LABEL_WIDTH, drawClearance, drawRows, rowsHit } from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
@@ -79,6 +80,7 @@ function showCount() {
     ? `${selected.size.toLocaleString("en")} selected, the limit is ${maxSatellites}` : `${selected.size} of ${listed.length.toLocaleString("en")} selected`;
   $("count").classList.toggle("too-many", tooMany);
   $("remove-selected").disabled = !selected.size;
+  $("save-simulation").disabled = !listed.length;
 }
 
 function removeFromList(records) {
@@ -101,9 +103,41 @@ function addToList(records) {
   added.forEach((record) => selected.add(record));
   $("search").value = "";
   showList();
-  if (selected.size < 2) notify("Add at least one more satellite to run a simulation.");
+  runIfPossible();
+}
+
+function runIfPossible() {
+  if (selected.size < 2) notify("Select at least two satellites to run a simulation.");
   else if (selected.size <= maxSatellites) attempt($("run"), run);
   else notify(`You have ${selected.size.toLocaleString("en")} satellites selected and a simulation takes up to ${maxSatellites}. Clear some to run it.`);
+}
+
+// ---------- files
+
+function download(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  Object.assign(document.createElement("a"), { href: url, download: filename }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60e3);
+}
+
+const SETTINGS = { hours: "hours", step_s: "step", margin_km: "margin", transfer_s: "transfer" }; // name in the file -> input
+
+function saveSimulation() {
+  const settings = Object.fromEntries(Object.entries(SETTINGS).map(([key, id]) => [key, Number($(id).value)]));
+  const start = $("start").value;
+  const text = simulationText({ start: `${start}Z`, ...settings, satellites: listed, selected });
+  download(new Blob([text], { type: "application/json" }), `simulation-${start.replace(":", "")}.json`);
+}
+
+/** Replace the list and the settings with those of a file, and run it. */
+function openSimulation(text) {
+  const setup = readSimulation(text);
+  setStart(new Date(setup.start));
+  for (const [key, id] of Object.entries(SETTINGS)) $(id).value = setup[key];
+  ({ satellites: listed, selected } = setup);
+  $("search").value = "";
+  showList();
+  runIfPossible();
 }
 
 // ---------- running and inspecting
@@ -211,9 +245,7 @@ async function showRoute() {
 }
 
 async function downloadSteps(pairWanted, filename) {
-  const url = URL.createObjectURL(await api.stepsBlob(sim.id, pairWanted));
-  Object.assign(document.createElement("a"), { href: url, download: filename }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 60e3);
+  download(await api.stepsBlob(sim.id, pairWanted), filename);
 }
 
 // ---------- layout
@@ -257,7 +289,9 @@ function showDetails() {
   windowsBetween(a, b).forEach(([from, to], i) => $("windows").children[i].firstChild.classList.toggle("current", from <= time && time <= to));
   route?.forEach((hop, i) => $("route").children[i + 1].firstChild.classList.toggle("current", hop.start_s <= time && time < hop.end_s));
   drawClearance($("chart"), pair.clearance, time / sim.duration);
-  drawRows($("gantt"), others().map((i) => ({ name: sim.satellites[i].name, spans: windowsBetween(a, i), selected: i === b })), sim.duration, time / sim.duration);
+  const inRoute = new Set(route?.map((hop) => hop.receiver)); // the sender is the pair's first satellite, which has no row
+  const rows = others().map((i) => ({ name: sim.satellites[i].name, spans: windowsBetween(a, i), selected: i === b, inRoute: inRoute.has(i) }));
+  drawRows($("gantt"), rows, sim.duration, time / sim.duration);
 }
 
 /** Where the message is now: on its way between two satellites, or held by one of them. */
@@ -317,6 +351,15 @@ $("search").addEventListener("keydown", (event) => { if (event.key === "Enter") 
 $("select-all").addEventListener("click", () => { matching(listed, $("search").value).forEach((record) => selected.add(record)); showList(); });
 $("select-none").addEventListener("click", () => { matching(listed, $("search").value).forEach((record) => selected.delete(record)); showList(); });
 $("remove-selected").addEventListener("click", () => removeFromList([...selected]));
+$("save-simulation").addEventListener("click", () => attempt(null, async () => saveSimulation()));
+$("open-simulation").addEventListener("click", () => $("simulation-file").click());
+$("simulation-file").addEventListener("change", () => attempt(null, async () => {
+  const [file] = $("simulation-file").files;
+  if (!file) return;
+  const text = await file.text();
+  $("simulation-file").value = "";
+  openSimulation(text);
+}));
 $("now").addEventListener("click", () => setStart(new Date()));
 $("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), run); });
 $("sat-a").addEventListener("change", (event) => choosePair(Number(event.target.value), b));

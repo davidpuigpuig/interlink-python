@@ -50,17 +50,21 @@ export function drawClearance(canvas, clearance, progress) {
   context.fillRect(progress * width - 1, 0, 2, height);
 }
 
-/** rows: [{name, spans, selected}]. */
+/** rows: [{name, spans, selected, inRoute}]. */
 export function drawRows(canvas, rows, duration, progress) {
   const height = rows.length * ROW_HEIGHT;
   canvas.style.height = `${height}px`;
   const { context, width } = prepare(canvas, height), plot = width - LABEL_WIDTH - EDGE;
-  rows.forEach(({ name, spans, selected }, i) => {
+  rows.forEach(({ name, spans, selected, inRoute }, i) => {
     const top = i * ROW_HEIGHT;
-    context.fillStyle = selected ? TEXT : MUTED;
+    context.fillStyle = inRoute ? COLORS.route : selected ? TEXT : MUTED;
     context.fillText(name, 0, top + ROW_HEIGHT / 2, LABEL_WIDTH - 8);
     context.fillStyle = RULE;
     context.fillRect(LABEL_WIDTH, top + 4, plot, ROW_HEIGHT - 8);
+    if (inRoute) {
+      context.globalAlpha = 0.2; context.fillStyle = COLORS.route; context.fillRect(0, top, width, ROW_HEIGHT);
+      context.globalAlpha = 1;
+    }
     context.fillStyle = COLORS.open;
     context.globalAlpha = selected ? 1 : 0.6;
     for (const [from, to] of spans) {

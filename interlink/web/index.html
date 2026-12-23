@@ -44,6 +44,11 @@
     <label>Margin, km <input type="number" id="margin" min="0" step="any" value="20" required title="Height above the ground that the signal must clear"></label>
   </section>
   <button id="run" class="primary">Run simulation</button>
+  <div class="row between" id="file-tools">
+    <button type="button" id="save-simulation" class="quiet">Save to a file</button>
+    <button type="button" id="open-simulation" class="quiet">Open a saved one</button>
+    <input type="file" id="simulation-file" accept=".json" hidden>
+  </div>
 </form>
 
 <aside id="inspector" class="panel" aria-label="Link details" hidden>
