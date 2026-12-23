@@ -1,0 +1,78 @@
+// The two canvas charts: link clearance over time, and the window rows of one satellite.
+
+import { COLORS } from "./scene.js";
+
+const MUTED = "#a6b3dc", RULE = "#2b3b6b", TEXT = "#edf1ff";
+export const ROW_HEIGHT = 16;
+const LABEL_WIDTH = 96;
+
+function prepare(canvas, height) {
+  const width = canvas.clientWidth, ratio = devicePixelRatio;
+  if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+  }
+  const context = canvas.getContext("2d");
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.clearRect(0, 0, width, height);
+  context.font = "11px Archivo, sans-serif";
+  context.textBaseline = "middle";
+  return { context, width };
+}
+
+export function drawClearance(canvas, clearance, progress) {
+  const height = 110, { context, width } = prepare(canvas, height);
+  let low = 0, high = 0;
+  for (const value of clearance) { low = Math.min(low, value); high = Math.max(high, value); }
+  const pad = 14, span = high - low || 1;
+  const x = (k) => (k / (clearance.length - 1)) * width;
+  const y = (value) => pad + ((high - value) / span) * (height - 2 * pad);
+  const zero = y(0);
+  const shape = new Path2D();
+  shape.moveTo(0, zero);
+  clearance.forEach((value, k) => shape.lineTo(x(k), y(value)));
+  shape.lineTo(width, zero);
+  for (const [color, top, size] of [[COLORS.open, 0, zero], [COLORS.blocked, zero, height - zero]]) {
+    context.save();
+    context.beginPath();
+    context.rect(0, top, width, size);
+    context.clip();
+    context.globalAlpha = 0.3; context.fillStyle = color; context.fill(shape);
+    context.globalAlpha = 1; context.strokeStyle = color; context.lineWidth = 1.5; context.stroke(shape);
+    context.restore();
+  }
+  context.fillStyle = MUTED;
+  context.fillRect(0, zero - 0.5, width, 1);
+  context.fillText(`${Math.round(high).toLocaleString("en")} km`, 5, 6);
+  if (low < 0) context.fillText(`${Math.round(low).toLocaleString("en")} km`, 5, height - 6);
+  context.fillStyle = TEXT;
+  context.fillRect(progress * width - 1, 0, 2, height);
+}
+
+/** rows: [{name, spans, selected}]. */
+export function drawRows(canvas, rows, duration, progress) {
+  const height = rows.length * ROW_HEIGHT;
+  canvas.style.height = `${height}px`;
+  const { context, width } = prepare(canvas, height), plot = width - LABEL_WIDTH;
+  rows.forEach(({ name, spans, selected }, i) => {
+    const top = i * ROW_HEIGHT;
+    context.fillStyle = selected ? TEXT : MUTED;
+    context.fillText(name, 0, top + ROW_HEIGHT / 2, LABEL_WIDTH - 8);
+    context.fillStyle = RULE;
+    context.fillRect(LABEL_WIDTH, top + 4, plot, ROW_HEIGHT - 8);
+    context.fillStyle = COLORS.open;
+    context.globalAlpha = selected ? 1 : 0.6;
+    for (const [from, to] of spans) {
+      context.fillRect(LABEL_WIDTH + (from / duration) * plot, top + (selected ? 2 : 4), Math.max(1, ((to - from) / duration) * plot), ROW_HEIGHT - (selected ? 4 : 8));
+    }
+    context.globalAlpha = 1;
+  });
+  context.fillStyle = TEXT;
+  context.fillRect(LABEL_WIDTH + progress * plot - 1, 0, 2, height);
+}
+
+/** Where a click on the rows canvas landed: row index and progress from 0 to 1, or null progress on a name. */
+export function rowsHit(canvas, event) {
+  const box = canvas.getBoundingClientRect(), x = event.clientX - box.left - LABEL_WIDTH;
+  return { row: Math.floor((event.clientY - box.top) / ROW_HEIGHT), progress: x < 0 ? null : Math.min(1, x / (box.width - LABEL_WIDTH)) };
+}

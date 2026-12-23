@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interlink</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports": {"three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/"}}</script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main id="stage" aria-label="3D view of the Earth and satellites">
+  <div id="labels" aria-hidden="true"></div>
+  <p id="notice" role="status" hidden></p>
+</main>
+
+<form id="setup" class="panel" aria-label="Simulation setup">
+  <h1>Interlink</h1>
+
+  <section>
+    <label for="source">Satellites from</label>
+    <select id="source"></select>
+    <div id="paste" hidden>
+      <label for="tle">Two-line elements</label>
+      <textarea id="tle" rows="6" spellcheck="false" placeholder="Name, then line 1 and line 2 for each satellite"></textarea>
+      <div class="row">
+        <button type="button" id="add-tle">Add satellites</button>
+        <button type="button" id="open-file" class="quiet">Open a file</button>
+        <input type="file" id="file" accept=".txt,.tle,.3le" hidden>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="keep"> Keep the satellites already listed</label>
+  </section>
+
+  <section class="grow">
+    <div class="row between"><h2>Selection</h2><span id="count"></span></div>
+    <input type="search" id="search" placeholder="Search by name or number" aria-label="Search satellites">
+    <ul id="satellites"></ul>
+    <div class="row">
+      <button type="button" id="select-shown" class="quiet">Select shown</button>
+      <button type="button" id="select-none" class="quiet">Select none</button>
+    </div>
+  </section>
+
+  <section class="grid">
+    <label class="wide">Start, UTC <span class="row"><input type="datetime-local" id="start" required><button type="button" id="now" class="quiet">Now</button></span></label>
+    <label>Hours <input type="number" id="hours" min="0.1" step="any" required></label>
+    <label>Step, s <input type="number" id="step" min="1" step="any" required></label>
+    <label>Margin, km <input type="number" id="margin" min="0" step="any" value="20" required title="Height above the ground that the signal must clear"></label>
+  </section>
+  <button id="run" class="primary">Run simulation</button>
+</form>
+
+<aside id="inspector" class="panel" aria-label="Link details" hidden>
+  <section>
+    <div class="pair">
+      <label><span class="key a"></span>From <select id="sat-a"></select></label>
+      <button type="button" id="swap" class="quiet" aria-label="Swap the two satellites">Swap</button>
+      <label><span class="key b"></span>To <select id="sat-b"></select></label>
+    </div>
+    <p id="status"></p>
+    <dl>
+      <div><dt>Distance</dt><dd id="distance"></dd></div>
+      <div><dt>Clearance</dt><dd id="clearance"></dd></div>
+      <div><dt>In sight</dt><dd id="share"></dd></div>
+    </dl>
+    <canvas id="chart" height="110" role="img" aria-label="Clearance of the link above the Earth over time"></canvas>
+  </section>
+  <section id="pathfinder">
+    <h2>Pathfinder</h2>
+    <p>Send a message between these two, passing it on through other satellites.</p>
+    <div class="row">
+      <label class="inline">Seconds per hop <input type="number" id="transfer" min="1" step="any" value="100"></label>
+      <button type="button" id="find-route">Find path</button>
+    </div>
+    <ol id="route"></ol>
+  </section>
+  <section class="grow">
+    <h2>Visibility windows</h2>
+    <ol id="windows"></ol>
+    <a id="csv" download="interlink-windows.csv">Download every window as CSV</a>
+  </section>
+</aside>
+
+<section id="timeline" class="panel" aria-label="Timeline" hidden>
+  <div class="row controls">
+    <button type="button" id="play" class="primary">Play</button>
+    <label class="inline">Speed <select id="speed">
+      <option value="1">Real time</option><option value="60">1 min/s</option><option value="300" selected>5 min/s</option><option value="900">15 min/s</option><option value="3600">1 h/s</option>
+    </select></label>
+    <time id="clock"></time>
+    <label class="inline push">Show links <select id="link-mode">
+      <option value="pair">This pair</option><option value="from">From the first satellite</option><option value="all" selected>All in sight</option>
+    </select></label>
+    <button type="button" id="record" class="quiet">Record video</button>
+  </div>
+  <div class="row"><input type="range" id="scrub" min="0" step="any" value="0" aria-label="Simulation time"><span id="open-links"></span></div>
+  <div id="rows"><canvas id="gantt" role="img" aria-label="Visibility windows between the first satellite and every other"></canvas></div>
+</section>
+</body>
+</html>

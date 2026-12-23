@@ -1,0 +1,173 @@
+import json
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from interlink import celestrak
+from interlink.elements import ElementsError, from_record, parse_tle_text
+from interlink.routing import fastest_route
+from interlink.server import app
+from interlink.simulation import Simulation, SimulationError, simulate
+from interlink.visibility import EARTH_RADIUS_KM, clearance_km, windows
+
+PRESETS = {p["id"]: p for p in json.loads((Path(__file__).parents[1] / "interlink/data/presets.json").read_text())}
+MAY_2019 = datetime(2019, 5, 7, 12, tzinfo=timezone.utc)
+
+
+def run_preset(name, **changes):
+    preset = PRESETS[name]
+    start = datetime.fromisoformat(preset["start"]).replace(tzinfo=timezone.utc)
+    satellites = [from_record(r) for r in preset["satellites"]]
+    options = {"hours": preset["hours"], "step_s": preset["step_s"], "margin_km": 20} | changes
+    return simulate(satellites, start, **options)
+
+
+def index(simulation, name):
+    return [s.name for s in simulation.satellites].index(name)
+
+
+# Geometry
+
+def test_clearance_matches_brute_force_along_the_segment():
+    rng = np.random.default_rng(1)
+    r1, r2 = (d / np.linalg.norm(d, axis=1, keepdims=True) * rng.uniform(6700, 42000, (300, 1)) for d in rng.normal(size=(2, 300, 3)))
+    t = np.linspace(0, 1, 20001)[:, None]
+    brute = [np.linalg.norm(p + t * (q - p), axis=1).min() - EARTH_RADIUS_KM - 20 for p, q in zip(r1, r2)]
+    assert clearance_km(r1, r2, 20) == pytest.approx(brute, abs=1.0)
+
+
+def test_satellite_directly_above_another_is_visible():
+    # The thesis formula measures to the infinite line and reports this pair as blocked.
+    assert clearance_km(np.array([7000.0, 0, 0]), np.array([42164.0, 0, 0]), 20) == pytest.approx(602)
+
+
+def test_opposite_satellites_are_blocked():
+    assert clearance_km(np.array([7000.0, 0, 0]), np.array([-7000.0, 0, 0]), 20) == pytest.approx(-6398)
+
+
+def test_window_edges_are_interpolated():
+    assert windows(np.array([0.0, 10, 20, 30]), np.array([-1.0, 1, 1, -3])) == [(5.0, 22.5)]
+    assert windows(np.array([0.0, 10]), np.array([1.0, 1])) == [(0.0, 10.0)]
+    assert windows(np.array([0.0, 10]), np.array([-1.0, -1])) == []
+
+
+# Cases from the thesis
+
+def test_satellite_always_sees_itself():
+    twice = [from_record(PRESETS["classic"]["satellites"][0])] * 2
+    simulation = simulate(twice, datetime(2008, 5, 22, 12, tzinfo=timezone.utc), 12, 60, 20)
+    assert simulation.windows_between(0, 1) == [(0.0, 43200.0)]
+
+
+def test_geostationary_satellites_always_see_each_other():
+    simulation = run_preset("anik")
+    assert all(spans == [(0.0, 86400.0)] for spans in simulation.pair_windows.values())
+
+
+def test_egyptsat_trmm_has_seven_windows():
+    simulation = run_preset("classic")
+    assert len(simulation.windows_between(index(simulation, "EGYPTSAT 1"), index(simulation, "TRMM"))) == 7
+
+
+# Routing
+
+def simulation_with(pair_windows, count):
+    satellite = from_record(PRESETS["anik"]["satellites"][0])
+    every = {(i, j): pair_windows.get((i, j), []) for i in range(count) for j in range(i + 1, count)}
+    return Simulation([satellite] * count, MAY_2019, np.array([0.0, 1000.0]), np.zeros((count, 2, 3)), 20, every)
+
+
+def test_route_waits_for_windows_and_beats_the_direct_link():
+    simulation = simulation_with({(0, 2): [(800, 1000)], (0, 1): [(0, 50), (100, 300)], (1, 2): [(150, 260), (400, 600)]}, 3)
+    hops = fastest_route(simulation, 0, 2, 100)
+    assert [(h.sender, h.receiver, h.start_s, h.end_s) for h in hops] == [(0, 1, 100, 200), (1, 2, 400, 500)]
+    assert [(h.sender, h.receiver) for h in fastest_route(simulation, 0, 2, 100, ready_s=250)] == [(0, 2)]
+
+
+def test_no_route_when_windows_are_too_short():
+    assert fastest_route(simulation_with({(0, 1): [(0, 50)]}, 2), 0, 1, 100) is None
+
+
+def test_iridium_route_hops_fit_inside_windows():
+    simulation = run_preset("iridium")
+    source, target = index(simulation, "Iridium 7"), index(simulation, "Iridium 2")
+    hops = fastest_route(simulation, source, target, 100)
+    assert (hops[0].sender, hops[-1].receiver) == (source, target)
+    for hop in hops:
+        assert any(a <= hop.start_s and hop.end_s <= b for a, b in simulation.windows_between(hop.sender, hop.receiver))
+    assert hops[-1].end_s < simulation.windows_between(source, target)[0][0]
+
+
+# Input
+
+def test_bad_checksum_is_reported_by_name():
+    record = PRESETS["anik"]["satellites"][0]
+    with pytest.raises(ElementsError, match="Anik G1: line 1 fails its checksum"):
+        parse_tle_text(f"{record['name']}\n{record['line1'][:-1]}5\n{record['line2']}")
+
+
+def test_pasted_text_accepts_names_and_bare_sets():
+    first, second = PRESETS["anik"]["satellites"][:2]
+    text = f"0 {first['name']}\n{first['line1']}\n{first['line2']}\n\n{second['line1']}\n{second['line2']}\n"
+    assert [r["name"] for r in parse_tle_text(text)] == ["Anik G1", "Satellite 28378"]
+
+
+OMM_CSV = """OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT
+IRIDIUM 7,1997-020B,2019-05-07T12:00:00.000000,14.34,.0002,86.4,100,90,270,0,U,{number},999,1,.00003,.000001,0
+"""
+
+
+def test_celestrak_csv_supports_six_digit_catalog_numbers():
+    satellite = from_record(celestrak.records_from_csv(OMM_CSV.format(number=101750))[0])
+    assert satellite.catalog_number == 101750
+    assert satellite.epoch - MAY_2019 < timedelta(seconds=1)
+
+
+def test_celestrak_group_is_downloaded_once(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(celestrak, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(celestrak, "_download", lambda group: calls.append(group) or OMM_CSV.format(number=24793))
+    assert celestrak.load_group("starlink") == celestrak.load_group("starlink")
+    assert calls == ["starlink"]
+
+
+def test_celestrak_requests_pause_after_an_error(monkeypatch):
+    calls = []
+
+    def refuse(request, timeout):
+        calls.append(request)
+        raise urllib.error.HTTPError(request.full_url, 403, "Forbidden", {}, None)
+
+    monkeypatch.setattr(celestrak, "_paused_until", 0.0)
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    for message in ("error 403", "Try again in 15 minutes"):
+        with pytest.raises(celestrak.CelestrakError, match=message):
+            celestrak._download("starlink")
+    assert len(calls) == 1
+
+
+def test_simulation_limits():
+    satellites = [from_record(r) for r in PRESETS["anik"]["satellites"]]
+    with pytest.raises(SimulationError, match="between 2 and"):
+        simulate(satellites[:1], MAY_2019, 1, 60, 20)
+    with pytest.raises(SimulationError, match="time steps"):
+        simulate(satellites, MAY_2019, 1000, 1, 20)
+
+
+# API
+
+def test_api_round_trip():
+    client = app.test_client()
+    body = {"satellites": PRESETS["anik"]["satellites"], "start": "2019-05-07T12:00+00:00", "hours": 2, "step_s": 60, "margin_km": 20}
+    created = client.post("/api/simulations", json=body)
+    assert created.status_code == 200 and created.json["steps"] == 121
+    base = f"/api/simulations/{created.json['id']}"
+    assert client.get(f"{base}/pair?a=0&b=1").status_code == 200
+    assert client.get(f"{base}/route?a=0&b=1&transfer_s=100&ready_s=0").json["hops"][0]["end_s"] == 100
+    assert client.get(f"{base}/windows.csv").text.count("\n") == 7
+    assert client.get(f"{base}/pair?a=0&b=9").status_code == 400
+    assert client.post("/api/simulations", json=body | {"satellites": []}).json["error"].startswith("Select between")

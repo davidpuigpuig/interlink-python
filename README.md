@@ -1,0 +1,61 @@
+# Interlink
+
+Line-of-sight windows and relay routes between satellites, computed in Python and shown on a local web page.
+
+Python version of the tool from David Puig's bachelor's thesis, *Study of the interlink between small satellites in a constellation* (UPC ESEIAAT, 2019).
+`interlink-web` is the same page with the calculations in the browser, for hosting without a server.
+
+## Run
+
+Needs Python 3.10 or newer and a browser with WebGL.
+
+    python -m venv .venv
+    source .venv/bin/activate        # Windows: .venv\Scripts\activate
+    pip install -r requirements.txt
+    python -m interlink
+
+The page opens at http://localhost:8000. Use `--port 8080` if that port is taken.
+Only this computer can reach it.
+
+## Use
+
+1. Choose satellites: a thesis set, a live CelesTrak group, or your own TLE text or file.
+2. Set the start, duration, time step and margin, then run the simulation. Up to 150 satellites per run.
+3. Click a satellite to make it the first of the pair. Shift-click to make it the second.
+4. Click any window, chart or timeline row to jump to that moment. Space plays and pauses, arrow keys step.
+5. In Pathfinder, find the fastest path for a message sent at the time shown and watch it travel. Download all windows as CSV, or record a video.
+
+## Method
+
+- SGP4 with the deep-space model, run from each satellite's own element epoch (`sgp4` library).
+- Two satellites are in sight when the segment between them stays above a sphere of 6378 km plus the margin (20 km, as in the thesis). `interlink/visibility.py` explains the difference from Eq. 8 of Awad et al. (2012).
+- Relay routes use Dijkstra on arrival time. Each hop needs one uninterrupted window, and light travel time is neglected.
+- A window or gap shorter than the time step can be missed. Lower the step for short contacts.
+- Positions degrade with the age of the elements. The page warns beyond 14 days.
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `interlink/elements.py` | TLE and CelesTrak records |
+| `interlink/simulation.py` | Propagation and all pair windows |
+| `interlink/visibility.py` | Clearance and window edges |
+| `interlink/routing.py` | Fastest relay |
+| `interlink/celestrak.py` | Live groups, cached for 2 hours |
+| `interlink/server.py` | JSON API and static files |
+| `interlink/web/scene.js` | 3D view, independent of the server |
+| `interlink/web/api.js` | The only file that calls the server |
+
+## Tests
+
+    pip install pytest
+    python -m pytest
+
+This engine is the reference for `interlink-web`. After changing a calculation here, write new expected answers for its tests:
+
+    python tools/export_reference.py ../interlink-web
+
+## Credits
+
+Orbital data: CelesTrak. Earth images: NASA Blue Marble and Black Marble, as packaged by three-globe (MIT).
+3D library: three.js (MIT). Font: Archivo (SIL OFL). Licences are next to the files.
