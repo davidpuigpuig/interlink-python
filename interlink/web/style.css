@@ -1,6 +1,6 @@
 @font-face { font-family: Archivo; src: url(assets/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
 :root {
-  --space: #060b1c; --panel: #0f1a38ee; --field: #1a2850; --rule: #2b3b6b;
+  --space: #060b1c; --panel: #0f1a38ee; --solid-panel: #0f1a38; --field: #1a2850; --rule: #2b3b6b;
   --text: #edf1ff; --muted: #a6b3dc;
   --open: #3ddc97; --blocked: #ff6262; --route: #ffc53d; --sat-a: #7cc7ff; --sat-b: #f59bff;
   color-scheme: dark;
@@ -16,7 +16,7 @@ body {
 #stage { position: fixed; inset: 0; overflow: hidden; }
 #stage canvas { display: block; touch-action: none; }
 .panel { background: var(--panel); border-radius: 10px; padding: 14px; z-index: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
-#setup { grid-area: setup; } #inspector { grid-area: inspector; } #timeline { grid-area: timeline; gap: 6px; padding: 10px 14px; }
+#setup { grid-area: setup; } #inspector { grid-area: inspector; } #timeline { grid-area: timeline; background: var(--solid-panel); gap: 6px; padding: 10px 14px; }
 section { display: flex; flex-direction: column; gap: 7px; }
 .panel section { flex: none; }
 .panel section.grow { flex: 1 1 0; min-height: 150px; }
@@ -57,8 +57,13 @@ dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: spa
 a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #clock, #open-links { white-space: nowrap; }
 #clock { font-size: 16px; font-weight: 650; }
-#scrub { width: 100%; margin: 2px 0; accent-color: var(--route); }
-#rows { max-height: 112px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #gantt { display: block; width: 100%; cursor: pointer; }
+/* The slider spans the bars plus half a handle on each side, so the handle centre is always on the white line. */
+#ruler { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; height: 24px; background: var(--solid-panel); }
+#open-links { flex: none; width: calc(var(--names) - var(--edge)); }
+#scrub { appearance: none; flex: 1; min-width: 0; height: 100%; margin: 0; cursor: pointer; background: linear-gradient(var(--rule) 0 0) center / calc(100% - 2 * var(--edge)) 4px no-repeat; }
+#scrub::-webkit-slider-thumb { appearance: none; width: calc(2 * var(--edge)); height: calc(2 * var(--edge)); border: 0; border-radius: 50%; background: var(--route); }
+#scrub::-moz-range-thumb { width: calc(2 * var(--edge)); height: calc(2 * var(--edge)); border: 0; border-radius: 50%; background: var(--route); }
+#rows { max-height: 136px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #gantt { display: block; width: 100%; cursor: pointer; }
 #record.on { color: var(--blocked); }
 #labels span { position: absolute; left: 0; top: 0; font-size: 12px; font-weight: 600; white-space: nowrap; text-shadow: 0 0 4px var(--space), 0 0 4px var(--space); pointer-events: none; will-change: transform; }
 #notice { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); max-width: min(520px, 90vw); padding: 9px 14px; border-radius: 6px; background: #5a3c00; color: #ffeec2; z-index: 3; }

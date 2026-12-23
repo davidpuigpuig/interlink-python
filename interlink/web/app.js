@@ -2,7 +2,7 @@
 
 import * as api from "./api.js";
 import { OrbitScene } from "./scene.js";
-import { drawClearance, drawRows, rowsHit } from "./charts.js";
+import { EDGE, LABEL_WIDTH, drawClearance, drawRows, rowsHit } from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
 const LIST_LIMIT = 200;
@@ -246,7 +246,7 @@ function showDetails() {
   $("clearance").textContent = km(pair.clearance[at]);
   $("clock").textContent = `${clockAt(time).slice(0, 19).replace("T", " ")} UTC`;
   $("clock").dateTime = clockAt(time);
-  $("open-links").textContent = `${sim.windows.filter(([, , spans]) => isOpen(spans)).length.toLocaleString("en")} of ${sim.windows.length.toLocaleString("en")} links in sight`;
+  $("open-links").textContent = `${sim.windows.filter(([, , spans]) => isOpen(spans)).length.toLocaleString("en")} of ${sim.windows.length.toLocaleString("en")} in sight`;
   $("scrub").value = time;
   windowsBetween(a, b).forEach(([from, to], i) => $("windows").children[i].firstChild.classList.toggle("current", from <= time && time <= to));
   route?.forEach((hop, i) => $("route").children[i + 1].firstChild.classList.toggle("current", hop.start_s <= time && time < hop.end_s));
@@ -301,6 +301,8 @@ function toggleRecording() {
 
 // ---------- wiring
 
+$("rows").style.setProperty("--names", `${LABEL_WIDTH}px`);
+$("rows").style.setProperty("--edge", `${EDGE}px`);
 new ResizeObserver(fitScene).observe($("timeline"));
 addEventListener("resize", fitScene);
 $("source").addEventListener("change", () => attempt($("run"), chooseSource));

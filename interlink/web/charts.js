@@ -4,7 +4,8 @@ import { COLORS } from "./scene.js";
 
 const MUTED = "#a6b3dc", RULE = "#2b3b6b", TEXT = "#edf1ff";
 export const ROW_HEIGHT = 16;
-const LABEL_WIDTH = 96;
+export const LABEL_WIDTH = 140;
+export const EDGE = 8; // space after the bars, half the slider handle, so the handle can sit on both ends
 
 function prepare(canvas, height) {
   const width = canvas.clientWidth, ratio = devicePixelRatio;
@@ -53,7 +54,7 @@ export function drawClearance(canvas, clearance, progress) {
 export function drawRows(canvas, rows, duration, progress) {
   const height = rows.length * ROW_HEIGHT;
   canvas.style.height = `${height}px`;
-  const { context, width } = prepare(canvas, height), plot = width - LABEL_WIDTH;
+  const { context, width } = prepare(canvas, height), plot = width - LABEL_WIDTH - EDGE;
   rows.forEach(({ name, spans, selected }, i) => {
     const top = i * ROW_HEIGHT;
     context.fillStyle = selected ? TEXT : MUTED;
@@ -74,5 +75,5 @@ export function drawRows(canvas, rows, duration, progress) {
 /** Where a click on the rows canvas landed: row index and progress from 0 to 1, or null progress on a name. */
 export function rowsHit(canvas, event) {
   const box = canvas.getBoundingClientRect(), x = event.clientX - box.left - LABEL_WIDTH;
-  return { row: Math.floor((event.clientY - box.top) / ROW_HEIGHT), progress: x < 0 ? null : Math.min(1, x / (box.width - LABEL_WIDTH)) };
+  return { row: Math.floor((event.clientY - box.top) / ROW_HEIGHT), progress: x < 0 ? null : Math.min(1, x / (box.width - LABEL_WIDTH - EDGE)) };
 }
