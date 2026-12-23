@@ -19,7 +19,7 @@ Only this computer can reach it.
 
 ## Use
 
-1. Choose satellites: a thesis set, a live CelesTrak group, or your own TLE text or file.
+1. Press Add satellites and choose from live CelesTrak groups, your own TLE text or a file. You can mix several sources. The list on the left keeps them.
 2. Set the start, duration, time step and margin, then run the simulation. Up to 150 satellites per run.
 3. Click a satellite to make it the first of the pair. Shift-click to make it the second.
 4. Click any window, chart or timeline row to jump to that moment. Space plays and pauses, arrow keys step.

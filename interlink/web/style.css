@@ -11,7 +11,7 @@ html, body { height: 100%; margin: 0; }
 body {
   background: var(--space); color: var(--text); font: 400 14px/1.4 Archivo, sans-serif; font-variant-numeric: tabular-nums;
   display: grid; gap: 10px; padding: 10px; overflow: hidden;
-  grid: "setup stage inspector" minmax(0, 1fr) "setup timeline inspector" auto / 270px minmax(0, 1fr) 300px;
+  grid: "setup stage inspector" minmax(0, 1fr) "setup timeline inspector" auto "setup timeline code" 18px / 270px minmax(0, 1fr) 300px;
 }
 #stage { position: fixed; inset: 0; overflow: hidden; }
 #stage canvas { display: block; touch-action: none; }
@@ -35,26 +35,31 @@ textarea { font: 11px/1.4 ui-monospace, monospace; resize: vertical; white-space
 button { font: inherit; font-weight: 600; color: var(--text); background: var(--rule); border: 0; border-radius: 5px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
 button:hover { filter: brightness(1.2); } button:disabled { opacity: .55; cursor: default; }
 button.primary { background: var(--text); color: #0c1633; } button.quiet { background: none; color: var(--muted); padding: 4px 6px; text-decoration: underline; text-underline-offset: 3px; }
-:focus-visible { outline: 2px solid var(--route); outline-offset: 2px; }
+#run, #find-route { background: var(--route); color: #2a1e00; }
+:focus-visible { outline: 1px solid var(--muted); outline-offset: 2px; }
+input:not([type=checkbox], [type=range]):focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--muted); }
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .wide { grid-column: 1 / -1; }
 .panel section.grid { display: grid; }
-.check { display: flex; gap: 6px; align-items: center; } input[type=checkbox] { accent-color: var(--open); margin: 0; }
+input[type=checkbox] { accent-color: var(--open); margin: 0; }
 .inline { display: flex; align-items: center; gap: 6px; white-space: nowrap; } .inline input { width: 80px; } .inline select { width: auto; }
-#paste { display: flex; flex-direction: column; gap: 7px; }
 #satellites, #windows { overflow-y: auto; flex: 1; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
-#satellites label { display: flex; gap: 8px; align-items: center; color: var(--text); padding: 3px 0; } #satellites span { margin-left: auto; padding-right: 6px; color: var(--muted); font-size: 12px; }
+#satellites li { display: flex; align-items: center; padding-right: 4px; }
+#satellites label { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; color: var(--text); padding: 3px 0; overflow-wrap: anywhere; }
+#satellites .remove { background: none; color: var(--muted); font-size: 18px; font-weight: 400; line-height: 1; padding: 3px 7px; } #satellites .remove:hover { color: var(--blocked); }
+#list-tools { gap: 0; margin: 0 -6px; }
+#count.too-many { color: var(--route); }
 #satellites p { color: var(--muted); padding: 6px 0; }
 .pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px; align-items: end; }
 .key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; } .key.a { background: var(--sat-a); } .key.b { background: var(--sat-b); }
 #status { white-space: nowrap; font-size: 25px; line-height: 1.1; font-weight: 700; font-stretch: 112%; margin-top: 6px; } #status.open { color: var(--open); } #status.blocked { color: var(--blocked); }
 dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; } dt { color: var(--muted); font-size: 12px; } dd { font-weight: 600; }
 #chart { width: 100%; height: 110px; cursor: pointer; }
-#windows button, #route button { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: none; font-weight: 400; padding: 4px 6px; text-align: left; white-space: normal; }
-#windows button:hover, #route button:hover { background: var(--rule); } #windows .current { background: var(--field); box-shadow: inset 3px 0 var(--open); }
-#route .current { background: var(--rule); box-shadow: inset 3px 0 var(--route); }
+#windows button, #route button { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: none; color: var(--muted); font-weight: 400; padding: 4px 6px; text-align: left; white-space: normal; }
+#windows button:hover, #route button:hover { color: var(--text); } #windows .current, #route .current { background: #edf1ff14; color: var(--text); }
 #pathfinder { background: var(--field); border-radius: 8px; padding: 12px; } #pathfinder p { color: var(--muted); font-size: 13px; line-height: 1.3; }
-#pathfinder input { background: var(--space); width: 56px; padding-inline: 6px 2px; } #find-route { background: var(--route); color: #2a1e00; margin-left: auto; }
+#pathfinder input { background: var(--space); width: 56px; padding-inline: 6px 2px; } #find-route { margin-left: auto; }
 #route:not(:empty) { max-height: 190px; overflow-y: auto; margin: 0 -6px; } #route li p { padding: 4px 6px; } #route strong { color: var(--route); }
+#code { grid-area: code; justify-self: end; z-index: 1; text-shadow: 0 0 4px var(--space); }
 a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #clock, #open-links { white-space: nowrap; }
 #clock { font-size: 16px; font-weight: 650; }
@@ -69,9 +74,31 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #labels span { position: absolute; left: 0; top: 0; font-size: 12px; font-weight: 600; white-space: nowrap; text-shadow: 0 0 4px var(--space), 0 0 4px var(--space); pointer-events: none; will-change: transform; }
 #notice { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); max-width: min(520px, 90vw); padding: 9px 14px; border-radius: 6px; background: #5a3c00; color: #ffeec2; z-index: 3; }
 #notice.error { background: #6b1522; color: #ffe1e4; }
+#welcome { position: absolute; left: calc(50% + 140px); bottom: 6%; transform: translateX(-50%); text-align: center; z-index: 1; }
+#welcome p { font-size: 19px; font-weight: 600; margin-bottom: 12px; text-shadow: 0 0 8px var(--space); }
+#welcome button { font-size: 16px; padding: 10px 22px; }
+
+dialog { width: min(1080px, 94vw); height: min(760px, 88vh); padding: 0; border: 0; border-radius: 14px; background: var(--solid-panel); color: var(--text); overflow: hidden; }
+dialog::backdrop { background: #03071499; }
+.picker { height: 100%; padding: 20px; display: grid; gap: 16px 24px; grid: auto minmax(0, 1fr) auto / 210px minmax(0, 1fr); }
+.picker > .row { grid-column: 1 / -1; } .picker h2 { font-size: 22px; font-stretch: 112%; font-weight: 700; }
+.picker nav { overflow-y: auto; } .picker h3 { font-size: 13px; font-weight: 400; color: var(--muted); margin: 0 0 4px 10px; } .picker h3:not(:first-child) { margin-top: 16px; }
+.picker nav button { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: none; font-weight: 500; text-align: left; padding: 7px 10px; white-space: normal; }
+.picker nav button[aria-pressed=true] { background: var(--rule); font-weight: 650; } .picker nav span:not(:empty) { align-self: center; background: var(--open); color: #06251a; border-radius: 9px; padding: 0 7px; font-size: 12px; font-weight: 650; }
+.picker section { min-height: 0; } .picker section .row { flex-wrap: wrap; } #picker-search { flex: 1 1 200px; width: auto; }
+#own-tle { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+#picker-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-content: start; gap: 0 14px; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+#picker-list label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 5px; color: var(--text); cursor: pointer; } #picker-list label:hover, #picker-list label:has(:checked:enabled) { background: var(--field); }
+#picker-list span { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+#picker-message.failed { color: var(--blocked); max-width: 60ch; } #picker-more, .picker footer p { color: var(--muted); font-size: 13px; }
+#picker-add { font-size: 15px; padding: 9px 18px; }
 @media (max-width: 1000px) {
   body { display: flex; flex-direction: column; height: auto; overflow: visible; }
   #stage { position: sticky; top: 0; height: 48vh; margin: -10px -10px 0; flex: none; z-index: 2; background: var(--space); }
-  #timeline { order: 1; } #inspector { order: 2; } #setup { order: 3; }
+  #timeline { order: 1; } #inspector { order: 2; } #setup { order: 3; } #code { order: 4; align-self: flex-end; padding: 4px; }
   #timeline .controls { flex-wrap: wrap; } #satellites, #windows { max-height: 260px; }
+  #welcome { left: 50%; width: 90%; }
+  dialog { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
+  .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
+  .picker nav, .picker nav div { display: flex; gap: 4px; } .picker nav { overflow-x: auto; } .picker h3 { display: none; } .picker nav button { width: auto; white-space: nowrap; background: var(--field); }
 }

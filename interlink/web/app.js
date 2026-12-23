@@ -2,16 +2,18 @@
 
 import * as api from "./api.js";
 import { OrbitScene } from "./scene.js";
+import { Picker } from "./picker.js";
+import { catalogNumber, matching, recordKey } from "./records.js";
 import { EDGE, LABEL_WIDTH, drawClearance, drawRows, rowsHit } from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
 const LIST_LIMIT = 200;
-const LIVE_PRESELECT = 60;
 const MIN_REPLAY_SECONDS = 6;
+const STALE_MS = 14 * 86400e3;
 
-let sources;
-let listed = [];           // satellite records offered in the list
-let selected = new Set();  // records chosen for the next run
+let maxSatellites, picker;
+let listed = [];           // the working list of satellite records
+let selected = new Set();  // those of the list that take part in the next run
 let sim = null;            // latest simulation, with windows keyed by satellite pair
 let pair = null;           // clearance and distance of the inspected pair
 let a = 0, b = 1;
@@ -47,64 +49,61 @@ function duration(seconds) {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-// ---------- choosing satellites
+// ---------- the working list
 
 function showList() {
-  const query = $("search").value.trim().toLowerCase();
-  const matches = listed.filter((record) => !query || record.name.toLowerCase().includes(query) || catalogNumber(record).includes(query));
+  const matches = matching(listed, $("search").value);
   const items = matches.slice(0, LIST_LIMIT).map((record) => {
     const item = document.createElement("li"), label = document.createElement("label");
     const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: selected.has(record) });
     box.addEventListener("change", () => { box.checked ? selected.add(record) : selected.delete(record); showCount(); });
-    label.append(box, record.name, element("span", catalogNumber(record)));
-    item.append(label);
+    label.append(box, record.name);
+    label.title = `Catalogue number ${catalogNumber(record)}`;
+    const remove = Object.assign(element("button", "\u00d7", "remove"), { type: "button", title: "Remove from the list" });
+    remove.setAttribute("aria-label", `Remove ${record.name}`);
+    remove.addEventListener("click", () => removeFromList([record]));
+    item.append(label, remove);
     return item;
   });
-  if (!listed.length) items.push(element("p", "Choose a source above to list satellites."));
+  if (!listed.length) items.push(element("p", "Your list is empty."));
   else if (!matches.length) items.push(element("p", "No satellite matches this search."));
-  else if (matches.length > LIST_LIMIT) items.push(element("p", `Showing ${LIST_LIMIT} of ${matches.length.toLocaleString("en")}. Search to narrow the list.`));
+  else if (matches.length > LIST_LIMIT) items.push(element("p", `Showing ${LIST_LIMIT} of ${matches.length.toLocaleString("en")}. Search to see the others.`));
   $("satellites").replaceChildren(...items);
-  $("satellites").shown = matches.slice(0, LIST_LIMIT);
+  $("search").hidden = $("list-tools").hidden = !listed.length;
   showCount();
 }
 
-const catalogNumber = (record) => String(record.omm ? record.omm.NORAD_CAT_ID : Number(record.line1.slice(2, 7)));
-const showCount = () => ($("count").textContent = `${selected.size} of ${listed.length.toLocaleString("en")}, limit ${sources.max_satellites}`);
+function showCount() {
+  const tooMany = selected.size > maxSatellites;
+  $("count").textContent = !listed.length ? "" : tooMany
+    ? `${selected.size.toLocaleString("en")} selected, the limit is ${maxSatellites}` : `${selected.size} of ${listed.length.toLocaleString("en")} selected`;
+  $("count").classList.toggle("too-many", tooMany);
+  $("remove-selected").disabled = !selected.size;
+}
 
-function setStart(date) { $("start").value = date.toISOString().slice(0, 16); }
-
-function listSatellites(records, preselected = records) {
-  const keep = $("keep").checked;
-  listed = keep ? [...listed, ...records] : records;
-  selected = new Set(keep ? [...selected, ...preselected] : preselected);
-  $("search").value = "";
+function removeFromList(records) {
+  const gone = new Set(records);
+  listed = listed.filter((record) => !gone.has(record));
+  gone.forEach((record) => selected.delete(record));
+  if (!listed.length) $("search").value = "";
   showList();
 }
 
-async function chooseSource() {
-  const [kind, id] = $("source").value.split(":");
-  $("paste").hidden = kind !== "paste";
-  if (kind === "preset") {
-    const preset = sources.presets.find((p) => p.id === id);
-    listSatellites(preset.satellites);
-    $("start").value = preset.start;
-    $("hours").value = preset.hours;
-    $("step").value = preset.step_s;
-  } else if (kind === "group") {
-    const records = await api.loadGroup(id);
-    const every = Math.max(1, Math.ceil(records.length / LIVE_PRESELECT));
-    listSatellites(records, records.filter((_, i) => i % every === 0));
-    setStart(id.startsWith("saved/") ? new Date(sources.saved.date) : new Date());
-    $("hours").value = 6;
-    $("step").value = 30;
-  }
-}
+function setStart(date) { $("start").value = date.toISOString().slice(0, 16); }
 
-async function addTle(text) {
-  const keep = $("keep").checked;
-  const records = await api.parseTle(text);
-  listSatellites(records);
-  if (!keep) setStart(new Date(Math.max(...records.map((r) => Date.parse(r.epoch)))));
+/** Add chosen satellites, selected, and run at once when the selection allows it. */
+function addToList(records) {
+  const known = new Set(listed.map(recordKey)), added = records.filter((record) => !known.has(recordKey(record)));
+  const oldElements = added.every((record) => record.line1 && Math.abs(Date.now() - Date.parse(record.epoch)) > STALE_MS);
+  // A first list made only of old elements is simulated at their own date. Otherwise the start is left alone.
+  if (!listed.length && oldElements) setStart(new Date(Math.max(...added.map((record) => Date.parse(record.epoch)))));
+  listed = [...listed, ...added];
+  added.forEach((record) => selected.add(record));
+  $("search").value = "";
+  showList();
+  if (selected.size < 2) notify("Add at least one more satellite to run a simulation.");
+  else if (selected.size <= maxSatellites) attempt($("run"), run);
+  else notify(`You have ${selected.size.toLocaleString("en")} satellites selected and a simulation takes up to ${maxSatellites}. Clear some to run it.`);
 }
 
 // ---------- running and inspecting
@@ -129,6 +128,7 @@ async function run() {
   }
   $("scrub").max = sim.duration;
   $("csv").href = api.csvUrl(sim.id);
+  $("welcome").hidden = true;
   $("inspector").hidden = $("timeline").hidden = false;
   showPair();
   setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -305,20 +305,12 @@ $("rows").style.setProperty("--names", `${LABEL_WIDTH}px`);
 $("rows").style.setProperty("--edge", `${EDGE}px`);
 new ResizeObserver(fitScene).observe($("timeline"));
 addEventListener("resize", fitScene);
-$("source").addEventListener("change", () => attempt($("run"), chooseSource));
-$("add-tle").addEventListener("click", () => attempt($("add-tle"), () => addTle($("tle").value)));
-$("open-file").addEventListener("click", () => $("file").click());
-$("file").addEventListener("change", () => attempt($("open-file"), async () => {
-  const file = $("file").files[0];
-  if (!file) return;
-  $("tle").value = await file.text();
-  $("file").value = "";
-  await addTle($("tle").value);
-}));
+for (const id of ["add", "welcome-add"]) $(id).addEventListener("click", () => picker.open(new Set(listed.map(recordKey))));
 $("search").addEventListener("input", showList);
 $("search").addEventListener("keydown", (event) => { if (event.key === "Enter") event.preventDefault(); });
-$("select-shown").addEventListener("click", () => { $("satellites").shown.forEach((r) => selected.add(r)); showList(); });
-$("select-none").addEventListener("click", () => { selected.clear(); showList(); });
+$("select-all").addEventListener("click", () => { matching(listed, $("search").value).forEach((record) => selected.add(record)); showList(); });
+$("select-none").addEventListener("click", () => { matching(listed, $("search").value).forEach((record) => selected.delete(record)); showList(); });
+$("remove-selected").addEventListener("click", () => removeFromList([...selected]));
 $("now").addEventListener("click", () => setStart(new Date()));
 $("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), run); });
 $("sat-a").addEventListener("change", (event) => choosePair(Number(event.target.value), b));
@@ -337,26 +329,17 @@ $("gantt").addEventListener("click", (event) => {
   if (other !== undefined && other !== b) choosePair(a, other);
 });
 document.addEventListener("keydown", (event) => {
-  if (!sim || event.target.closest("input, select, textarea, button")) return;
+  if (!sim || event.target.closest("input, select, textarea, button, dialog")) return;
   if (event.key === " ") { event.preventDefault(); setPlaying(!playing); }
   if (event.key === "ArrowRight") seek(time + sim.step_s);
   if (event.key === "ArrowLeft") seek(time - sim.step_s);
 });
 
-attempt($("run"), async () => {
-  sources = await api.loadSources();
-  const group = (label, options) => {
-    const node = Object.assign(document.createElement("optgroup"), { label });
-    node.append(...options);
-    return node;
-  };
-  $("source").append(
-    group("From the thesis", sources.presets.map((p) => new Option(p.name, `preset:${p.id}`))),
-    group("Live from CelesTrak", Object.entries(sources.groups).map(([id, name]) => new Option(name, `group:${id}`))),
-    ...(sources.saved ? [group(`Saved on ${sources.saved.date.slice(0, 10)}`, Object.entries(sources.saved.groups).map(([id, name]) => new Option(name, `group:saved/${id}`)))] : []),
-    group("Your own", [new Option("Paste or open TLE", "paste:")]),
-  );
-  await chooseSource();
-  await run();
+attempt(null, async () => {
   requestAnimationFrame(frame);
+  const sources = await api.loadSources();
+  maxSatellites = sources.max_satellites;
+  picker = new Picker({ groups: sources.groups, loadGroup: api.loadGroup, parseTle: api.parseTle, onAdd: addToList });
+  setStart(new Date());
+  showList();
 });

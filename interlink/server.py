@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import csv
 import io
-import json
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 from itertools import count
@@ -91,8 +90,7 @@ def index():
 
 @app.get("/api/sources")
 def sources():
-    presets = json.loads((PACKAGE / "data" / "presets.json").read_text(encoding="utf-8"))
-    return jsonify(presets=presets, groups=celestrak.GROUPS, max_satellites=MAX_SATELLITES)
+    return jsonify(groups=celestrak.GROUPS, max_satellites=MAX_SATELLITES)
 
 
 @app.get("/api/groups/<group>")

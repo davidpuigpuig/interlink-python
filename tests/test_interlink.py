@@ -14,7 +14,7 @@ from interlink.server import app
 from interlink.simulation import Simulation, SimulationError, simulate
 from interlink.visibility import EARTH_RADIUS_KM, clearance_km, windows
 
-PRESETS = {p["id"]: p for p in json.loads((Path(__file__).parents[1] / "interlink/data/presets.json").read_text())}
+PRESETS = {p["id"]: p for p in json.loads((Path(__file__).with_name("presets.json")).read_text())}
 MAY_2019 = datetime(2019, 5, 7, 12, tzinfo=timezone.utc)
 
 

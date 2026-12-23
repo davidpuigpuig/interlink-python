@@ -13,6 +13,10 @@
 <main id="stage" aria-label="3D view of the Earth and satellites">
   <div id="labels" aria-hidden="true"></div>
   <p id="notice" role="status" hidden></p>
+  <div id="welcome">
+    <p>Choose some satellites and see when they can see each other.</p>
+    <button type="button" id="welcome-add" class="primary">Add satellites</button>
+  </div>
 </main>
 
 <form id="setup" class="panel" aria-label="Simulation setup">
@@ -21,35 +25,22 @@
     <p>Interlink</p>
   </header>
 
-  <section>
-    <label for="source">Satellites from</label>
-    <select id="source"></select>
-    <div id="paste" hidden>
-      <label for="tle">Two-line elements</label>
-      <textarea id="tle" rows="6" spellcheck="false" placeholder="Name, then line 1 and line 2 for each satellite"></textarea>
-      <div class="row">
-        <button type="button" id="add-tle">Add satellites</button>
-        <button type="button" id="open-file" class="quiet">Open a file</button>
-        <input type="file" id="file" accept=".txt,.tle,.3le" hidden>
-      </div>
-    </div>
-    <label class="check"><input type="checkbox" id="keep"> Keep the satellites already listed</label>
-  </section>
-
   <section class="grow">
-    <div class="row between"><h2>Selection</h2><span id="count"></span></div>
-    <input type="search" id="search" placeholder="Search by name or number" aria-label="Search satellites">
+    <div class="row between"><h2>Satellites</h2><span id="count"></span></div>
+    <button type="button" id="add">Add satellites</button>
+    <input type="search" id="search" placeholder="Search your list" aria-label="Search your list" hidden>
     <ul id="satellites"></ul>
-    <div class="row">
-      <button type="button" id="select-shown" class="quiet">Select shown</button>
-      <button type="button" id="select-none" class="quiet">Select none</button>
+    <div class="row" id="list-tools" hidden>
+      <button type="button" id="select-all" class="quiet">Select all</button>
+      <button type="button" id="select-none" class="quiet">None</button>
+      <button type="button" id="remove-selected" class="quiet push">Remove selected</button>
     </div>
   </section>
 
   <section class="grid">
     <label class="wide">Start, UTC <span class="row"><input type="datetime-local" id="start" required><button type="button" id="now" class="quiet">Now</button></span></label>
-    <label>Hours <input type="number" id="hours" min="0.1" step="any" required></label>
-    <label>Step, s <input type="number" id="step" min="1" step="any" required></label>
+    <label>Hours <input type="number" id="hours" min="0.1" step="any" value="6" required></label>
+    <label>Step, s <input type="number" id="step" min="1" step="any" value="30" required></label>
     <label>Margin, km <input type="number" id="margin" min="0" step="any" value="20" required title="Height above the ground that the signal must clear"></label>
   </section>
   <button id="run" class="primary">Run simulation</button>
@@ -103,5 +94,40 @@
     <canvas id="gantt" role="img" aria-label="Visibility windows between the first satellite and every other"></canvas>
   </div>
 </section>
+
+<a id="code" href="https://github.com/davidpuigpuig/interlink-python" target="_blank" rel="noopener">Python version on GitHub</a>
+
+<dialog id="picker" aria-labelledby="picker-title">
+  <div class="picker">
+    <div class="row between"><h2 id="picker-title">Add satellites</h2><button type="button" id="picker-close" class="quiet">Close</button></div>
+    <nav aria-label="Sources">
+      <h3>Live from CelesTrak</h3>
+      <div id="picker-live"></div>
+      <h3>Yours</h3>
+      <div id="picker-own"></div>
+    </nav>
+    <section>
+      <div id="own-tle" hidden>
+        <label for="tle">Paste two-line elements: a name, then line 1 and line 2 for each satellite</label>
+        <textarea id="tle" rows="6" spellcheck="false"></textarea>
+        <div class="row">
+          <button type="button" id="read-tle">Read these satellites</button>
+          <button type="button" id="open-file" class="quiet">Open a file</button>
+          <input type="file" id="file" accept=".txt,.tle,.3le" hidden>
+        </div>
+      </div>
+      <div class="row" id="picker-tools">
+        <input type="search" id="picker-search" placeholder="Search by name or number" aria-label="Search this source">
+        <button type="button" id="picker-all"></button>
+        <button type="button" id="picker-spread"></button>
+        <button type="button" id="picker-none" class="quiet">Clear</button>
+      </div>
+      <div class="row"><p id="picker-message" role="status"></p><button type="button" id="picker-retry" hidden>Try again</button></div>
+      <ul id="picker-list"></ul>
+      <p id="picker-more"></p>
+    </section>
+    <footer class="row"><p>You can choose from several sources before adding.</p><button type="button" id="picker-add" class="primary push">Add satellites</button></footer>
+  </div>
+</dialog>
 </body>
 </html>
