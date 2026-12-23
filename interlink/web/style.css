@@ -58,6 +58,7 @@ dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: spa
 #windows button, #route button { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: none; color: var(--muted); font-weight: 400; padding: 4px 6px; text-align: left; white-space: normal; }
 #windows button:hover, #route button:hover { color: var(--text); } #windows .current, #route .current { background: #edf1ff14; color: var(--text); }
 #pathfinder { background: var(--field); border-radius: 8px; padding: 12px; } #pathfinder p { color: var(--muted); font-size: 13px; line-height: 1.3; }
+#range-row p { margin-top: 4px; } #pathfinder #range { width: 76px; }
 #pathfinder input { background: var(--space); width: 56px; padding-inline: 6px 2px; } #find-route { margin-left: auto; }
 #route:not(:empty) { max-height: 190px; overflow-y: auto; margin: 0 -6px; } #route li p { padding: 4px 6px; } #route strong { color: var(--route); }
 #code { grid-area: code; justify-self: end; z-index: 1; text-shadow: 0 0 4px var(--space); }

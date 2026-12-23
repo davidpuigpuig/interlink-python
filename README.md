@@ -27,7 +27,7 @@ Only this computer can reach it.
 
 ## Large simulations
 
-Up to 150 satellites, every pair is calculated. Above 150, all satellites move in the 3D view and windows are calculated from one satellite at a time, the first of the pair. The limit is 10 million positions (satellites x time steps): all of Starlink, about 11,000 satellites, fits for 6 hours at 30 s per step. Satellites that SGP4 cannot propagate are left out, and the page names them.
+Up to 150 satellites, every pair is calculated. Above 150, all satellites move in the 3D view and windows are calculated from one satellite at a time, the first of the pair. Pathfinder finds contacts while it searches, and a hop cannot be longer than the laser range (5,400 km by default, the longest link reported for Starlink). The limit is 10 million positions (satellites x time steps): all of Starlink, about 11,000 satellites, fits for 6 hours at 30 s per step. Satellites that SGP4 cannot propagate are left out, and the page names them.
 
 ## Saved simulations
 

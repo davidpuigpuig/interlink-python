@@ -70,6 +70,10 @@
   <section id="pathfinder">
     <h2>Pathfinder</h2>
     <p>Send a message between these two, passing it on through other satellites.</p>
+    <div id="range-row" hidden>
+      <label class="inline">Laser range, km <input type="number" id="range" min="1" step="any" value="5400"></label>
+      <p>A hop cannot be longer than this. 5,400 km is the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for Starlink</a>.</p>
+    </div>
     <div class="row">
       <label class="inline">Seconds per hop <input type="number" id="transfer" min="1" step="any" value="100"></label>
       <button type="button" id="find-route">Find path</button>
@@ -92,7 +96,7 @@
   <div class="row controls">
     <button type="button" id="play" class="primary">Play</button>
     <label class="inline">Speed <select id="speed">
-      <option value="1">Real time</option><option value="60">1 min/s</option><option value="300" selected>5 min/s</option><option value="900">15 min/s</option><option value="3600">1 h/s</option>
+      <option value="1">Real time</option><option value="20">20 s/s</option><option value="60">1 min/s</option><option value="300" selected>5 min/s</option><option value="900">15 min/s</option><option value="3600">1 h/s</option>
     </select></label>
     <time id="clock"></time>
     <label class="inline push">Show links <select id="link-mode">

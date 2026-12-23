@@ -17,6 +17,7 @@ from . import celestrak
 from .earth import ROTATION_RAD_PER_S, sidereal_angle, sun_direction
 from .elements import ElementsError, from_record, parse_tle_text
 from .export import steps_csv
+from .large_routing import fastest_laser_route
 from .routing import fastest_route
 from .simulation import ALL_PAIRS_LIMIT, Simulation, SimulationError, simulate, simulate_large
 
@@ -176,7 +177,14 @@ def route(simulation_id: str):
     transfer_s = _number(request.args, "transfer_s")
     if transfer_s <= 0:
         abort(400, "Transfer time must be above zero.")
-    hops = fastest_route(simulation, a, b, transfer_s, max(0.0, _number(request.args, "ready_s")))
+    ready_s = max(0.0, _number(request.args, "ready_s"))
+    if simulation.pair_windows is None:
+        range_km = _number(request.args, "range_km")
+        if range_km <= 0:
+            abort(400, "Laser range must be above zero.")
+        hops = fastest_laser_route(simulation, a, b, transfer_s, ready_s, range_km)
+    else:
+        hops = fastest_route(simulation, a, b, transfer_s, ready_s)
     return jsonify(hops=None if hops is None else [vars(hop) for hop in hops])
 
 

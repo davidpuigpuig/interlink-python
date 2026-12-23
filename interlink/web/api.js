@@ -40,8 +40,9 @@ export async function loadPair(id, a, b) {
   return { clearance: floats(pair.clearance_km), distance: floats(pair.distance_km) };
 }
 
-export const findRoute = async (id, a, b, transfer, ready) =>
-  (await request(`api/simulations/${id}/route?${new URLSearchParams({ a, b, transfer_s: transfer, ready_s: ready })}`)).hops;
+/** rangeKm, the maximum laser range, applies to large simulations only. */
+export const findRoute = async (id, a, b, transfer, ready, rangeKm) =>
+  (await request(`api/simulations/${id}/route?${new URLSearchParams({ a, b, transfer_s: transfer, ready_s: ready, range_km: rangeKm })}`)).hops;
 
 /** Windows of every pair or, in a large simulation, from satellite a to the others. */
 export const windowsBlob = (id, a) => file(`api/simulations/${id}/windows.csv?a=${a}`, "blob");

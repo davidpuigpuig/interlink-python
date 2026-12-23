@@ -121,7 +121,7 @@ function download(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 60e3);
 }
 
-const SETTINGS = { hours: "hours", step_s: "step", margin_km: "margin", transfer_s: "transfer" }; // name in the file -> input
+const SETTINGS = { hours: "hours", step_s: "step", margin_km: "margin", transfer_s: "transfer", range_km: "range" }; // name in the file -> input
 
 function saveSimulation() {
   const settings = Object.fromEntries(Object.entries(SETTINGS).map(([key, id]) => [key, Number($(id).value)]));
@@ -134,7 +134,7 @@ function saveSimulation() {
 function openSimulation(text) {
   const setup = readSimulation(text);
   setStart(new Date(setup.start));
-  for (const [key, id] of Object.entries(SETTINGS)) $(id).value = setup[key];
+  for (const [key, id] of Object.entries(SETTINGS)) if (setup[key] !== undefined) $(id).value = setup[key];
   ({ satellites: listed, selected } = setup);
   $("search").value = "";
   showList();
@@ -197,7 +197,8 @@ async function loadSight(simulation, i) {
 /** A large simulation shows what one satellite sees, so the choices about all pairs go away. */
 function showMode() {
   const large = isLarge();
-  $("all-links").hidden = $("all-links").disabled = $("csv-all").hidden = $("pathfinder").hidden = large;
+  $("all-links").hidden = $("all-links").disabled = $("csv-all").hidden = large;
+  $("range-row").hidden = !large;
   $("link-mode").value = large ? "from" : "all";
   $("csv").textContent = large ? "Windows of the first satellite" : "All windows";
 }
@@ -234,15 +235,16 @@ function showPair() {
   lastDetail = 0;
 }
 
-/** Every other satellite or, in a large simulation, the inspected one and those longest in sight. */
+/** Every other satellite or, in a large simulation, the inspected one, those of the route and those longest in sight. */
 function chooseRows() {
   rowSatellites = sim.satellites.map((_, i) => i).filter((i) => i !== a);
   $("rows-note").hidden = !isLarge();
   if (!isLarge()) return;
+  const first = [...new Set([...(route ?? []).map((hop) => hop.receiver), b])];
   const seconds = sight.map((spans) => spans.reduce((sum, [from, to]) => sum + to - from, 0));
-  const count = rowSatellites.length, longest = rowSatellites.filter((i) => i !== b).sort((i, j) => seconds[j] - seconds[i]);
-  rowSatellites = [b, ...longest.slice(0, LARGE_ROWS - 1)];
-  $("rows-note").textContent = `Rows: ${sim.satellites[b].name}, then the ${LARGE_ROWS - 1} satellites longest in sight of ${sim.satellites[a].name}, out of ${count.toLocaleString("en")}.`;
+  const count = rowSatellites.length, longest = rowSatellites.filter((i) => !first.includes(i)).sort((i, j) => seconds[j] - seconds[i]);
+  rowSatellites = [...first, ...longest.slice(0, LARGE_ROWS - first.length)];
+  $("rows-note").textContent = `Rows: ${route ? "the path" : sim.satellites[b].name}, then the ${rowSatellites.length - first.length} satellites longest in sight of ${sim.satellites[a].name}, out of ${count.toLocaleString("en")}.`;
 }
 
 function directComparison(hops, ready) {
@@ -264,9 +266,16 @@ function playMessage(start, total) {
 
 async function showRoute() {
   const [from, to, id, ready] = [a, b, sim.id, time];
-  const hops = await api.findRoute(id, from, to, Number($("transfer").value), ready);
+  $("find-route").textContent = "Searching";
+  let hops;
+  try {
+    hops = await api.findRoute(id, from, to, Number($("transfer").value), ready, Number($("range").value));
+  } finally {
+    $("find-route").textContent = "Find path";
+  }
   if (sim.id !== id || a !== from || b !== to) return;
   route = hops;
+  chooseRows();
   $("route-span").hidden = !hops;
   if (!hops) {
     $("route").replaceChildren(element("p", "No path delivers the message before the simulation ends."));
@@ -278,7 +287,7 @@ async function showRoute() {
   $("route-span").style.setProperty("--length", total / sim.duration);
   const summary = element("li", "");
   const text = document.createElement("p");
-  text.append(element("strong", `Arrives in ${duration(total)}`), ` with ${hops.length} ${hops.length === 1 ? "hop" : "hops"}. ${directComparison(hops, ready)}`);
+  text.append(element("strong", `Arrives in ${duration(total)}`), ` with ${hops.length} ${hops.length === 1 ? "hop" : "hops"}. ${isLarge() ? "" : directComparison(hops, ready)}`);
   summary.append(text);
   playMessage(ready, total);
   $("route").replaceChildren(summary, ...hops.map((hop) => {

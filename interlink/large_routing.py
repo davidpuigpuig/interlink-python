@@ -1,0 +1,124 @@
+"""Earliest-arrival route in a large simulation, where contacts are found while searching instead of being known beforehand.
+
+Same rules as routing.py, plus a maximum laser range.
+
+A* on arrival time. A message advances at most one range per hop, plus the motion of the satellites, which gives a
+lower bound on the time left. Only satellites that can still arrive before the horizon are looked at, and the horizon
+grows until the target is reached.
+"""
+
+from __future__ import annotations
+
+import heapq
+import math
+
+import numpy as np
+
+from .routing import Hop
+from .simulation import CHUNK, Simulation
+from .visibility import clearance_km, windows
+
+HORIZON_GROWTH = 1.4
+SLACK_S = 1e-6
+MAX_CELLS = 1_000_000  # satellites x steps examined at once, to limit memory
+
+
+def _closing_per_step(positions: np.ndarray) -> float:
+    """The most that the distance between two satellites can change in one step, km."""
+    most = max(np.linalg.norm(np.diff(positions[i:i + CHUNK], axis=1), axis=-1).max() for i in range(0, len(positions), CHUNK))
+    return 2 * float(most) * 1.01
+
+
+def _altitudes_connect(positions: np.ndarray, source: int, target: int, range_km: float) -> bool:
+    """False when no chain of altitudes joins both satellites, such as low orbits and GPS with a short range."""
+    parts = [np.linalg.norm(positions[i:i + CHUNK], axis=-1) for i in range(0, len(positions), CHUNK)]
+    low = np.concatenate([part.min(axis=1) for part in parts])
+    high = np.concatenate([part.max(axis=1) for part in parts])
+    order = np.argsort(low)
+    tops = np.maximum.accumulate(high[order])
+    group = np.empty(len(low), dtype=int)
+    group[order] = np.concatenate([[0], np.cumsum(low[order][1:] - tops[:-1] > range_km)])
+    return bool(group[source] == group[target])
+
+
+def fastest_laser_route(
+    simulation: Simulation, source: int, target: int, transfer_s: float, ready_s: float, range_km: float,
+) -> list[Hop] | None:
+    """Hops that deliver the data soonest, or None if it cannot arrive in the period."""
+    if source == target:
+        raise ValueError("Sender and receiver must be different satellites.")
+    if transfer_s <= 0 or range_km <= 0:
+        raise ValueError("Transfer time and laser range must be above zero.")
+    positions, times = simulation.positions_km, simulation.times_s
+    if not _altitudes_connect(positions, source, target, range_km):
+        return None
+    count, step_s, last_step = len(positions), float(times[1]), len(times) - 1
+    closing = _closing_per_step(positions)
+    speed = range_km / transfer_s + closing / step_s
+
+    def step_at(time: float) -> int:
+        return min(last_step, int(time // step_s))
+
+    def time_left(places: np.ndarray, step: int) -> np.ndarray:
+        return np.maximum(0.0, np.linalg.norm(places - positions[target, step], axis=-1) - closing) / speed
+
+    def contacts(node: int, others: np.ndarray, ready: float, latest: float) -> np.ndarray:
+        """Start of the first contact with each satellite that carries the whole message, or infinity."""
+        first, stop = step_at(ready), min(last_step, math.ceil(latest / step_s) + 1) + 1
+        starts = np.full(len(others), np.inf)
+        rows = max(1, MAX_CELLS // (stop - first))
+        for at in range(0, len(others), rows):
+            places = positions[others[at:at + rows], first:stop]
+            here = np.broadcast_to(positions[node, first:stop], places.shape)
+            quality = np.minimum(range_km - np.linalg.norm(places - here, axis=-1), clearance_km(here, places, simulation.margin_km))
+            enough = math.ceil((ready + transfer_s) / step_s) - first
+            works = quality > 0
+            now = works[:, :enough + 1].all(axis=1) if enough < stop - first else np.zeros(len(places), dtype=bool)
+            starts[at:at + rows][now] = ready
+            for row in np.flatnonzero(~now & works.any(axis=1)):
+                for opens, closes in windows(times[first:stop], quality[row]):
+                    if max(ready, opens) + transfer_s <= closes:
+                        starts[at + row] = max(ready, opens)
+                        break
+        return starts
+
+    last_s = float(times[-1])
+    span = max(2 * transfer_s, float(time_left(positions[source, step_at(ready_s)], step_at(ready_s))) + transfer_s)
+    while True:
+        horizon = min(ready_s + span, last_s)
+        arrival = np.full(count, np.inf)
+        arrival[source] = ready_s
+        came_by: dict[int, Hop] = {}
+        done = np.zeros(count, dtype=bool)
+        queue = [(ready_s, source)]
+        while queue:
+            _, node = heapq.heappop(queue)
+            if node == target:
+                break
+            if done[node]:
+                continue
+            done[node] = True
+            now = float(arrival[node])
+            soonest, step = now + transfer_s, step_at(now)
+            others = np.flatnonzero(~done & (arrival > soonest))
+            places = positions[others, step]
+            limits = np.minimum(arrival[others], min(horizon, arrival[target]) - time_left(places, step) + SLACK_S)
+            reach = range_km + closing * ((limits - soonest) / step_s + 2)
+            near = (limits > soonest) & (((places - positions[node, step]) ** 2).sum(axis=1) <= np.maximum(reach, 0) ** 2)
+            if not near.any():
+                continue
+            others, limits = others[near], limits[near]
+            starts = contacts(node, others, now, float(limits.max()))
+            for other, begin in zip(others[starts + transfer_s < limits].tolist(), starts[starts + transfer_s < limits].tolist()):
+                end = begin + transfer_s
+                arrival[other] = end
+                came_by[other] = Hop(node, other, begin, end)
+                heapq.heappush(queue, (end + float(time_left(positions[other, step_at(end)], step_at(end))), other))
+        if target in came_by:
+            hops = [came_by[target]]
+            while hops[0].sender != source:
+                hops.insert(0, came_by[hops[0].sender])
+            return hops
+        if horizon >= last_s:
+            return None
+        span *= HORIZON_GROWTH

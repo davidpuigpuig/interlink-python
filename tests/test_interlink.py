@@ -10,9 +10,10 @@ import pytest
 
 from interlink import celestrak
 from interlink.elements import ElementsError, from_record, parse_tle_text
+from interlink.large_routing import fastest_laser_route
 from interlink.routing import fastest_route
 from interlink.server import app
-from interlink.simulation import ALL_PAIRS_LIMIT, Simulation, SimulationError, simulate
+from interlink.simulation import ALL_PAIRS_LIMIT, Simulation, SimulationError, simulate, simulate_large
 from interlink.visibility import EARTH_RADIUS_KM, clearance_km, windows
 
 PRESETS = {p["id"]: p for p in json.loads((Path(__file__).with_name("presets.json")).read_text())}
@@ -196,3 +197,19 @@ def test_large_simulation_agrees_with_a_normal_one():
         assert np.allclose(found[j], normal.windows_between(0, j), atol=0.1)
     assert client.get(f"{base}/windows.csv?a=0").text.count("\n") == 1 + sum(map(len, found))
     assert client.get(f"{base}/steps.csv").status_code == 400
+
+
+def test_large_route_arrives_when_the_normal_one_does():
+    preset = PRESETS["iridium"]
+    satellites = [from_record(r) for r in preset["satellites"]]
+    start, last = datetime.fromisoformat(preset["start"]).replace(tzinfo=timezone.utc), len(satellites) - 1
+    normal, large = (run(satellites, start, 12, 60, 20) for run in (simulate, simulate_large))
+    for a, b, transfer, ready in ((0, last, 100, 0), (last, 1, 100, 5000), (2, 5, 700, 1234)):
+        expected = fastest_route(normal, a, b, transfer, ready)
+        found = fastest_laser_route(large, a, b, transfer, ready, 1e6)
+        assert (found is None) == (expected is None)
+        assert found is None or abs(found[-1].end_s - expected[-1].end_s) < 0.1
+        for hop in fastest_laser_route(large, a, b, transfer, ready, 5400) or []:
+            during = (large.times_s >= hop.start_s) & (large.times_s <= hop.end_s)
+            gap = large.positions_km[hop.sender] - large.positions_km[hop.receiver]
+            assert (np.linalg.norm(gap, axis=-1)[during] <= 5400).all()
