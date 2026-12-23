@@ -278,16 +278,17 @@ export class OrbitScene {
 
   #drawPoints(a, b, lit) {
     const { position, tint, size } = this.points.geometry.attributes;
+    const zoom = Math.min(1, Math.max(0.35, 5 / this.camera.position.length())); // from afar, thousands of points would merge
     this.current.forEach((p, i) => {
       position.setXYZ(i, p.x, p.y, p.z);
       const color = this.#colorOf(i, a, b);
       tint.setXYZ(i, color.r, color.g, color.b);
-      size.setX(i, i === a || i === b ? 30 : i === this.hovered ? 26 : this.large ? 7 : 17);
+      size.setX(i, i === a || i === b ? 30 : i === this.hovered ? 26 : this.large ? 7 * zoom : 17);
     });
     for (const i of lit) {
       if (i === b) continue;
       tint.setXYZ(i, rgb.open.r, rgb.open.g, rgb.open.b);
-      if (i !== this.hovered) size.setX(i, 11);
+      if (i !== this.hovered) size.setX(i, 11 * zoom);
     }
     position.needsUpdate = tint.needsUpdate = size.needsUpdate = true;
   }
@@ -325,7 +326,7 @@ export class OrbitScene {
       });
     });
     this.thinLinks.geometry.setDrawRange(0, links.length * 2);
-    this.thinLinks.material.opacity = links.length > 300 ? 0.2 : 0.45;
+    this.thinLinks.material.opacity = links.length > 300 ? Math.min(0.2, 300 / links.length) : 0.45;
     position.needsUpdate = color.needsUpdate = true;
 
     this.boldLinks.visible = bold.length > 0;

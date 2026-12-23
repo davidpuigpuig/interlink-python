@@ -5,6 +5,7 @@ import { OrbitScene } from "./scene.js";
 import { Picker } from "./picker.js";
 import { catalogNumber, matching, recordKey } from "./records.js";
 import { readSimulation, simulationText } from "./simulation-file.js";
+import { SatelliteSelect } from "./satellite-select.js";
 import { EDGE, LABEL_WIDTH, drawClearance, drawRows, rowsHit } from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
@@ -27,6 +28,9 @@ let time = 0, playing = false, lastFrame = null, lastDetail = 0;
 let recorder = null;
 
 const scene = new OrbitScene($("stage"), $("labels"), (index, extend) => (extend ? choosePair(a, index) : choosePair(index, b)));
+
+const fromSelect = new SatelliteSelect($("sat-a"), $("sat-a-list"), (index) => choosePair(index, b));
+const toSelect = new SatelliteSelect($("sat-b"), $("sat-b-list"), (index) => choosePair(a, index));
 
 // ---------- messages and formatting
 
@@ -166,9 +170,7 @@ async function run() {
   [a, b, pair, sight, time] = [0, second, data, spans, 0];
   if (modeChanged) showMode();
   scene.setSimulation(sim);
-  for (const select of [$("sat-a"), $("sat-b")]) {
-    select.replaceChildren(...sim.satellites.map((s, i) => new Option(s.name, i)));
-  }
+  for (const select of [fromSelect, toSelect]) select.setSatellites(sim.satellites);
   $("scrub").max = sim.duration;
   $("welcome").hidden = true;
   $("inspector").hidden = $("timeline").hidden = false;
@@ -219,8 +221,8 @@ function showPair() {
   route = null;
   $("route").replaceChildren();
   $("route-span").hidden = true;
-  $("sat-a").value = a;
-  $("sat-b").value = b;
+  fromSelect.value = a;
+  toSelect.value = b;
   chooseRows();
   const spans = sight[b];
   const total = spans.reduce((sum, [from, to]) => sum + to - from, 0);
@@ -421,8 +423,6 @@ $("simulation-file").addEventListener("change", () => attempt(null, async () => 
 }));
 $("now").addEventListener("click", () => setStart(new Date()));
 $("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), run); });
-$("sat-a").addEventListener("change", (event) => choosePair(Number(event.target.value), b));
-$("sat-b").addEventListener("change", (event) => choosePair(a, Number(event.target.value)));
 $("swap").addEventListener("click", () => choosePair(b, a));
 $("find-route").addEventListener("click", () => attempt($("find-route"), showRoute));
 $("csv").addEventListener("click", () => attempt($("csv"), async () => download(await api.windowsBlob(sim.id, a), "interlink-windows.csv")));
