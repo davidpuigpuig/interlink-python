@@ -17,8 +17,9 @@ let listed = [];           // the working list of satellite records
 let selected = new Set();  // those of the list that take part in the next run
 let sim = null;            // latest simulation, with windows keyed by satellite pair
 let pair = null;           // clearance and distance of the inspected pair
-let a = 0, b = 1;
-let route = null;
+let a = 0, b = 1, pairRequest = 0;
+let route = null;          // hops of the path found, and when its message is sent and delivered
+let sentAt = 0, deliveredAt = 0;
 let time = 0, playing = false, lastFrame = null, lastDetail = 0;
 let recorder = null;
 
@@ -175,12 +176,11 @@ async function run() {
 async function choosePair(i, j) {
   if (i === j) j = i === a ? b : a;       // picking the other end swaps the pair
   if (i === j) return;
-  const wanted = sim.id;
-  [a, b] = [i, j];
+  const wanted = sim.id, request = ++pairRequest;
   await attempt(null, async () => {
     const data = await api.loadPair(wanted, i, j);
-    if (sim.id !== wanted || a !== i || b !== j) return; // a newer choice replaced this one
-    pair = data;
+    if (sim.id !== wanted || request !== pairRequest) return; // a newer choice replaced this one
+    [a, b, pair] = [i, j, data];
     showPair();
   });
 }
@@ -188,6 +188,7 @@ async function choosePair(i, j) {
 function showPair() {
   route = null;
   $("route").replaceChildren();
+  $("route-span").hidden = true;
   $("sat-a").value = a;
   $("sat-b").value = b;
   const spans = windowsBetween(a, b);
@@ -225,11 +226,15 @@ async function showRoute() {
   const hops = await api.findRoute(id, from, to, Number($("transfer").value), ready);
   if (sim.id !== id || a !== from || b !== to) return;
   route = hops;
+  $("route-span").hidden = !hops;
   if (!hops) {
     $("route").replaceChildren(element("p", "No path delivers the message before the simulation ends."));
     return;
   }
-  const total = hops.at(-1).end_s - ready;
+  [sentAt, deliveredAt] = [ready, hops.at(-1).end_s];
+  const total = deliveredAt - sentAt;
+  $("route-span").style.setProperty("--from", sentAt / sim.duration);
+  $("route-span").style.setProperty("--length", total / sim.duration);
   const summary = element("li", "");
   const text = document.createElement("p");
   text.append(element("strong", `Arrives in ${duration(total)}`), ` with ${hops.length} ${hops.length === 1 ? "hop" : "hops"}. ${directComparison(hops, ready)}`);
@@ -289,10 +294,12 @@ function showDetails() {
   windowsBetween(a, b).forEach(([from, to], i) => $("windows").children[i].firstChild.classList.toggle("current", from <= time && time <= to));
   route?.forEach((hop, i) => $("route").children[i + 1].firstChild.classList.toggle("current", hop.start_s <= time && time < hop.end_s));
   drawClearance($("chart"), pair.clearance, time / sim.duration);
-  const inRoute = new Set(route?.map((hop) => hop.receiver)); // the sender is the pair's first satellite, which has no row
+  const inRoute = new Set(routeActive() ? route.map((hop) => hop.receiver) : []); // the sender is the pair's first satellite, which has no row
   const rows = others().map((i) => ({ name: sim.satellites[i].name, spans: windowsBetween(a, i), selected: i === b, inRoute: inRoute.has(i) }));
   drawRows($("gantt"), rows, sim.duration, time / sim.duration);
 }
+
+const routeActive = () => route !== null && sentAt <= time && time <= deliveredAt;
 
 /** Where the message is now: on its way between two satellites, or held by one of them. */
 function messageAt(hops) {
@@ -312,10 +319,11 @@ function frame(now) {
     if (time >= sim.duration) setPlaying(false);
   }
   if (now - lastDetail > 80 || lastDetail === 0) { showDetails(); lastDetail = now; }
-  const bold = route
+  const active = routeActive();
+  const bold = active
     ? route.map((hop) => ({ a: hop.sender, b: hop.receiver, color: hop.start_s <= time && time <= hop.end_s ? "route" : "routeIdle" }))
     : [{ a, b, color: isOpen(windowsBetween(a, b)) ? "open" : "blocked" }];
-  scene.draw(time, { a, b, links, bold, message: route && messageAt(route) });
+  scene.draw(time, { a, b, links, bold, message: active ? messageAt(route) : null });
 }
 
 // ---------- video
