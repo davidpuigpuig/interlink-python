@@ -161,7 +161,7 @@ def test_the_last_copy_is_used_when_celestrak_fails(tmp_path, monkeypatch):
 def test_every_group_in_the_list_works():
     """Positions, windows and paths, also between pins, with 8 satellites of each group from 2026-12-24."""
     samples = json.loads(Path(__file__).with_name("groups.json").read_text(encoding="utf-8"))
-    assert list(samples) == list(celestrak.GROUPS)
+    assert list(samples) == list(celestrak.GROUPS) == list(json.loads(app.test_client().get("/api/sources").text)["groups"])
     cities = [Pin("Barcelona", 41.39, 2.16), Pin("Madrid", 40.42, -3.7)]
     for group, text in samples.items():
         satellites = [from_record(record) for record in celestrak.records_from_csv(text)]

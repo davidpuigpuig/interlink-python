@@ -29,6 +29,7 @@ KEPT_SIMULATIONS = 5
 KEPT_BYTES = 300_000_000  # of positions
 
 app = Flask(__name__, static_folder=str(PACKAGE / "web"), static_url_path="")
+app.json.sort_keys = False  # the groups have an order
 simulations: OrderedDict[str, Simulation] = OrderedDict()
 _ids = count(1)
 

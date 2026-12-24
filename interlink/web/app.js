@@ -333,19 +333,29 @@ function showWelcome(failure = "") {
   const isShown = !listed.length || progress !== "";
   $("welcome").classList.toggle("gone", !isShown);
   $("welcome").inert = !isShown;
-  scene.setLow(isShown && isTitled);
+  scene.goTo(!isShown ? "simulation" : isTitled ? "title" : "plain");
+  document.body.classList.toggle("is-opening", progress !== "");
   if (!isShown) return; // it fades with what it says now
   $("welcome").classList.toggle("titled", isTitled);
   $("welcome-text").textContent = failure || progress;
   $("welcome-text").classList.toggle("failed", Boolean(failure));
   $("welcome-bar").hidden = !progress;
   $("welcome-buttons").hidden = progress !== "";
-  $("welcome-example").textContent = failure ? "Try again" : "Try an example: Barcelona to Tokyo";
+  $("welcome-example").textContent = failure ? "Try again" : "Try an example: Barcelona to Tokyo with Starlink";
 }
 
 function tellProgress(text) {
   progress = text;
   showWelcome();
+}
+
+const nextFrame = () => new Promise(requestAnimationFrame);
+
+/** Bring in the first satellites, once everything about them is calculated and drawn, so that the movement starts smoothly. */
+async function reveal() {
+  if (!progress) return;
+  for (let frames = 0; frames < 3; frames++) await nextFrame();
+  tellProgress("");
 }
 
 /** Load the satellites of a shared path or the example, simulate them from now with its settings, and find the path at the start. */
@@ -389,9 +399,14 @@ async function openPath(shared) {
         },
       });
       if (!isCurrent()) return;
-      if (areBothHere) await findPaths();
+      if (areBothHere) {
+        tellProgress("Finding the path");
+        await nextFrame();
+        await nextFrame();
+        await findPaths();
+      }
     } finally {
-      if (isCurrent()) { opening = null; tellProgress(""); }
+      if (isCurrent()) { opening = null; await reveal(); }
     }
     if (!areBothHere) notify("One end of this path is a satellite that is no longer in CelesTrak. Choose another in From or To.", { isError: true });
     if (gone) warn("gone", `${gone.toLocaleString("en")} ${gone === 1 ? "satellite" : "satellites"} of this link ${gone === 1 ? "is" : "are"} no longer in CelesTrak, so the path can be different.`);
@@ -473,7 +488,8 @@ async function run({ chooseEnds = () => null } = {}) {
   showPair();
   applySelection();
   setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-  tellProgress("");
+  if (!opening) await reveal(); // a path is looked for first
+  if (sim !== result) return;
   warnings.clear();
   warnAboutCopies(satellites);
   warnAboutDate();
@@ -977,7 +993,8 @@ function frame(now) {
   if (!sim) { scene.draw(0, { links: [], bold: [] }); return; }
   view.move(now);
   if (!isOnPath()) { keepsSpeed = false; speedUp(); }
-  if (playing && !isHeld) advance(elapsed);
+  const isWaiting = progress !== "" || (scene.isGliding && route !== null); // the message leaves when the view is there
+  if (playing && !isHeld && !isWaiting) advance(elapsed);
   const isDue = now - lastDetail > DETAILS_MS || lastDetail === 0;
   if (isDue && shownCount >= 2) showDetails();
   if (isDue || time !== shownTime) {

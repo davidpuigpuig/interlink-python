@@ -22,6 +22,9 @@ function onGlobe({ lat, lon }) {
   return toScene([Math.cos(north) * Math.cos(east), Math.cos(north) * Math.sin(east), Math.sin(north)]).multiplyScalar(PIN_HEIGHT);
 }
 
+/** A direction on the way between two others. */
+const turnTowards = (from, to, part) => from.clone().applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(from, to), part));
+
 const toScene = ([x, y, z]) => new THREE.Vector3(x, z, -y);
 
 const EARTH_VERTEX = `
@@ -58,12 +61,12 @@ const POINT_VERTEX = `
 attribute float size; attribute vec3 tint; varying vec3 vTint; uniform float ratio;
 void main() { vTint = tint; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * ratio; }`;
 const POINT_FRAGMENT = `
-varying vec3 vTint;
+varying vec3 vTint; uniform float reveal;
 void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
   float core = 1.0 - smoothstep(0.34, 0.44, d);
   float halo = pow(max(1.0 - d, 0.0), 2.0) * 0.55;
-  gl_FragColor = vec4(mix(vTint, vec3(1.0), core * 0.45), max(core, halo));
+  gl_FragColor = vec4(mix(vTint, vec3(1.0), core * 0.45), max(core, halo) * reveal);
   if (gl_FragColor.a < 0.01) discard;
   #include <colorspace_fragment>
 }`;
@@ -91,17 +94,22 @@ void main() {
 }`;
 // A ground station: a small diamond, hollow while it is only planned.
 const STATION_FRAGMENT = `
-varying vec3 vTint;
+varying vec3 vTint; uniform float reveal;
 void main() {
   vec2 p = abs(gl_PointCoord - 0.5);
   float d = p.x + p.y;
   if (d > 0.48 || (vTint.b < 0.0 && d < 0.27)) discard;
-  gl_FragColor = vec4(abs(vTint), 1.0);
+  gl_FragColor = vec4(abs(vTint), reveal);
   #include <colorspace_fragment>
 }`;
 const HOME = new THREE.Vector3(2.6, 1.7, 3.2); // where the camera starts
 const LOW_ZOOM = 1.55, LOW_SHIFT = 0.46; // under the title: how much larger, and how far down as a share of the height
-const GLIDE_MS = 1800;
+const STAGES = { // low: the Earth is a horizon under the title. open: the panels are there, and what is simulated is drawn
+  title: { low: 1, open: 0 }, plain: { low: 0, open: 0 }, simulation: { low: 0, open: 1 },
+};
+const GLIDE_MS = 2000;
+const LONGEST_FRAME_MS = 50; // a frame that takes longer delays a movement instead of making it jump
+const FOLLOW_PER_S = 3.1, FOLLOW_EASE_MS = 1500; // how fast the view turns to the message, and how long it takes to get to that speed
 const CABLE_POINTS = 48;
 const PIN_HEIGHT = 1.002; // just off the ground, so that the globe does not hide it
 
@@ -124,6 +132,7 @@ export class OrbitScene {
     this.controls.enablePan = false;
     this.controls.minDistance = 1.3;
     this.controls.maxDistance = 60;
+    this.reveal = { value: 0 }; // how much is seen of what is simulated
     this.#addSky();
     this.#addEarth();
     this.#addMessage();
@@ -131,39 +140,48 @@ export class OrbitScene {
     this.stations = [];
     this.#listenForPicks();
     this.insets = { left: 0, right: 0, bottom: 0 };
-    this.low = 1;       // 1 while the Earth is a horizon under the title, 0 with it in the centre
-    this.offset = { x: 0, y: 0 }; // of the centre, because of the panels
-    this.glide = null;  // on its way from one place to the other
+    this.stage = STAGES.title;
+    this.now = { ...this.stage }; // between two stages during a glide
+    this.glide = null;
     new ResizeObserver(() => this.#resize()).observe(container);
     this.#resize();
   }
 
   /** Pixels covered by panels on each side, so the globe is centred in what is left. */
   setInsets(insets) {
-    this.insets = insets;
+    const isClosing = !this.stage.open && insets.left && !insets.right && !insets.bottom; // the view leaves those panels little by little
+    this.insets = isClosing ? { ...this.insets, left: insets.left } : insets;
     this.#place();
   }
 
-  /** Lower the Earth to make room for the title, or take it to the centre. It glides, unless the user prefers less motion. */
-  setLow(isLow) {
-    const toLow = isLow ? 1 : 0;
-    if ((this.glide?.toLow ?? this.low) === toLow) return;
-    const { x, y } = this.offset, isInstant = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.glide = { start: null, fromLow: this.low, toLow, x, y, from: this.camera.position.clone(), to: this.arrival ?? (isLow ? HOME.clone() : null), isInstant };
+  /** Go to "title", "plain" or "simulation". The view glides there, unless the user prefers less motion. */
+  goTo(name) {
+    const stage = STAGES[name];
+    if (this.stage === stage) return;
+    this.stage = stage;
+    const to = stage.open ? this.arrival : stage.low ? HOME.clone() : null;
     this.arrival = null;
+    this.glide = { elapsed: 0, before: { ...this.now }, from: this.camera.position.clone(), to, sun: this.sunBefore, isInstant: matchMedia("(prefers-reduced-motion: reduce)").matches };
+    this.sunBefore = null;
   }
 
-  #moveGlide() {
-    const { fromLow, toLow, x, y, from, to, isInstant } = this.glide, now = performance.now();
-    this.glide.start ??= now;
-    const progress = isInstant ? 1 : Math.min((now - this.glide.start) / GLIDE_MS, 1), eased = progress * progress * (3 - 2 * progress);
-    this.low = fromLow + (toLow - fromLow) * eased;
-    this.#place({ x, y, share: eased });
+  get isGliding() { return this.glide !== null; }
+
+  #moveGlide(elapsed) {
+    const { before, from, to, isInstant } = this.glide, { stage } = this;
+    const progress = isInstant ? 1 : Math.min(this.glide.elapsed / GLIDE_MS, 1), eased = progress < 0.5 ? 4 * progress ** 3 : 1 - 4 * (1 - progress) ** 3;
+    this.glide.elapsed += elapsed;
+    this.glide.eased = eased;
+    for (const key of ["low", "open"]) this.now[key] = before[key] + (stage[key] - before[key]) * eased;
+    this.#place();
     if (to) { // around the Earth, not through it
-      const length = from.length() + (to.length() - from.length()) * eased, turn = new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
-      this.camera.position.copy(from).applyQuaternion(new THREE.Quaternion().slerp(turn, eased)).setLength(length);
+      const length = from.length() * (to.length() / from.length()) ** eased;
+      this.camera.position.copy(turnTowards(from.clone().normalize(), to.clone().normalize(), eased)).setLength(length);
     }
-    if (progress === 1) this.glide = null;
+    if (progress === 1) {
+      this.glide = null;
+      this.followedMs = 0;
+    }
   }
 
   #addSky() {
@@ -175,7 +193,8 @@ export class OrbitScene {
       stars.attributes.position.setXYZ(i, 180 * flat * Math.cos(angle), 180 * y, 180 * flat * Math.sin(angle));
       stars.attributes.color.setXYZ(i, light * 0.9, light * 0.95, light);
     }
-    this.scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true })));
+    this.sky = new THREE.Points(stars, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true }));
+    this.scene.add(this.sky);
   }
 
   #addEarth() {
@@ -205,7 +224,7 @@ export class OrbitScene {
     geometry.setAttribute("size", new THREE.BufferAttribute(new Float32Array([52]), 1));
     this.message = new THREE.Points(geometry, new THREE.ShaderMaterial({
       vertexShader: POINT_VERTEX, fragmentShader: POINT_FRAGMENT, transparent: true, depthWrite: false,
-      uniforms: { ratio: { value: this.renderer.getPixelRatio() } },
+      uniforms: { ratio: { value: this.renderer.getPixelRatio() }, reveal: this.reveal },
     }));
     this.message.frustumCulled = false;
     this.message.renderOrder = 4;
@@ -241,7 +260,7 @@ export class OrbitScene {
     });
     geometry.setAttribute("size", new THREE.BufferAttribute(new Float32Array(stations.length).fill(10), 1));
     this.stationPoints = new THREE.Points(geometry, new THREE.ShaderMaterial({
-      vertexShader: POINT_VERTEX, fragmentShader: STATION_FRAGMENT, uniforms: { ratio: { value: this.renderer.getPixelRatio() } },
+      vertexShader: POINT_VERTEX, fragmentShader: STATION_FRAGMENT, transparent: true, uniforms: { ratio: { value: this.renderer.getPixelRatio() }, reveal: this.reveal },
     }));
     this.stationPoints.visible = false;
     this.earth.add(this.stationPoints);
@@ -280,12 +299,12 @@ export class OrbitScene {
     this.#place();
   }
 
-  /** Put the centre of the Earth where the panels leave room, or part of the way there from a previous place. */
-  #place({ x = 0, y = 0, share = 1 } = {}) {
-    const { clientWidth: width, clientHeight: height } = this.container, { left, right, bottom } = this.insets;
-    this.offset = { x: x + ((right - left) / 2 - x) * share, y: y + (bottom / 2 - y) * share };
-    this.camera.zoom = 1 + (LOW_ZOOM - 1) * this.low;
-    this.camera.setViewOffset(width, height, this.offset.x, this.offset.y - LOW_SHIFT * height * this.low, width, height); // also updates the projection
+  /** Put the centre of the Earth where the panels leave room, or low under the title. */
+  #place() {
+    const { clientWidth: width, clientHeight: height } = this.container, { left, right, bottom } = this.insets, { low, open } = this.now;
+    this.camera.zoom = LOW_ZOOM ** low;
+    this.camera.setViewOffset(width, height, (right * open - left) / 2, (bottom * open) / 2 - LOW_SHIFT * height * low, width, height); // also updates the projection
+    this.reveal.value = open;
   }
 
   #listenForPicks() {
@@ -363,7 +382,7 @@ export class OrbitScene {
     points.setAttribute("size", new THREE.BufferAttribute(new Float32Array(count), 1));
     this.points = new THREE.Points(points, new THREE.ShaderMaterial({
       vertexShader: POINT_VERTEX, fragmentShader: POINT_FRAGMENT, transparent: true, depthWrite: false,
-      uniforms: { ratio: { value: this.renderer.getPixelRatio() } },
+      uniforms: { ratio: { value: this.renderer.getPixelRatio() }, reveal: this.reveal },
     }));
     this.trails = new THREE.LineSegments(dynamicGeometry((this.large ? LARGE_TRAILS : count) * TRAIL_POINTS * 2, "color", 4),
       new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
@@ -379,12 +398,19 @@ export class OrbitScene {
     for (let i = 0; i < this.satelliteCount; i++) farthest = Math.max(farthest, this.#position(i, 0, this.current[i]).length());
     // Start over the lit side, a little off the Sun so the day and night edge shows.
     // With pins it starts over the first one, and a large simulation over its first satellite, to show what they see.
-    const before = this.camera.position.clone();
+    const isOpening = !this.stage.open, turnedBefore = this.earth.rotation.y;
     this.#turnEarth(0);
+    if (isOpening) { // turn the view with the Earth, so that nothing seems to move until the glide
+      const turned = this.earth.rotation.y - turnedBefore, up = this.earth.up;
+      this.camera.position.applyAxisAngle(up, turned);
+      this.sky.rotation.y += turned;
+      this.sunBefore = this.sun.value.clone().applyAxisAngle(up, turned);
+    }
+    const before = this.camera.position.clone();
     const start = this.pins[0]?.world ?? (this.large ? this.current[0] : null), toward = start ?? toScene(simulation.earth.sun_start);
     const angle = Math.atan2(toward.z, toward.x) + (start ? 0.3 : 0.7);
     this.camera.position.set(Math.cos(angle), 0.45, Math.sin(angle)).setLength(Math.max(4.6, farthest * 3));
-    if (this.low !== 1) return;
+    if (!isOpening) return;
     this.arrival = this.camera.position.clone(); // the view gets there with the glide to the centre
     this.camera.position.copy(before);
   }
@@ -402,13 +428,18 @@ export class OrbitScene {
   }
 
   /** Keep the message on the near side of the Earth until the user drags the view. */
-  followMessage() { this.following = true; }
+  followMessage() {
+    this.following = true;
+    this.followedMs = 0;
+  }
 
-  #turnToMessage() {
+  #turnToMessage(elapsed) {
+    this.followedMs += elapsed;
+    const share = 1 - Math.exp((-FOLLOW_PER_S * Math.min(this.followedMs / FOLLOW_EASE_MS, 1) * elapsed) / 1000);
     const target = this.message.position.clone().normalize();
     target.y = Math.min(Math.max(target.y, -0.75), 0.75); // stay off the poles, where the view would spin
     const { position } = this.camera, distance = position.length();
-    position.normalize().lerp(target.normalize(), 0.05).setLength(distance);
+    position.normalize().lerp(target.normalize(), share).setLength(distance);
   }
 
   #turnEarth(time) {
@@ -421,12 +452,16 @@ export class OrbitScene {
    *  A cable follows the ground. named: the satellites and stations of the path, which get a label.
    *  lit: satellites to mark as in sight. All are indices of satellites or pins; a or b is null when hidden. */
   draw(time, { a, b, links, bold, lit = [], message, named = [] }) {
+    const now = performance.now(), elapsed = Math.min(now - (this.drawnAt ?? now), LONGEST_FRAME_MS);
+    this.drawnAt = now;
     this.controls.update();
-    if (this.glide) this.#moveGlide();
+    if (this.glide) this.#moveGlide(elapsed);
     if (this.simulation) {
       const { earth, duration } = this.simulation;
       this.#turnEarth(time);
       this.sun.value.copy(toScene(earth.sun_start)).lerp(toScene(earth.sun_end), time / duration).normalize();
+      const sunBefore = this.sunBefore ?? this.glide?.sun;
+      if (sunBefore) this.sun.value.copy(turnTowards(sunBefore, this.sun.value, this.sunBefore ? 0 : this.glide.eased));
       this.shownSatellites = this.shown.filter((i) => i < this.satelliteCount);
       for (const i of this.shownSatellites) this.#position(i, time, this.current[i]);
       this.#drawPoints(a, b, lit);
@@ -437,9 +472,10 @@ export class OrbitScene {
         const { from, to, progress, cable } = message;
         if (cable) this.message.position.copy(this.#alongCable(from, to, progress));
         else this.message.position.lerpVectors(this.current[from], this.current[to], progress);
-        if (this.following && !this.glide) this.#turnToMessage();
+        if (this.following && !this.glide) this.#turnToMessage(elapsed);
       }
     }
+    this.camera.lookAt(this.controls.target);
     this.#drawPins(a, b);
     this.renderer.render(this.scene, this.camera);
     this.#drawLabels(a, b, named);
@@ -515,7 +551,8 @@ export class OrbitScene {
       });
     });
     this.thinLinks.geometry.setDrawRange(0, links.length * 2);
-    this.thinLinks.material.opacity = links.length > 300 ? Math.min(0.2, 300 / links.length) : 0.45;
+    this.thinLinks.material.opacity = (links.length > 300 ? Math.min(0.2, 300 / links.length) : 0.45) * this.reveal.value;
+    this.trails.material.opacity = this.boldLinks.material.opacity = this.reveal.value;
     position.needsUpdate = color.needsUpdate = true;
 
     this.boldLinks.visible = bold.length > 0;
@@ -551,6 +588,7 @@ export class OrbitScene {
       if (label.hidden) return;
       label.textContent = name;
       label.style.transform = `translate(${onLeft ? `calc(${point.x - 11}px - 100%)` : `${point.x + 11}px`}, ${point.y - 8}px)`;
+      label.style.opacity = i === null || i >= this.satelliteCount && i < this.#firstStation ? 1 : this.reveal.value; // pins are there before the rest
       label.style.color = i === null ? "" : i === a ? COLORS.a : i === b ? COLORS.b : "";
     });
   }

@@ -16,17 +16,18 @@ from pathlib import Path
 
 from .elements import ElementsError, from_omm
 
+# By use: communications, stations with people, navigation and observing the Earth.
 GROUPS = {
-    "stations": "Space stations",
     "starlink": "Starlink",
     "oneweb": "OneWeb",
     "iridium-NEXT": "Iridium NEXT",
+    "stations": "Space stations",
     "gps-ops": "GPS",
     "galileo": "Galileo",
     "glo-ops": "GLONASS",
     "beidou": "BeiDou",
-    "geo": "Geostationary satellites",
     "weather": "Weather satellites",
+    "geo": "Geostationary satellites",
 }
 CACHE_DIR = Path(__file__).resolve().parent.parent / "cache"
 CACHE_SECONDS = 2 * 3600

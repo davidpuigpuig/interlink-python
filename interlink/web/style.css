@@ -39,7 +39,7 @@ textarea { font: 11px/1.4 ui-monospace, monospace; resize: vertical; white-space
 button { font: inherit; font-weight: 600; color: var(--text); background: var(--rule); border: 0; border-radius: 5px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
 button:hover { filter: brightness(1.2); } button:disabled { opacity: .55; cursor: default; }
 button.primary { background: var(--text); color: #0c1633; } button.quiet { background: none; color: var(--muted); padding: 4px 6px; text-decoration: underline; text-underline-offset: 3px; }
-#run, #find-route { background: var(--route); color: #2a1e00; }
+#run, #find-route, #welcome-example { background: var(--route); color: #2a1e00; }
 :focus-visible { outline: 1px solid var(--muted); outline-offset: 2px; }
 input:not([type=checkbox], [type=range]):focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--muted); }
 /* The open lists. A browser without base-select shows its own. */
@@ -151,6 +151,12 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #welcome-title { display: none; margin: 0 0 30px; font-size: clamp(34px, 5.4vw, 84px); font-stretch: 115%; font-weight: 750; line-height: 1.04; letter-spacing: -.02em; text-wrap: balance; } #welcome.titled #welcome-title { display: block; }
 #welcome-text { text-wrap: balance; font-size: 19px; font-weight: 600; margin-bottom: 12px; text-shadow: 0 0 8px var(--space); } #welcome-text:empty { display: none; }
 #welcome-text.failed { color: #ffb3bb; font-size: 16px; } #welcome button { font-size: 16px; padding: 10px 22px; } #welcome-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+/* The panels come in with the first satellites. */
+@media (min-width: 1001px) {
+  #inspector, #timeline { transition: opacity .9s .5s, translate 1.1s .5s cubic-bezier(.2, .7, .2, 1), visibility 0s .5s; }
+  .is-opening :is(#inspector, #timeline) { opacity: 0; visibility: hidden; transition: none; }
+  .is-opening #inspector { translate: 40px 0; } .is-opening #timeline { translate: 0 40px; }
+}
 #welcome-bar { width: 220px; height: 2px; margin: 0 auto; overflow: hidden; background: var(--rule); } #welcome-bar::after { content: ""; display: block; width: 35%; height: 100%; background: var(--route); animation: to-and-fro 1.4s ease-in-out infinite alternate; }
 @keyframes to-and-fro { from { transform: translateX(0); } to { transform: translateX(186%); } }
 
@@ -223,7 +229,7 @@ dialog::backdrop { background: #03071499; }
   #stage { position: sticky; top: 0; height: 48vh; margin: -10px -10px 0; flex: none; z-index: 2; background: var(--space); }
   #timeline { order: 1; } #inspector { order: 2; } #setup { order: 3; } #code { order: 4; align-self: flex-end; margin: 4px; }
   #satellites { flex: none; max-height: 260px; } #groups { flex: none; } .panel section.grow { flex: none; }
-  #welcome { left: 50%; width: 92%; } #welcome.titled { top: 6%; } #welcome-title { margin-bottom: 16px; font-size: clamp(26px, 8vw, 54px); } #welcome button { font-size: 14px; padding: 8px 16px; } #welcome.titled #welcome-add { display: none; } /* the same button is just below */
+  #welcome { left: 50%; width: 92%; } #welcome.titled { top: 6%; } #welcome-title { margin-bottom: 16px; font-size: clamp(26px, 8vw, 54px); } #welcome button { max-width: 100%; font-size: 14px; padding: 8px 16px; white-space: normal; text-wrap: balance; } #welcome.titled #welcome-add { display: none; } /* the same button is just below */
   dialog, #timeline-window { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
   #big-rows { --names: 160px; } #big-names span:last-child { display: none; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
