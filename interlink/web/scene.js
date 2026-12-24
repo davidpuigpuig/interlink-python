@@ -99,6 +99,9 @@ void main() {
   gl_FragColor = vec4(abs(vTint), 1.0);
   #include <colorspace_fragment>
 }`;
+const HOME = new THREE.Vector3(2.6, 1.7, 3.2); // where the camera starts
+const LOW_ZOOM = 1.55, LOW_SHIFT = 0.46; // under the title: how much larger, and how far down as a share of the height
+const GLIDE_MS = 1800;
 const CABLE_POINTS = 48;
 const PIN_HEIGHT = 1.002; // just off the ground, so that the globe does not hide it
 
@@ -115,7 +118,7 @@ export class OrbitScene {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#060b1c");
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.01, 400);
-    this.camera.position.set(2.6, 1.7, 3.2);
+    this.camera.position.copy(HOME);
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.enablePan = false;
@@ -128,6 +131,9 @@ export class OrbitScene {
     this.stations = [];
     this.#listenForPicks();
     this.insets = { left: 0, right: 0, bottom: 0 };
+    this.low = 1;       // 1 while the Earth is a horizon under the title, 0 with it in the centre
+    this.offset = { x: 0, y: 0 }; // of the centre, because of the panels
+    this.glide = null;  // on its way from one place to the other
     new ResizeObserver(() => this.#resize()).observe(container);
     this.#resize();
   }
@@ -135,7 +141,29 @@ export class OrbitScene {
   /** Pixels covered by panels on each side, so the globe is centred in what is left. */
   setInsets(insets) {
     this.insets = insets;
-    this.#resize();
+    this.#place();
+  }
+
+  /** Lower the Earth to make room for the title, or take it to the centre. It glides, unless the user prefers less motion. */
+  setLow(isLow) {
+    const toLow = isLow ? 1 : 0;
+    if ((this.glide?.toLow ?? this.low) === toLow) return;
+    const { x, y } = this.offset, isInstant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.glide = { start: null, fromLow: this.low, toLow, x, y, from: this.camera.position.clone(), to: this.arrival ?? (isLow ? HOME.clone() : null), isInstant };
+    this.arrival = null;
+  }
+
+  #moveGlide() {
+    const { fromLow, toLow, x, y, from, to, isInstant } = this.glide, now = performance.now();
+    this.glide.start ??= now;
+    const progress = isInstant ? 1 : Math.min((now - this.glide.start) / GLIDE_MS, 1), eased = progress * progress * (3 - 2 * progress);
+    this.low = fromLow + (toLow - fromLow) * eased;
+    this.#place({ x, y, share: eased });
+    if (to) { // around the Earth, not through it
+      const length = from.length() + (to.length() - from.length()) * eased, turn = new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
+      this.camera.position.copy(from).applyQuaternion(new THREE.Quaternion().slerp(turn, eased)).setLength(length);
+    }
+    if (progress === 1) this.glide = null;
   }
 
   #addSky() {
@@ -249,13 +277,21 @@ export class OrbitScene {
     const { clientWidth: width, clientHeight: height } = this.container;
     this.renderer.setSize(width, height);
     this.camera.aspect = width / height;
-    const { left, right, bottom } = this.insets;
-    this.camera.setViewOffset(width, height, (right - left) / 2, bottom / 2, width, height); // also updates the projection
+    this.#place();
+  }
+
+  /** Put the centre of the Earth where the panels leave room, or part of the way there from a previous place. */
+  #place({ x = 0, y = 0, share = 1 } = {}) {
+    const { clientWidth: width, clientHeight: height } = this.container, { left, right, bottom } = this.insets;
+    this.offset = { x: x + ((right - left) / 2 - x) * share, y: y + (bottom / 2 - y) * share };
+    this.camera.zoom = 1 + (LOW_ZOOM - 1) * this.low;
+    this.camera.setViewOffset(width, height, this.offset.x, this.offset.y - LOW_SHIFT * height * this.low, width, height); // also updates the projection
   }
 
   #listenForPicks() {
     let down = null;
     this.canvas.addEventListener("pointerdown", (event) => {
+      if (this.glide) this.glide.to = null; // the user turns the Earth now
       down = [event.clientX, event.clientY];
       this.following = false;
     });
@@ -343,10 +379,14 @@ export class OrbitScene {
     for (let i = 0; i < this.satelliteCount; i++) farthest = Math.max(farthest, this.#position(i, 0, this.current[i]).length());
     // Start over the lit side, a little off the Sun so the day and night edge shows.
     // With pins it starts over the first one, and a large simulation over its first satellite, to show what they see.
+    const before = this.camera.position.clone();
     this.#turnEarth(0);
     const start = this.pins[0]?.world ?? (this.large ? this.current[0] : null), toward = start ?? toScene(simulation.earth.sun_start);
     const angle = Math.atan2(toward.z, toward.x) + (start ? 0.3 : 0.7);
     this.camera.position.set(Math.cos(angle), 0.45, Math.sin(angle)).setLength(Math.max(4.6, farthest * 3));
+    if (this.low !== 1) return;
+    this.arrival = this.camera.position.clone(); // the view gets there with the glide to the centre
+    this.camera.position.copy(before);
   }
 
   /** Draw only these satellites and pins, by index. */
@@ -382,6 +422,7 @@ export class OrbitScene {
    *  lit: satellites to mark as in sight. All are indices of satellites or pins; a or b is null when hidden. */
   draw(time, { a, b, links, bold, lit = [], message, named = [] }) {
     this.controls.update();
+    if (this.glide) this.#moveGlide();
     if (this.simulation) {
       const { earth, duration } = this.simulation;
       this.#turnEarth(time);
@@ -396,7 +437,7 @@ export class OrbitScene {
         const { from, to, progress, cable } = message;
         if (cable) this.message.position.copy(this.#alongCable(from, to, progress));
         else this.message.position.lerpVectors(this.current[from], this.current[to], progress);
-        if (this.following) this.#turnToMessage();
+        if (this.following && !this.glide) this.#turnToMessage();
       }
     }
     this.#drawPins(a, b);

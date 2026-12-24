@@ -146,8 +146,10 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #messages { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(520px, 90vw); display: grid; justify-items: center; gap: 8px; z-index: 3; }
 .message { display: flex; align-items: flex-start; gap: 6px; padding: 9px 8px 9px 14px; border-radius: 6px; background: #5a3c00; color: #ffeec2; } #date-warning { background: var(--route); color: #2a1e00; }
 #notice.error { background: #6b1522; color: #ffe1e4; } .message .remove { color: inherit; padding: 3px 7px; } .message .remove:hover { background: #ffffff24; }
-#welcome { position: absolute; left: calc(50% + 140px); bottom: 6%; transform: translateX(-50%); text-align: center; z-index: 1; }
-#welcome p { font-size: 19px; font-weight: 600; margin-bottom: 12px; text-shadow: 0 0 8px var(--space); }
+#welcome { position: absolute; left: calc(50% + 140px); bottom: 6%; width: min(100% - 340px, 1000px); transform: translateX(-50%); text-align: center; z-index: 1; pointer-events: none; transition: opacity .6s, translate .9s, visibility .6s; }
+#welcome button { pointer-events: auto; } #welcome.titled { top: 9%; bottom: auto; } #welcome.gone { opacity: 0; visibility: hidden; translate: 0 -40px; }
+#welcome-title { display: none; margin: 0 0 30px; font-size: clamp(34px, 5.4vw, 84px); font-stretch: 115%; font-weight: 750; line-height: 1.04; letter-spacing: -.02em; text-wrap: balance; } #welcome.titled #welcome-title { display: block; }
+#welcome-text { text-wrap: balance; font-size: 19px; font-weight: 600; margin-bottom: 12px; text-shadow: 0 0 8px var(--space); } #welcome-text:empty { display: none; }
 #welcome-text.failed { color: #ffb3bb; font-size: 16px; } #welcome button { font-size: 16px; padding: 10px 22px; } #welcome-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 #welcome-bar { width: 220px; height: 2px; margin: 0 auto; overflow: hidden; background: var(--rule); } #welcome-bar::after { content: ""; display: block; width: 35%; height: 100%; background: var(--route); animation: to-and-fro 1.4s ease-in-out infinite alternate; }
 @keyframes to-and-fro { from { transform: translateX(0); } to { transform: translateX(186%); } }
@@ -175,8 +177,11 @@ dialog::backdrop { background: #03071499; }
 #big-names label { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 4px; border-radius: 5px; color: var(--text); cursor: pointer; } #big-names label:hover { background: var(--field); }
 #big-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #big-names span:last-child { flex: none; margin-left: auto; color: var(--muted); font-size: 12px; } #big-names label:has(input:not(:checked)) { color: var(--muted); }
 /* The guide covers the 3D view and leaves the panels in sight. Its tab sticks out of the left panel, beside the title. */
-#open-guide { grid-area: stage; place-self: start; z-index: 1; margin: 12px 0 0 -10px; padding: 7px 8px 7px 7px; line-height: 0; border-radius: 0 8px 8px 0; background: var(--rule); }
-#open-guide svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+#tabs { grid-area: stage; place-self: start; z-index: 1; display: grid; gap: 6px; margin: 12px 0 0 -10px; }
+#tabs button { padding: 7px 8px 7px 7px; line-height: 0; border-radius: 0 8px 8px 0; background: var(--rule); }
+#open-warnings { color: var(--route); }
+#warnings { position: fixed; inset: auto; width: max-content; max-width: min(340px, 76vw); margin: 0; padding: 12px 14px; border: 0; border-radius: 8px; background: var(--solid-panel); color: var(--text); font-size: 13px; line-height: 1.45; box-shadow: 0 6px 24px #0008; } #warnings p + p { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); }
+#tabs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #guide { grid-area: stage; z-index: 2; position: relative; padding: 0; overflow: hidden; background: var(--solid-panel); container-type: inline-size; } body:has(#inspector[hidden]) #guide { grid-column-end: -1; }
 #guide-body { flex: 1; min-height: 0; display: flex; }
 #guide-index { flex: none; width: 200px; padding: 20px 12px; background: #0a1228; overflow-y: auto; } #guide :is(h2, h3) { margin: 0; font-size: 22px; line-height: 34px; font-weight: 700; font-stretch: 112%; } #guide h2 { padding-left: 10px; white-space: nowrap; }
@@ -218,10 +223,10 @@ dialog::backdrop { background: #03071499; }
   #stage { position: sticky; top: 0; height: 48vh; margin: -10px -10px 0; flex: none; z-index: 2; background: var(--space); }
   #timeline { order: 1; } #inspector { order: 2; } #setup { order: 3; } #code { order: 4; align-self: flex-end; margin: 4px; }
   #satellites { flex: none; max-height: 260px; } #groups { flex: none; } .panel section.grow { flex: none; }
-  #welcome { left: 50%; width: 90%; }
+  #welcome { left: 50%; width: 92%; } #welcome.titled { top: 6%; } #welcome-title { margin-bottom: 16px; font-size: clamp(26px, 8vw, 54px); } #welcome button { font-size: 14px; padding: 8px 16px; } #welcome.titled #welcome-add { display: none; } /* the same button is just below */
   dialog, #timeline-window { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
   #big-rows { --names: 160px; } #big-names span:last-child { display: none; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
-  #guide { position: fixed; inset: 0; border-radius: 0; z-index: 4; } #open-guide { position: fixed; top: calc(48vh - 58px); left: 0; margin: 0; padding: 12px 13px; z-index: 3; }
+  #guide { position: fixed; inset: 0; border-radius: 0; z-index: 4; } #tabs { position: fixed; top: calc(48vh - 16px); left: 0; margin: 0; z-index: 3; transform: translateY(-100%); } #tabs button { padding: 12px 13px; }
   .picker nav, .picker nav div { display: flex; gap: 4px; } .picker nav { overflow-x: auto; } .picker h3 { display: none; } .picker nav button { width: auto; white-space: nowrap; background: var(--field); }
 }

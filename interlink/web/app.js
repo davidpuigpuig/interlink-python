@@ -61,7 +61,11 @@ let time = 0, playing = false, lastFrame = null, lastDetail = 0, shownTime = nul
 let recorder = null;
 let groupNames = {};        // of CelesTrak, by id
 const groupRecords = new Map(); // the records of each group downloaded, by id
-let opening = null;         // while a shared path or the example loads: {progress}
+let opening = null;         // while a shared path or the example loads, something that is different for each one
+let progress = "";          // what to say over the globe while the first satellites load
+let isTitled = true;        // the title is over the globe
+const oldCopies = new Map(); // when each group was saved, in ms, for those that come from an old copy because CelesTrak fails
+const warnings = new Map(); // what to know about this simulation, by subject. They can be read again after closing them
 let pathToOpen = null;      // what the button over the globe tries again after a failure. Otherwise it opens the example
 let noticeTimer = null;
 
@@ -134,7 +138,7 @@ const list = new GrowingList($("satellites"), (record) => {
 
 const listWindow = new ListWindow({ getList: () => ({ listed, selected }), onSelect: select, onRemove: removeFromList });
 
-const groundList = new GroundList({ getPins: () => pins, onChange: changePins, onPlacing: (onPlace) => scene.placePins(onPlace), onCity: (city) => scene.turnTo(city) });
+const groundList = new GroundList({ getPins: () => pins, onChange: changePins, onPlacing: (onPlace) => { scene.placePins(onPlace); showWelcome(); }, onCity: (city) => scene.turnTo(city) });
 
 const view = new TimeView(() => (lastDetail = 0));
 const ruling = { onSeek: seek, onHold: (value) => (isHeld = value), onPath: () => playPath({ pauses: !playing }), getTime: () => time };
@@ -148,6 +152,7 @@ function showList(options) {
   list.show(listed, options);
   groupList.show(!listed.length);
   $("list-tools").hidden = $("expand-list").hidden = !listed.length;
+  if (!listed.length) forgetWarnings();
   showWelcome();
   applySelection();
 }
@@ -251,9 +256,13 @@ function addToList(records) {
   if (!listed.length && oldElements) startField.date = new Date(Math.max(...added.map((record) => Date.parse(record.epoch))));
   listed = [...listed, ...added];
   added.forEach((record) => selected.add(record));
+  progress = nextProgress();
   showList();
   runIfPossible();
 }
+
+/** What to say over the globe during the next run: nothing when it already has satellites, or if it cannot run. */
+const nextProgress = () => (selected.size >= 2 && shownCount < 2 ? CALCULATING : "");
 
 function runIfPossible() {
   if (selected.size < 2) notify("Select at least two satellites to run a simulation.", { passing: true });
@@ -293,6 +302,7 @@ function openSimulation(text) {
   $("transfer").value = Number((setup.transfer_s * 1000).toPrecision(12));
   rangeIsDefault = false;
   ({ satellites: listed, selected } = setup);
+  progress = nextProgress();
   changePins(setup.pins);
   showList();
   runIfPossible();
@@ -305,33 +315,46 @@ const EXAMPLE = {
   pins: [{ name: "Barcelona", lat: 41.39, lon: 2.16, dish: true }, { name: "Tokyo", lat: 35.69, lon: 139.69, dish: true }],
   ends: [{ pin: 0 }, { pin: 1 }], settings: {},
 };
+const CALCULATING = "Calculating the orbits";
 const LINK_SETTINGS = { hours: "hours", step: "step", margin: "margin", elevation: "elevation", delay: "transfer", range: "range" }; // name in the link -> input
 
 async function loadGroup(id) {
-  const records = await api.loadGroup(id);
+  const { records, savedAt } = await api.loadGroup(id);
   groupRecords.set(id, records);
+  if (savedAt) oldCopies.set(id, savedAt); else oldCopies.delete(id);
   return records;
 }
 
-/** Over the empty globe: how to start or, while a shared path or the example opens, how it is going. */
+/** Over the globe while it has no satellites: the title and how to start or, while the first ones load, how it is going.
+ *  With pins on the ground the Earth is in the centre, without the title, so that they can be seen. */
 function showWelcome(failure = "") {
-  $("welcome").hidden = listed.length > 0 && !opening;
-  $("welcome-text").textContent = failure || opening?.progress || "Follow a message from satellite to satellite.";
+  if (!progress) isTitled = !listed.length && !pins.length && !groundList.isPlacing;
+  const isShown = !listed.length || progress !== "";
+  $("welcome").classList.toggle("gone", !isShown);
+  $("welcome").inert = !isShown;
+  scene.setLow(isShown && isTitled);
+  if (!isShown) return; // it fades with what it says now
+  $("welcome").classList.toggle("titled", isTitled);
+  $("welcome-text").textContent = failure || progress;
   $("welcome-text").classList.toggle("failed", Boolean(failure));
-  $("welcome-bar").hidden = !opening;
-  $("welcome-buttons").hidden = Boolean(opening);
+  $("welcome-bar").hidden = !progress;
+  $("welcome-buttons").hidden = progress !== "";
   $("welcome-example").textContent = failure ? "Try again" : "Try an example: Barcelona to Tokyo";
+}
+
+function tellProgress(text) {
+  progress = text;
+  showWelcome();
 }
 
 /** Load the satellites of a shared path or the example, simulate them from now with its settings, and find the path at the start. */
 async function openPath(shared) {
-  const own = opening = { progress: "" }, isCurrent = () => opening === own; // the user can start something else meanwhile
-  const tell = (progress) => { own.progress = progress; if (isCurrent()) showWelcome(); };
+  const own = opening = {}, isCurrent = () => opening === own; // the user can start something else meanwhile
   notify("");
   try {
     for (const { group } of shared.parts) {
       if (groupRecords.has(group)) continue;
-      tell(`Downloading ${groupNames[group]} from CelesTrak`);
+      tellProgress(`Downloading ${groupNames[group]} from CelesTrak`);
       await loadGroup(group);
       if (!isCurrent()) return;
     }
@@ -339,6 +362,7 @@ async function openPath(shared) {
     if (!isCurrent()) return;
     opening = null;
     pathToOpen = shared;
+    progress = "";
     showWelcome(error.message);
     return;
   }
@@ -347,7 +371,7 @@ async function openPath(shared) {
   startField.date = new Date();
   for (const [name, id] of Object.entries(LINK_SETTINGS)) $(id).value = name in shared.settings ? shared.settings[name] ?? "" : $(id).defaultValue;
   rangeIsDefault = !("range" in shared.settings);
-  tell("Calculating the orbits");
+  tellProgress(CALCULATING);
   await changePins(shared.pins.map((pin) => ({ ...pin })));
   if (!isCurrent()) return;
   [listed, selected] = [satellites, new Set(satellites)];
@@ -362,17 +386,15 @@ async function openPath(shared) {
           areBothHere = !ends.includes(-1);
           return areBothHere ? ends : null;
         },
-        onProgress: (progress) => tell(`Calculating the orbits, ${Math.round(100 * progress)}%`),
       });
       if (!isCurrent()) return;
-      tell("Finding the path");
       if (areBothHere) await findPaths();
     } finally {
-      if (isCurrent()) opening = null;
-      showWelcome();
+      if (isCurrent()) { opening = null; tellProgress(""); }
     }
     if (!areBothHere) notify("One end of this path is a satellite that is no longer in CelesTrak. Choose another in From or To.", { isError: true });
-    else if (gone) notify(`${gone.toLocaleString("en")} ${gone === 1 ? "satellite" : "satellites"} of this link ${gone === 1 ? "is" : "are"} no longer in CelesTrak, so the path can be different.`);
+    if (gone) warn("gone", `${gone.toLocaleString("en")} ${gone === 1 ? "satellite" : "satellites"} of this link ${gone === 1 ? "is" : "are"} no longer in CelesTrak, so the path can be different.`);
+    if (areBothHere && gone) notify(warnings.get("gone"));
   });
 }
 
@@ -408,15 +430,19 @@ const timeInSight = (spans) => spans.reduce((sum, [from, to]) => sum + to - from
 const isOpen = (spans) => spans.some(([from, to]) => from <= time && time <= to);
 
 /** chooseEnds(records) gives the indices of both ends, or null for the usual ones. Pins come after the records. */
-async function run({ chooseEnds = () => null, onProgress = () => {} } = {}) {
+async function run({ chooseEnds = () => null } = {}) {
   const satellites = listed.filter((record) => selected.has(record));
   let result, ends, first = 0, second = 1;
+  const isFirst = progress !== "";
   $("run").textContent = "Calculating";
   try {
     result = await api.runSimulation({
       satellites, start: `${startMinute()}+00:00`,
       hours: Number($("hours").value), step_s: Number($("step").value), margin_km: Number($("margin").value),
-    }, (progress) => { $("run").textContent = `Calculating ${Math.round(100 * progress)}%`; onProgress(progress); });
+    }, (done) => {
+      $("run").textContent = `Calculating ${Math.round(100 * done)}%`;
+      if (isFirst) tellProgress(`${CALCULATING}, ${Math.round(100 * done)}%`);
+    });
     const count = result.satellites.length, excluded = new Set(result.excluded.map(({ index }) => index)), chosen = chooseEnds(satellites.filter((_, i) => !excluded.has(i)));
     result = await withPins(result, count);
     if (pins.length) [first, second] = [count, count + 1];
@@ -428,6 +454,7 @@ async function run({ chooseEnds = () => null, onProgress = () => {} } = {}) {
     ends = await loadEnds(result, first, second);
   } finally {
     $("run").textContent = "Run simulation";
+    if (isFirst && !ends) tellProgress(""); // it failed, and says why at the top
   }
   const leftOut = new Set(result.excluded.map(({ index }) => index));
   const modeChanged = (sim !== null && isLarge()) !== (result.windows === null);
@@ -445,6 +472,9 @@ async function run({ chooseEnds = () => null, onProgress = () => {} } = {}) {
   showPair();
   applySelection();
   setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  tellProgress("");
+  warnings.clear();
+  warnAboutCopies(satellites);
   warnAboutDate();
   tellLeftOut(satellites);
 }
@@ -460,6 +490,7 @@ function tellLeftOut(requested) {
   };
   const text = tell(true, "it would have come down by this date", "they would have come down by this date")
     + tell(false, "its position cannot be calculated", "their positions cannot be calculated");
+  warn("leftOut", text.trim());
   notify(text.trim(), { passing: true, detail: sim.excluded.map(({ reason }) => reason).join("\n") });
 }
 
@@ -470,8 +501,30 @@ function warnAboutDate() {
   let text = "";
   if (days.length > simRecords.length / 2) text = `Approximate: orbit data is ${Math.round(days[days.length >> 1])} days from this date.`;
   else if (old.length) text = `Approximate: the orbit data of ${old[0][0]}${others ? ` and ${others} more` : ""} is over ${STALE_MS / 86400e3} days from this date.`;
-  $("date-warning-text").textContent = text;
-  $("date-warning").hidden = !text;
+  warn("date", text);
+  $("date-warning-text").textContent = [warnings.get("copies"), text].filter(Boolean).join(" ");
+  $("date-warning").hidden = !$("date-warning-text").textContent;
+}
+
+/** Say which groups come from an old copy, and how old it is. */
+function warnAboutCopies(satellites) {
+  const used = new Set(satellites), old = [...oldCopies].filter(([id]) => groupRecords.get(id).some((record) => used.has(record)));
+  const age = (savedAt) => { const hours = Math.max(1, Math.round((Date.now() - savedAt) / 3600e3)); return hours < 48 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : `${Math.round(hours / 24)} days`; };
+  if (old.length) warn("copies", `CelesTrak is not answering, so the orbits are the last ones saved here: ${old.map(([id, savedAt]) => `${groupNames[id]}, ${age(savedAt)} ago`).join("; ")}.`);
+}
+
+/** Without satellites there is nothing left to warn about. */
+function forgetWarnings() {
+  for (const subject of [...warnings.keys()]) warn(subject, "");
+  $("date-warning").hidden = true;
+}
+
+/** Keep a warning about this simulation, to read it again from its tab. Without a text there is none. */
+function warn(subject, text) {
+  if (text) warnings.set(subject, text); else warnings.delete(subject);
+  $("open-warnings").hidden = !warnings.size;
+  $("warnings").replaceChildren(...[...warnings.values()].map((each) => element("p", each)));
+  if (!warnings.size) $("warnings").hidePopover();
 }
 
 /** Windows from i to each satellite and pin: already in a normal simulation, calculated on request in a large one. */
@@ -510,6 +563,7 @@ async function withPins(simulation, count) {
 async function changePins(wanted, added) {
   pins = wanted;
   groundList.show();
+  showWelcome();
   if (!sim) { scene.setPins(pins); return; }
   const request = ++pinRequest, { id } = sim;
   await attempt(null, async () => {
@@ -926,6 +980,10 @@ function toggleRecording() {
 
 setUpGuide();
 $("date-warning-close").addEventListener("click", () => ($("date-warning").hidden = true));
+$("warnings").addEventListener("beforetoggle", ({ newState }) => {
+  const { right, top } = $("open-warnings").getBoundingClientRect();
+  if (newState === "open") Object.assign($("warnings").style, { left: `${right + 8}px`, top: `${top}px` });
+});
 $("notice-close").addEventListener("click", () => notify(""));
 [chosenSpeed] = $("speed").selectedOptions;
 $("slow-motion").value = SLOW_MOTION;

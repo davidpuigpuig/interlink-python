@@ -116,7 +116,8 @@ def sources():
 
 @app.get("/api/groups/<group>")
 def group_satellites(group: str):
-    return jsonify(satellites=_with_epochs(celestrak.load_group(group)))
+    records, saved_at = celestrak.load_group(group)
+    return jsonify(satellites=_with_epochs(records), saved_at=saved_at)
 
 
 @app.post("/api/tle")

@@ -1,5 +1,7 @@
 import csv
 import json
+import os
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -137,6 +139,22 @@ def test_celestrak_group_is_downloaded_once(tmp_path, monkeypatch):
     monkeypatch.setattr(celestrak, "_download", lambda group: calls.append(group) or OMM_CSV.format(number=24793))
     assert celestrak.load_group("starlink") == celestrak.load_group("starlink")
     assert calls == ["starlink"]
+
+
+def test_the_last_copy_is_used_when_celestrak_fails(tmp_path, monkeypatch):
+    def fail(group):
+        raise celestrak.CelestrakError("not answering")
+
+    monkeypatch.setattr(celestrak, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(celestrak, "_download", lambda group: OMM_CSV.format(number=24793))
+    records, saved_at = celestrak.load_group("geo")
+    assert saved_at is None
+    monkeypatch.setattr(celestrak, "_download", fail)
+    old = time.time() - 5 * 3600
+    os.utime(tmp_path / "geo.csv", (old, old))
+    assert celestrak.load_group("geo") == (records, pytest.approx(old, abs=1))
+    with pytest.raises(celestrak.CelestrakError):
+        celestrak.load_group("galileo")
 
 
 def test_every_group_in_the_list_works():

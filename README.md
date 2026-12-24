@@ -82,7 +82,7 @@ Untick a satellite to take it out of the 3D view, the timeline, the paths and th
 | `interlink/routing.py` | Fastest relay |
 | `interlink/links.py` | Links open at a moment, for large simulations |
 | `interlink/cable_routing.py` | Fastest path down to a Starlink station and on by cable |
-| `interlink/celestrak.py` | Live groups, cached for 2 hours |
+| `interlink/celestrak.py` | Live groups, cached for 2 hours. When CelesTrak fails, the last copy in `cache/` is used, with a warning that says its age |
 | `interlink/export.py` | CSV of every time step |
 | `interlink/server.py` | JSON API and static files |
 | `interlink/web/scene.js` | 3D view, independent of the server |

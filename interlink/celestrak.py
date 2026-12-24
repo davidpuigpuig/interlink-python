@@ -41,7 +41,7 @@ class CelestrakError(RuntimeError):
 
 def _not_answering(minutes: int) -> str:
     """One failed request stops all of them, as CelesTrak asks, but not the groups that are saved already."""
-    return (f"CelesTrak, the source of the orbits, is not answering now. Groups opened in the last 2 hours still work. "
+    return (f"CelesTrak, the source of the orbits, is not answering now. Groups you have opened before still work. "
             f"The others can be tried again in {minutes} {'minute' if minutes == 1 else 'minutes'}.")
 
 
@@ -68,18 +68,27 @@ def _download(group: str) -> str:
     return text
 
 
-def load_group(group: str) -> list[dict]:
-    """Satellite records of one group, downloaded at most once every 2 hours."""
+def load_group(group: str) -> tuple[list[dict], float | None]:
+    """Satellite records of one group, downloaded at most once every 2 hours.
+
+    When CelesTrak fails they come from the last copy on disk, if there is one, and the second value is when it was downloaded.
+    Otherwise it is None.
+    """
     if group not in GROUPS:
         raise CelestrakError(f"Unknown group '{group}'.")
     cached = CACHE_DIR / f"{group}.csv"
-    if cached.exists() and time.time() - cached.stat().st_mtime < CACHE_SECONDS:
-        text = cached.read_text(encoding="utf-8")
-    else:
+    saved_at = cached.stat().st_mtime if cached.exists() else None
+    if saved_at is not None and time.time() - saved_at < CACHE_SECONDS:
+        return records_from_csv(cached.read_text(encoding="utf-8")), None
+    try:
         text = _download(group)
-        CACHE_DIR.mkdir(exist_ok=True)
-        cached.write_text(text, encoding="utf-8")
-    return records_from_csv(text)
+    except CelestrakError:
+        if saved_at is None:
+            raise
+        return records_from_csv(cached.read_text(encoding="utf-8")), saved_at
+    CACHE_DIR.mkdir(exist_ok=True)
+    cached.write_text(text, encoding="utf-8")
+    return records_from_csv(text), None
 
 
 def records_from_csv(text: str) -> list[dict]:
