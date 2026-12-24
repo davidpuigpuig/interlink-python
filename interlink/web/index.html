@@ -59,6 +59,7 @@
   </section>
 
   <section class="grid">
+    <h2 class="wide">Simulation</h2>
     <div class="wide">
       <label for="start">Start, UTC</label>
       <div class="row">
@@ -70,12 +71,14 @@
     <label>Step, s <input type="number" id="step" min="1" step="any" value="30" required></label>
     <label>Margin, km <input type="number" id="margin" min="0" step="any" value="20" required title="Height above the ground that the signal must clear"></label>
   </section>
-  <p id="run-note" hidden></p>
-  <button id="run" class="primary">Run simulation</button>
-  <div class="row between" id="file-tools">
-    <button type="button" id="save-simulation" class="quiet">Save to a file</button>
-    <button type="button" id="open-simulation" class="quiet">Open a saved one</button>
-    <input type="file" id="simulation-file" accept=".json" hidden>
+  <div id="run-area">
+    <p id="run-note" hidden></p>
+    <button id="run" class="primary">Run simulation</button>
+    <div class="row between" id="file-tools">
+      <button type="button" id="save-simulation" class="quiet">Save to a file</button>
+      <button type="button" id="open-simulation" class="quiet">Open a saved one</button>
+      <input type="file" id="simulation-file" accept=".json" hidden>
+    </div>
   </div>
 </form>
 
@@ -360,14 +363,16 @@
         <ul id="sat-a-list" class="options" role="listbox" aria-label="From" hidden></ul>
       </div>
       <div class="end">
-        <label for="sat-b"><span class="key b"></span>To</label>
+        <div class="row between">
+          <label for="sat-b"><span class="key b"></span>To</label>
+          <button type="button" id="swap" title="Swap the two ends" aria-label="Swap the two ends"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5"/></svg></button>
+        </div>
         <div class="end-box">
           <input id="sat-b" role="combobox" aria-expanded="false" aria-controls="sat-b-list" aria-autocomplete="list" autocomplete="off" spellcheck="false">
           <div id="dish-b" class="dish" role="group" aria-label="To: how it is linked" hidden><button type="button" value="dish">Starlink dish</button><button type="button" value="internet">Only internet</button></div>
         </div>
         <ul id="sat-b-list" class="options" role="listbox" aria-label="To" hidden></ul>
       </div>
-      <button type="button" id="swap" class="quiet" aria-label="Swap the two ends">Swap</button>
     </div>
     <p id="status"></p>
     <dl>
@@ -391,9 +396,11 @@
     <p id="route-note" hidden></p>
     <ol id="route"></ol>
   </section>
-  <section class="grow">
+  <section>
     <h2>Visibility windows</h2>
     <ol id="windows"></ol>
+  </section>
+  <section>
     <div id="downloads">
       <h3>Download CSV</h3>
       <button type="button" id="csv" class="quiet">All windows</button>
