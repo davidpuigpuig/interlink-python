@@ -34,6 +34,7 @@
     <div class="row" id="list-tools" hidden>
       <button type="button" id="select-all" class="quiet">Select all</button>
       <button type="button" id="select-none" class="quiet">None</button>
+      <button type="button" id="keep-selected" class="quiet" title="Remove every satellite that is not selected">Keep selected</button>
       <button type="button" id="remove-selected" class="quiet push">Remove selected</button>
     </div>
   </section>
@@ -159,6 +160,7 @@
         <select id="list-filter" aria-label="Filter"><option value="all">All</option><option value="shown">Shown</option><option value="hidden">Hidden</option></select>
         <button type="button" id="list-show"></button>
         <button type="button" id="list-hide"></button>
+        <button type="button" id="list-keep" class="quiet"></button>
         <button type="button" id="list-remove" class="quiet"></button>
       </div>
       <p id="list-empty" hidden>No satellite matches.</p>
@@ -175,6 +177,7 @@
       <div class="row">
         <button type="button" id="rows-all">Select all</button>
         <button type="button" id="rows-none">None</button>
+        <button type="button" id="rows-keep" class="quiet" title="Remove every satellite that is not selected">Keep selected</button>
         <button type="button" id="rows-remove" class="quiet">Remove selected</button>
         <span id="rows-count" class="push"></span>
       </div>

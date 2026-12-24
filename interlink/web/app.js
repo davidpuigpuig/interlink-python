@@ -117,6 +117,7 @@ function showCount() {
   $("count").textContent = !listed.length ? "" : `${selected.size.toLocaleString("en")} of ${listed.length.toLocaleString("en")}`;
   $("large-note").hidden = selected.size <= allPairsLimit;
   $("remove-selected").disabled = !selected.size;
+  $("keep-selected").disabled = !selected.size || selected.size === listed.length;
   $("save-simulation").disabled = !listed.length;
   const missing = sim ? selected.size - shownCount : 0;
   const note = missing > 0 ? `${missing.toLocaleString("en")} selected ${missing === 1 ? "satellite is" : "satellites are"} not in this simulation yet. Run it again to include ${missing === 1 ? "it" : "them"}.`
@@ -496,6 +497,7 @@ $("expand-rows").addEventListener("click", () => { timelineWindow.open(wholeTime
 $("rows").addEventListener("scroll", () => (lastDetail = 0));
 $("select-all").addEventListener("click", () => select(listed, true));
 $("select-none").addEventListener("click", () => select(listed, false));
+$("keep-selected").addEventListener("click", () => removeFromList(listed.filter((record) => !selected.has(record))));
 $("remove-selected").addEventListener("click", () => removeFromList([...selected]));
 $("save-simulation").addEventListener("click", () => attempt(null, async () => saveSimulation()));
 $("open-simulation").addEventListener("click", () => $("simulation-file").click());

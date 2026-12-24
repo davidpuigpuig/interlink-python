@@ -15,6 +15,7 @@ export class TimelineWindow {
     const records = () => this.rows.map((row) => row.record);
     $("rows-all").addEventListener("click", () => onSelect(records(), true));
     $("rows-none").addEventListener("click", () => onSelect(records(), false));
+    $("rows-keep").addEventListener("click", () => onRemove(records().filter((record) => !isShown(record))));
     $("rows-remove").addEventListener("click", () => onRemove(records().filter(isShown)));
     $("big-names").addEventListener("change", ({ target }) => onSelect([this.rows[target.dataset.row].record], target.checked));
     $("big-scrub").addEventListener("input", ({ target }) => onSeek(Number(target.value)));
@@ -46,6 +47,7 @@ export class TimelineWindow {
     $("rows-count").textContent = `${number(shown)} of ${number(rows.length)} selected`;
     $("rows-all").disabled = shown === rows.length;
     $("rows-none").disabled = $("rows-remove").disabled = shown === 0;
+    $("rows-keep").disabled = shown === 0 || shown === rows.length;
     $("rows-empty").hidden = rows.length > 0;
     $("big-rows").hidden = !rows.length;
     $("big-scrub").max = duration;

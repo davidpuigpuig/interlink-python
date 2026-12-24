@@ -16,6 +16,7 @@ export class ListWindow {
     $("list-filter").addEventListener("change", () => this.#show());
     $("list-show").addEventListener("click", () => this.#apply(() => onSelect(this.list.items, true)));
     $("list-hide").addEventListener("click", () => this.#apply(() => onSelect(this.list.items, false)));
+    $("list-keep").addEventListener("click", () => this.#apply(() => onRemove(this.list.items.filter((record) => !getList().selected.has(record)))));
     $("list-remove").addEventListener("click", () => this.#apply(() => onRemove(this.list.items)));
     $("list-close").addEventListener("click", () => $("list-window").close());
     $("list-window").addEventListener("click", (event) => { if (event.target === $("list-window")) $("list-window").close(); });
@@ -46,9 +47,12 @@ export class ListWindow {
     $("list-count").textContent = `${number(selected.size)} of ${number(listed.length)} shown`;
     $("list-show").textContent = `Show ${number(items.length - shown)}`;
     $("list-hide").textContent = `Hide ${number(shown)}`;
+    $("list-keep").textContent = `Keep shown ${number(shown)}`;
+    $("list-keep").title = `Remove the ${number(items.length - shown)} hidden ones listed here`;
     $("list-remove").textContent = `Remove ${number(items.length)}`;
     $("list-show").disabled = shown === items.length;
     $("list-hide").disabled = shown === 0;
+    $("list-keep").disabled = shown === 0 || shown === items.length;
     $("list-remove").disabled = items.length === 0;
   }
 
