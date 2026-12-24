@@ -65,7 +65,7 @@ const groupRecords = new Map(); // the records of each group downloaded, by id
 let opening = null;         // while a shared path or the example loads, something that is different for each one
 let progress = "";          // what to say over the globe while the first satellites load
 let isTitled = true;        // the title is over the globe
-const oldCopies = new Map(); // {savedAt, isShipped} of each group that comes from an old copy because CelesTrak fails
+const oldCopies = new Map(); // {savedAt, isShipped, alreadySent} of each group that comes from an old copy because CelesTrak did not send it
 const warnings = new Map(); // what to know about this simulation, by subject. They can be read again after closing them
 let pathToOpen = null;      // what the button over the globe tries again after a failure. Otherwise it opens the example
 let noticeTimer = null;
@@ -330,9 +330,9 @@ const CALCULATING = "Calculating the orbits";
 const LINK_SETTINGS = { hours: "hours", step: "step", margin: "margin", elevation: "elevation", delay: "transfer", range: "range" }; // name in the link -> input
 
 async function loadGroup(id) {
-  const { records, savedAt, isShipped } = await api.loadGroup(id);
+  const { records, savedAt, isShipped, alreadySent } = await api.loadGroup(id);
   groupRecords.set(id, records);
-  if (savedAt) oldCopies.set(id, { savedAt, isShipped }); else oldCopies.delete(id);
+  if (savedAt) oldCopies.set(id, { savedAt, isShipped, alreadySent }); else oldCopies.delete(id);
   return records;
 }
 
@@ -533,13 +533,18 @@ function warnAboutDate() {
   $("date-warning").hidden = !$("date-warning-text").textContent;
 }
 
-/** Say which groups come from an old copy, the visitor's own or the one that comes with the page, and how old it is. */
+/** Say which groups come from an old copy, the visitor's own or the one that comes with the page, how old it is, and why. */
 function warnAboutCopies(satellites) {
   const used = new Set(satellites), old = [...oldCopies].filter(([id]) => groupRecords.get(id).some((record) => used.has(record)));
   const age = (savedAt) => { const hours = Math.max(1, Math.round((Date.now() - savedAt) / 3600e3)); return hours < 48 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : `${Math.round(hours / 24)} days`; };
-  const list = (wanted) => old.filter(([, { isShipped }]) => isShipped === wanted).map(([id, { savedAt }]) => `${groupNames[id]}, ${age(savedAt)} ago`).join("; ");
-  const own = list(false), shipped = list(true);
-  if (old.length) warn("copies", `CelesTrak is not answering, so ${[own && `the orbits are the last ones saved here: ${own}`, shipped && `the page uses its own copy of the orbits: ${shipped}`].filter(Boolean).join(". Also, ")}.`);
+  const because = (reason, copies) => {
+    const list = (wanted) => copies.filter(([, { isShipped }]) => isShipped === wanted).map(([id, { savedAt }]) => `${groupNames[id]}, ${age(savedAt)} ago`).join("; ");
+    const own = list(false), shipped = list(true);
+    return copies.length ? `${reason}, so ${[own && `the orbits are the last ones saved here: ${own}`, shipped && `the page uses its own copy of the orbits: ${shipped}`].filter(Boolean).join(". Also, ")}.` : "";
+  };
+  const sent = old.filter(([, { alreadySent }]) => alreadySent), failed = old.filter(([, { alreadySent }]) => !alreadySent);
+  const text = [because("CelesTrak is not answering", failed), because(`CelesTrak has already sent ${sent.length > 1 ? "these groups" : "this group"} to your internet connection and has nothing newer yet`, sent)].filter(Boolean).join(" ");
+  if (text) warn("copies", text);
 }
 
 /** Without satellites there is nothing left to warn about. */

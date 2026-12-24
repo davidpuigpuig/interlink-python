@@ -1,4 +1,5 @@
 import csv
+import io
 import json
 import os
 import time
@@ -148,12 +149,12 @@ def test_the_last_copy_is_used_when_celestrak_fails(tmp_path, monkeypatch):
 
     monkeypatch.setattr(celestrak, "CACHE_DIR", tmp_path)
     monkeypatch.setattr(celestrak, "_download", lambda group: OMM_CSV.format(number=24793))
-    records, saved_at = celestrak.load_group("geo")
-    assert saved_at is None
+    records, saved_at, already_sent = celestrak.load_group("geo")
+    assert saved_at is None and not already_sent
     monkeypatch.setattr(celestrak, "_download", fail)
     old = time.time() - 5 * 3600
     os.utime(tmp_path / "geo.csv", (old, old))
-    assert celestrak.load_group("geo") == (records, pytest.approx(old, abs=1))
+    assert celestrak.load_group("geo") == (records, pytest.approx(old, abs=1), False)
     with pytest.raises(celestrak.CelestrakError):
         celestrak.load_group("galileo")
 
@@ -186,6 +187,33 @@ def test_celestrak_requests_pause_after_an_error(monkeypatch):
         with pytest.raises(celestrak.CelestrakError, match=message):
             celestrak._download("starlink")
     assert len(calls) == 1
+
+
+def test_a_group_already_sent_to_this_connection_does_not_stop_the_others(tmp_path, monkeypatch):
+    calls = []
+
+    def answer(request, timeout):
+        calls.append(request.full_url)
+        if "GROUP=weather" in request.full_url:
+            text = (b"GP data has not updated since your last successful\ndownload of GROUP=weather at 2026-12-24 18:15:29 UTC.\n"
+                    b"Data is updated once every 2 hours.\n")
+            raise urllib.error.HTTPError(request.full_url, 403, "Forbidden", {}, io.BytesIO(text))
+        return io.BytesIO(OMM_CSV.format(number=24793).encode())
+
+    monkeypatch.setattr(celestrak, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(celestrak, "_paused_until", 0.0)
+    monkeypatch.setattr(celestrak, "_already_sent_until", {})
+    monkeypatch.setattr(urllib.request, "urlopen", answer)
+    for _ in range(2):
+        with pytest.raises(celestrak.AlreadySentError, match="already sent this group"):
+            celestrak.load_group("weather")
+    assert len(calls) == 1
+    records, saved_at, _ = celestrak.load_group("geo")
+    assert records and saved_at is None
+    old = time.time() - 5 * 3600
+    (tmp_path / "weather.csv").write_text(OMM_CSV.format(number=24793), encoding="utf-8")
+    os.utime(tmp_path / "weather.csv", (old, old))
+    assert celestrak.load_group("weather")[1:] == (pytest.approx(old, abs=1), True)
 
 
 def test_simulation_limits():
