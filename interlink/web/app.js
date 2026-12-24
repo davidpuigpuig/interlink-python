@@ -21,6 +21,7 @@ import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawQuality, drawRows, rowsHit } from ".
 
 const $ = (id) => document.getElementById(id);
 const REPLAY_SECONDS = 6;
+const HOP_SECONDS = 1.5, WAIT_SECONDS = 2.5; // when the hops are too short next to the waits to be seen at one speed
 const SLOW_MOTION = 0.005; // without a path. At this rate, one across an ocean would last a few seconds
 const STARLINK_RANGE_KM = 5400; // the longest link reported
 const PING_S = 1; // slower paths show no ping
@@ -52,9 +53,9 @@ let unusedRoute = null;    // hops of the other one, when two ways are compared
 let sentAt = 0, deliveredAt = 0;
 let pathMark = null;       // the same for the time bar
 let rangeIsDefault = true; // the page filled in the laser range, not the user or a saved simulation
-let ownSpeed = null;       // the option with the speed that suits the path
+let pace = [];             // the speeds that suit the path, in order: [{to, rate}], each until the second `to`
 let chosenSpeed = null;    // the option the user chose last, to go back to after the path
-let slowed = null;         // while the path plays at its own speed: {pauses}, whether to stop on arrival
+let slowed = null;         // while the path plays at its own pace: {pauses, limit}, whether to stop on arrival and the fastest it can go
 let keepsSpeed = false;    // the user chose another speed on the path, so it does not slow down until the next time
 let isHeld = false;        // the user holds the slider, so the time does not run
 let time = 0, playing = false, lastFrame = null, lastDetail = 0, shownTime = null;
@@ -674,17 +675,53 @@ function directComparison(hops, ready) {
   const transfer = transferS();
   const light = (seconds) => pair.distance[Math.min(Math.round(seconds / sim.step_s), sim.steps - 1)] / LIGHT_KM_S;
   const direct = sight[b].map(([from, to]) => [Math.max(from, ready), to]).map(([start, to]) => [start + transfer + light(start), to]).find(([end, to]) => end <= to);
+  const later = direct ? direct[0] - hops.at(-1).end_s : null;
+  if (direct && later < 1) return `A direct link would arrive only ${duration(later)} later.`;
   return direct ? `Waiting for a direct link would take ${duration(direct[0] - ready)}.` : "There is no direct link in this period.";
 }
 
 const speed = () => Number($("speed").value);
 
-/** Find the fastest speed that still makes the path last a few seconds. A short one plays in slow motion, at the rate that suits it. */
-function offerSpeed(total) {
-  const own = total / REPLAY_SECONDS, listed = [...$("speed").options].filter((option) => !option.id);
-  if (own < 1) { $("slow-motion").value = own; ownSpeed = $("slow-motion"); return; }
-  ownSpeed = own < Number(listed[1].value) ? $("path-speed") : listed.findLast((option) => Number(option.value) <= own); // real time would be too slow
-  $("path-speed").value = own;
+/** Find a pace that lets the path be followed. One speed for all of it is enough unless the hops would go by unseen next to the
+ *  waits, as when a message waits minutes for a link and crosses it in milliseconds. Then each wait and each run of hops has its own. */
+function paceOf(hops, ready) {
+  const total = hops.at(-1).end_s - ready, parts = [];
+  let from = ready;
+  for (const hop of hops) {
+    if (hop.start_s - from > 1e-4) parts.push({ from, to: hop.start_s, hops: 0 });
+    if (parts.at(-1)?.hops) Object.assign(parts.at(-1), { to: hop.end_s, hops: parts.at(-1).hops + 1 });
+    else parts.push({ from: hop.start_s, to: hop.end_s, hops: 1 });
+    from = hop.end_s;
+  }
+  const waits = parts.filter((part) => !part.hops).length, secondsAtOneSpeed = (part) => ((part.to - part.from) / total) * REPLAY_SECONDS;
+  if (!waits || parts.every((part) => !part.hops || secondsAtOneSpeed(part) >= part.hops)) return [{ to: from, rate: oneSpeed(total / REPLAY_SECONDS) }];
+  const waitSeconds = Math.max(1, Math.min(WAIT_SECONDS, REPLAY_SECONDS / waits));
+  return parts.map((part) => ({ to: part.to, rate: (part.to - part.from) / (part.hops ? part.hops * HOP_SECONDS : waitSeconds) }));
+}
+
+/** The fastest speed of the list that is not above this one, if there is one. Real time would be too slow. */
+function oneSpeed(rate) {
+  const listed = [...$("speed").options].filter((option) => !option.id).map((option) => Number(option.value));
+  return rate < listed[1] ? rate : listed.findLast((each) => each <= rate);
+}
+
+/** Show the speed of the path at this moment: slow motion, one of the list, or its own. */
+function showPace() {
+  const { rate } = pace.find(({ to }) => time < to) ?? pace.at(-1), own = Math.min(rate, slowed.limit);
+  const listed = [...$("speed").options].find((option) => !option.id && Number(option.value) === own), option = own < 1 ? $("slow-motion") : listed ?? $("path-speed");
+  option.value = own;
+  option.selected = true;
+}
+
+/** Let the path run at its pace, through as many parts as fit. */
+function followPace(elapsed) {
+  while (elapsed > 0 && time < deliveredAt) {
+    showPace();
+    const { to } = pace.find((part) => time < part.to), needed = (to - time) / speed();
+    time = needed <= elapsed ? to : time + elapsed * speed();
+    elapsed -= needed;
+  }
+  if (time < deliveredAt) showPace();
 }
 
 function withdrawSpeed() {
@@ -692,10 +729,10 @@ function withdrawSpeed() {
   $("slow-motion").value = SLOW_MOTION;
 }
 
-/** Give the path its own speed until the message arrives. */
-function slowDown({ pauses }) {
-  slowed = { pauses };
-  ownSpeed.selected = true;
+/** Give the path its own pace until the message arrives. */
+function slowDown({ pauses, limit = Infinity }) {
+  slowed = { pauses, limit };
+  showPace();
 }
 
 function speedUp() {
@@ -796,7 +833,7 @@ function showRoute(hops, unused, ready) {
   [sentAt, deliveredAt] = [ready, hops.at(-1).end_s];
   pathMark = { sentAt, deliveredAt, hops };
   const total = deliveredAt - sentAt, cables = hops.filter((hop) => hop.cable_km), cableKm = cables.reduce((sum, hop) => sum + hop.cable_km, 0), links = hops.length - cables.length;
-  offerSpeed(total);
+  pace = paceOf(hops, ready);
   const summary = element("li", "");
   const text = document.createElement("p");
   text.append(element("strong", `Arrives in ${duration(total)}`), `${links ? ` with ${links} ${links === 1 ? "hop" : "hops"}${cableKm ? " and" : ""}` : " with"}${cableKm ? ` about ${km(cableKm)} of cable` : ""}. ${numberIn("range") === null && !cableKm ? directComparison(hops, ready) : ""}`);
@@ -837,14 +874,16 @@ const isOnPath = () => route !== null && sentAt <= time && time < deliveredAt;
 /** Let the time run. It slows down on the path, also when a single frame would jump over it. */
 function advance(elapsed) {
   const before = time, next = time + elapsed * speed();
-  if (route && !slowed && !keepsSpeed && time < deliveredAt && next >= sentAt && Number(ownSpeed.value) < speed()) {
+  if (route && !slowed && !keepsSpeed && time < deliveredAt && next >= sentAt && pace.some(({ rate }) => rate < speed())) {
     time = Math.max(time, sentAt);
-    slowDown({ pauses: false });
+    slowDown({ pauses: false, limit: speed() });
     scene.followMessage();
-  } else if (slowed && next >= deliveredAt) {
-    time = deliveredAt;
-    if (slowed.pauses) setPlaying(false);
-    speedUp();
+  } else if (slowed) {
+    followPace(elapsed);
+    if (time >= deliveredAt) {
+      if (slowed.pauses) setPlaying(false);
+      speedUp();
+    }
   } else {
     time = Math.min(next, sim.duration);
   }
