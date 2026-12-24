@@ -27,6 +27,8 @@
   </div>
 </main>
 
+<button type="button" id="open-panel" aria-expanded="false" aria-controls="setup"><span><strong>satellite2satellite</strong>Interlink</span><span class="push">Satellites <b id="bar-count"></b></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4.5L12.5 6"/></svg></button>
+<div id="shade"></div>
 <form id="setup" class="panel" aria-label="Simulation setup">
   <header>
     <h1>satellite2satellite</h1>
@@ -56,6 +58,7 @@
     <div id="pin-place" class="end" hidden>
       <input type="search" id="city" role="combobox" placeholder="Type a city or click on the globe" aria-label="City" aria-expanded="false" aria-controls="cities" aria-autocomplete="list" autocomplete="off" spellcheck="false">
       <ul id="cities" class="options" role="listbox" aria-label="Cities" hidden></ul>
+      <button type="button" id="place-on-globe" class="quiet">Choose it on the globe</button>
     </div>
     <ul id="pins"></ul>
     <label class="inline" id="elevation-field" title="How high above the horizon a satellite must be to link with a pin" hidden>Min elevation, degrees <input type="number" id="elevation" min="0" max="89" step="any" value="10"></label>
@@ -112,7 +115,7 @@
       <div id="guide-text">
         <article id="guide-select">
           <p>The quickest way to start is the example over the globe: a message from Barcelona to Tokyo through Starlink.</p>
-          <p>Your list is in the Satellites panel. While it is empty, one click on a group brings in all its satellites from CelesTrak, a public catalogue. <strong>Add satellites</strong> lets you choose which ones, or paste your own orbits. If CelesTrak is not answering, or has already sent a group to your connection and has nothing newer, the last orbits saved on an earlier visit are used, or the web site's own copy if there are none, and a warning says how old they are. The yellow triangle beside the globe keeps the warnings about your simulation.</p>
+          <p>Your list is in the Satellites panel. While it is empty, one click on a group brings in all its satellites from CelesTrak, a public catalogue. <strong>Add satellites</strong> lets you choose which ones, or paste your own orbits. If CelesTrak is not answering, the last orbits saved on an earlier visit are used, or the web site's own copy if there are none, and a warning says how old they are. The yellow triangle beside the globe keeps the warnings about your simulation.</p>
           <ul>
             <li><strong>Ticked</strong> satellites are shown and take part in everything.</li>
             <li><strong>Unticked</strong> ones stay in the list but disappear from the 3D view, the timeline, the paths and the files. Tick them to bring them back.</li>

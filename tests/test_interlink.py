@@ -149,12 +149,12 @@ def test_the_last_copy_is_used_when_celestrak_fails(tmp_path, monkeypatch):
 
     monkeypatch.setattr(celestrak, "CACHE_DIR", tmp_path)
     monkeypatch.setattr(celestrak, "_download", lambda group: OMM_CSV.format(number=24793))
-    records, saved_at, already_sent = celestrak.load_group("geo")
-    assert saved_at is None and not already_sent
+    records, saved_at = celestrak.load_group("geo")
+    assert saved_at is None
     monkeypatch.setattr(celestrak, "_download", fail)
     old = time.time() - 5 * 3600
     os.utime(tmp_path / "geo.csv", (old, old))
-    assert celestrak.load_group("geo") == (records, pytest.approx(old, abs=1), False)
+    assert celestrak.load_group("geo") == (records, pytest.approx(old, abs=1))
     with pytest.raises(celestrak.CelestrakError):
         celestrak.load_group("galileo")
 
@@ -208,12 +208,12 @@ def test_a_group_already_sent_to_this_connection_does_not_stop_the_others(tmp_pa
         with pytest.raises(celestrak.AlreadySentError, match="already sent this group"):
             celestrak.load_group("weather")
     assert len(calls) == 1
-    records, saved_at, _ = celestrak.load_group("geo")
+    records, saved_at = celestrak.load_group("geo")
     assert records and saved_at is None
     old = time.time() - 5 * 3600
     (tmp_path / "weather.csv").write_text(OMM_CSV.format(number=24793), encoding="utf-8")
     os.utime(tmp_path / "weather.csv", (old, old))
-    assert celestrak.load_group("weather")[1:] == (pytest.approx(old, abs=1), True)
+    assert celestrak.load_group("weather") == (celestrak.records_from_csv(OMM_CSV.format(number=24793)), None)  # it is not a failure
 
 
 def test_simulation_limits():

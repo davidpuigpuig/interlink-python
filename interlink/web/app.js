@@ -8,6 +8,7 @@ import { catalogNumber, recordKey } from "./records.js";
 import { GroundList } from "./ground-list.js";
 import { GrowingList } from "./growing-list.js";
 import { ListWindow } from "./list-window.js";
+import { isNarrow, openPanel, setUpPanel, showGlobe } from "./top-panel.js";
 import { TimelineWindow } from "./timeline-window.js";
 import { TimeRuler } from "./time-ruler.js";
 import { TimeView } from "./time-view.js";
@@ -65,7 +66,7 @@ const groupRecords = new Map(); // the records of each group downloaded, by id
 let opening = null;         // while a shared path or the example loads, something that is different for each one
 let progress = "";          // what to say over the globe while the first satellites load
 let isTitled = true;        // the title is over the globe
-const oldCopies = new Map(); // {savedAt, isShipped, alreadySent} of each group that comes from an old copy because CelesTrak did not send it
+const oldCopies = new Map(); // {savedAt, isShipped} of each group that comes from an old copy because CelesTrak fails
 const warnings = new Map(); // what to know about this simulation, by subject. They can be read again after closing them
 let pathToOpen = null;      // what the button over the globe tries again after a failure. Otherwise it opens the example
 let noticeTimer = null;
@@ -149,7 +150,7 @@ const list = new GrowingList($("satellites"), (record) => {
 
 const listWindow = new ListWindow({ getList: () => ({ listed, selected }), onSelect: select, onRemove: removeFromList });
 
-const groundList = new GroundList({ getPins: () => pins, onChange: changePins, onPlacing: (onPlace) => { scene.placePins(onPlace); showWelcome(); }, onCity: (city) => scene.turnTo(city) });
+const groundList = new GroundList({ getPins: () => pins, onChange: changePins, onPlacing: (onPlace) => { scene.placePins(onPlace); showWelcome(); if (!onPlace) notify(""); $("city").placeholder = isNarrow() ? "Type a city" : "Type a city or click on the globe"; }, onCity: (city) => scene.turnTo(city) });
 
 const view = new TimeView(() => (lastDetail = 0));
 const ruling = { onSeek: seek, onHold: (value) => (isHeld = value), onPath: () => playPath({ pauses: !playing }), getTime: () => time };
@@ -183,6 +184,7 @@ async function removeFromList(records) {
 
 function showCount() {
   $("count").textContent = !listed.length ? "" : `${selected.size.toLocaleString("en")} of ${listed.length.toLocaleString("en")}`;
+  $("bar-count").textContent = listed.length ? selected.size.toLocaleString("en") : "";
   $("remove-selected").disabled = !selected.size;
   $("keep-selected").disabled = !selected.size || selected.size === listed.length;
   $("save-simulation").disabled = !listed.length;
@@ -268,6 +270,7 @@ function addToList(records) {
   listed = [...listed, ...added];
   added.forEach((record) => selected.add(record));
   progress = nextProgress();
+  if (progress) openPanel(false);
   showList();
   runIfPossible();
 }
@@ -330,9 +333,9 @@ const CALCULATING = "Calculating the orbits";
 const LINK_SETTINGS = { hours: "hours", step: "step", margin: "margin", elevation: "elevation", delay: "transfer", range: "range" }; // name in the link -> input
 
 async function loadGroup(id) {
-  const { records, savedAt, isShipped, alreadySent } = await api.loadGroup(id);
+  const { records, savedAt, isShipped } = await api.loadGroup(id);
   groupRecords.set(id, records);
-  if (savedAt) oldCopies.set(id, { savedAt, isShipped, alreadySent }); else oldCopies.delete(id);
+  if (savedAt) oldCopies.set(id, { savedAt, isShipped }); else oldCopies.delete(id);
   return records;
 }
 
@@ -372,6 +375,7 @@ async function reveal() {
 async function openPath(shared) {
   const own = opening = {}, isCurrent = () => opening === own; // the user can start something else meanwhile
   notify("");
+  openPanel(false);
   try {
     for (const { group } of shared.parts) {
       if (groupRecords.has(group)) continue;
@@ -492,6 +496,8 @@ async function run({ chooseEnds = () => null } = {}) {
   if (modeChanged) showMode();
   $("rows").scrollTop = 0;
   scene.setSimulation(sim);
+  openPanel(false);
+  showGlobe();
   if (pins.length) $("link-mode").value = "from";
   for (const select of [fromSelect, toSelect]) select.setSatellites(sim.satellites);
   view.reset(sim.duration);
@@ -533,18 +539,13 @@ function warnAboutDate() {
   $("date-warning").hidden = !$("date-warning-text").textContent;
 }
 
-/** Say which groups come from an old copy, the visitor's own or the one that comes with the page, how old it is, and why. */
+/** Say which groups come from an old copy, the visitor's own or the one that comes with the page, and how old it is. */
 function warnAboutCopies(satellites) {
   const used = new Set(satellites), old = [...oldCopies].filter(([id]) => groupRecords.get(id).some((record) => used.has(record)));
   const age = (savedAt) => { const hours = Math.max(1, Math.round((Date.now() - savedAt) / 3600e3)); return hours < 48 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : `${Math.round(hours / 24)} days`; };
-  const because = (reason, copies) => {
-    const list = (wanted) => copies.filter(([, { isShipped }]) => isShipped === wanted).map(([id, { savedAt }]) => `${groupNames[id]}, ${age(savedAt)} ago`).join("; ");
-    const own = list(false), shipped = list(true);
-    return copies.length ? `${reason}, so ${[own && `the orbits are the last ones saved here: ${own}`, shipped && `the page uses its own copy of the orbits: ${shipped}`].filter(Boolean).join(". Also, ")}.` : "";
-  };
-  const sent = old.filter(([, { alreadySent }]) => alreadySent), failed = old.filter(([, { alreadySent }]) => !alreadySent);
-  const text = [because("CelesTrak is not answering", failed), because(`CelesTrak has already sent ${sent.length > 1 ? "these groups" : "this group"} to your internet connection and has nothing newer yet`, sent)].filter(Boolean).join(" ");
-  if (text) warn("copies", text);
+  const list = (wanted) => old.filter(([, { isShipped }]) => isShipped === wanted).map(([id, { savedAt }]) => `${groupNames[id]}, ${age(savedAt)} ago`).join("; ");
+  const own = list(false), shipped = list(true);
+  if (old.length) warn("copies", `CelesTrak is not answering, so ${[own && `the orbits are the last ones saved here: ${own}`, shipped && `the page uses its own copy of the orbits: ${shipped}`].filter(Boolean).join(". Also, ")}.`);
 }
 
 /** Without satellites there is nothing left to warn about. */
@@ -873,11 +874,12 @@ function showRoute(hops, unused, ready) {
   summary.append(text);
   $("copy-link").hidden = false;
   playPath({ pauses: true });
+  showGlobe();
   view.showPath(sentAt, deliveredAt);
   $("route").replaceChildren(summary, ...hops.map((hop) => {
     const item = document.createElement("li"), button = Object.assign(document.createElement("button"), { type: "button" });
     button.append(element("span", `${nameOf(hop.sender)} to ${nameOf(hop.receiver)}${hop.cable_km ? ", by cable" : ""}`), element("span", total < SHORT_ROUTE_S ? `+${duration(hop.start_s - ready)}` : clockAt(hop.start_s).slice(11, 19)));
-    button.addEventListener("click", () => seek(hop.start_s));
+    button.addEventListener("click", () => { seek(hop.start_s); showGlobe(); });
     item.append(button);
     return item;
   }));
@@ -890,8 +892,12 @@ async function downloadSteps(pairWanted, filename) {
 // ---------- layout
 
 function fitScene() {
-  const wide = matchMedia("(min-width: 1001px)").matches, covered = (id, size) => (wide && !$(id).hidden ? $(id)[size] : 0);
-  scene.setInsets({ left: covered("setup", "offsetWidth"), right: covered("inspector", "offsetWidth"), bottom: covered("timeline", "offsetHeight") });
+  const covered = (id, size) => ($(id).hidden ? 0 : $(id)[size]);
+  if (isNarrow()) {
+    const timeline = $("timeline"), bottom = timeline.hidden ? 0 : Math.max(0, $("stage").offsetTop + $("stage").offsetHeight - timeline.offsetTop);
+    document.body.style.setProperty("--covered", `${bottom}px`);
+    scene.setInsets({ left: 0, right: 0, bottom, fits: true });
+  } else scene.setInsets({ left: covered("setup", "offsetWidth"), right: covered("inspector", "offsetWidth"), bottom: covered("timeline", "offsetHeight"), fits: false });
 }
 
 // ---------- time
@@ -1061,6 +1067,7 @@ function toggleRecording() {
 // ---------- wiring
 
 setUpGuide();
+setUpPanel();
 $("date-warning-close").addEventListener("click", () => ($("date-warning").hidden = true));
 $("warnings").addEventListener("beforetoggle", ({ newState }) => {
   const { right, top } = $("open-warnings").getBoundingClientRect();
@@ -1073,7 +1080,10 @@ $("rows").style.setProperty("--names", `${LABEL_WIDTH}px`);
 $("rows").style.setProperty("--edge", `${EDGE}px`);
 new ResizeObserver(fitScene).observe($("timeline"));
 addEventListener("resize", fitScene);
-for (const id of ["add", "welcome-add"]) $(id).addEventListener("click", () => picker.open(new Set(listed.map(recordKey))));
+const openPicker = () => picker.open(new Set(listed.map(recordKey)));
+$("add").addEventListener("click", openPicker);
+$("welcome-add").addEventListener("click", () => (isNarrow() ? openPanel(true) : openPicker()));
+$("place-on-globe").addEventListener("click", () => { openPanel(false); showGlobe(); notify("Tap the globe to put a pin there.", { passing: true }); });
 $("expand-list").addEventListener("click", () => listWindow.open());
 $("expand-rows").addEventListener("click", () => { timelineWindow.open(wholeTimeline()); lastDetail = 0; });
 $("rows").addEventListener("scroll", () => (lastDetail = 0));

@@ -104,6 +104,7 @@ void main() {
 }`;
 const HOME = new THREE.Vector3(2.6, 1.7, 3.2); // where the camera starts
 const LOW_ZOOM = 1.55, LOW_SHIFT = 0.46; // under the title: how much larger, and how far down as a share of the height
+const FILL = 1.3; // with fits, the height of the view at a zoom of 1 over the free space: the satellites nearly touch its sides
 const STAGES = { // low: the Earth is a horizon under the title. open: the panels are there, and what is simulated is drawn
   title: { low: 1, open: 0 }, plain: { low: 0, open: 0 }, simulation: { low: 0, open: 1 },
 };
@@ -139,7 +140,7 @@ export class OrbitScene {
     this.setPins([]);
     this.stations = [];
     this.#listenForPicks();
-    this.insets = { left: 0, right: 0, bottom: 0 };
+    this.insets = { left: 0, right: 0, bottom: 0, fits: false };
     this.stage = STAGES.title;
     this.now = { ...this.stage }; // between two stages during a glide
     this.glide = null;
@@ -147,10 +148,11 @@ export class OrbitScene {
     this.#resize();
   }
 
-  /** Pixels covered by panels on each side, so the globe is centred in what is left. */
+  /** Pixels covered by panels on each side, so the globe is centred in what is left. With fits, for tall and narrow views, its size
+   *  also depends on what is left, and not only on the height. */
   setInsets(insets) {
-    const isClosing = !this.stage.open && insets.left && !insets.right && !insets.bottom; // the view leaves those panels little by little
-    this.insets = isClosing ? { ...this.insets, left: insets.left } : insets;
+    const isClosing = !this.stage.open && !insets.right && !insets.bottom; // the view leaves those panels little by little
+    this.insets = isClosing ? { ...insets, right: this.insets.right, bottom: this.insets.bottom } : insets;
     this.#place();
   }
 
@@ -301,8 +303,8 @@ export class OrbitScene {
 
   /** Put the centre of the Earth where the panels leave room, or low under the title. */
   #place() {
-    const { clientWidth: width, clientHeight: height } = this.container, { left, right, bottom } = this.insets, { low, open } = this.now;
-    this.camera.zoom = LOW_ZOOM ** low;
+    const { clientWidth: width, clientHeight: height } = this.container, { left, right, bottom, fits } = this.insets, { low, open } = this.now;
+    this.camera.zoom = LOW_ZOOM ** low * (fits ? FILL * Math.min(width, height - bottom * open) / height : 1);
     this.camera.setViewOffset(width, height, (right * open - left) / 2, (bottom * open) / 2 - LOW_SHIFT * height * low, width, height); // also updates the projection
     this.reveal.value = open;
   }
@@ -315,7 +317,7 @@ export class OrbitScene {
       this.following = false;
     });
     this.canvas.addEventListener("pointerup", (event) => {
-      if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 4) return;
+      if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > (event.pointerType === "touch" ? 10 : 4)) return; // a finger always moves a little
       if (this.onPlace) {
         const place = this.#groundAt(event);
         if (place) this.onPlace(place);

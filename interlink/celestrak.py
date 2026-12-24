@@ -86,27 +86,28 @@ def _download(group: str) -> str:
     return text
 
 
-def load_group(group: str) -> tuple[list[dict], float | None, bool]:
+def load_group(group: str) -> tuple[list[dict], float | None]:
     """Satellite records of one group, downloaded at most once every 2 hours.
 
-    When CelesTrak does not send it they come from the last copy on disk, if there is one, and the second value is when it was
-    downloaded. Otherwise it is None. The third is whether CelesTrak works and only refused to send this group again.
+    When CelesTrak fails they come from the last copy on disk, if there is one, and the second value is when it was downloaded.
+    Otherwise it is None, also when CelesTrak works and only refused to send the group again: the page already tells when the
+    orbits are old for its date.
     """
     if group not in GROUPS:
         raise CelestrakError(f"Unknown group '{group}'.")
     cached = CACHE_DIR / f"{group}.csv"
     saved_at = cached.stat().st_mtime if cached.exists() else None
     if saved_at is not None and time.time() - saved_at < CACHE_SECONDS:
-        return records_from_csv(cached.read_text(encoding="utf-8")), None, False
+        return records_from_csv(cached.read_text(encoding="utf-8")), None
     try:
         text = _download(group)
     except CelestrakError as error:
         if saved_at is None:
             raise
-        return records_from_csv(cached.read_text(encoding="utf-8")), saved_at, isinstance(error, AlreadySentError)
+        return records_from_csv(cached.read_text(encoding="utf-8")), None if isinstance(error, AlreadySentError) else saved_at
     CACHE_DIR.mkdir(exist_ok=True)
     cached.write_text(text, encoding="utf-8")
-    return records_from_csv(text), None, False
+    return records_from_csv(text), None
 
 
 def records_from_csv(text: str) -> list[dict]:
