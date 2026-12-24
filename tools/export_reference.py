@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from interlink.earth import sidereal_angle, sun_direction  # noqa: E402
+from interlink.cable_routing import fastest_cable_route, working_stations  # noqa: E402
 from interlink.elements import from_record  # noqa: E402
 from interlink.ground import Pin  # noqa: E402
 from interlink.large_routing import fastest_laser_route  # noqa: E402
@@ -39,7 +40,9 @@ for case in cases:
     pin_routes = []
     for a, b, ready in ((last + 1, last + 2, 0), (last + 3, last + 1, 4000), (0, last + 2, 1000)):
         free, limited = fastest_route(ground, a, b, 10, ready), fastest_laser_route(ground, a, b, 10, ready, RANGE_KM)
-        pin_routes.append({"a": a, "b": b, "ready_s": ready, "arrival_s": free and free[-1].end_s, "limited_arrival_s": limited and limited[-1].end_s})
+        by_cable = b > last and a > last and fastest_cable_route(ground, working_stations(), a, b, 0.001, ready, RANGE_KM)
+        pin_routes.append({"a": a, "b": b, "ready_s": ready, "arrival_s": free and free[-1].end_s, "limited_arrival_s": limited and limited[-1].end_s,
+                           "cable": [vars(hop) for hop in by_cable] if by_cable else None})
     reference.append({
         "name": case["name"], "records": records, "start": start, "hours": hours, "step_s": step_s,
         "last_positions_km": simulation.positions_km[:, -1].round(6).tolist(),

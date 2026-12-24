@@ -49,9 +49,13 @@
 
   <section id="ground">
     <div class="row between"><h2>Ground</h2><button type="button" id="add-pin">Add a pin</button></div>
-    <p id="pin-hint" role="status" hidden>Click on the globe. Drag to turn it.</p>
+    <div id="pin-place" class="end" hidden>
+      <input type="search" id="city" role="combobox" placeholder="Type a city or click on the globe" aria-label="City" aria-expanded="false" aria-controls="cities" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+      <ul id="cities" class="options" role="listbox" aria-label="Cities" hidden></ul>
+    </div>
     <ul id="pins"></ul>
     <label class="inline" id="elevation-field" title="How high above the horizon a satellite must be to link with a pin" hidden>Min elevation, degrees <input type="number" id="elevation" min="0" max="89" step="any" value="10"></label>
+    <label class="inline" id="stations-field" hidden><input type="checkbox" id="stations" checked>Starlink stations (unofficial list)</label>
   </section>
 
   <section class="grid">
@@ -89,6 +93,7 @@
         <button type="button" data-topic="margin">Margin</button>
         <button type="button" data-topic="time">Hours and step</button>
         <button type="button" data-topic="hops">Hops and laser range</button>
+        <button type="button" data-topic="cable">Space or cable</button>
       </nav>
     </div>
     <div id="guide-page">
@@ -168,7 +173,7 @@
           <p>Satellites never stop moving, so a link that is blocked now may open a few minutes later.</p>
         </article>
         <article id="guide-ground">
-          <p>A pin is a place on the ground that sends or receives messages. Press <strong>Add a pin</strong> in the Ground panel and click on the globe. Click on its name to change it.</p>
+          <p>A pin is a place on the ground that sends or receives messages. Press <strong>Add a pin</strong> in the Ground panel, then click on the globe or type the name of a city. Click on its name to change it.</p>
           <ul>
             <li>The first pin goes to <strong>From</strong> and the second to <strong>To</strong>. Either end of a path can be a pin or a satellite.</li>
             <li>Pins turn with the Earth, so the satellites they see change all the time.</li>
@@ -259,7 +264,7 @@
         </article>
         <article id="guide-hops">
           <p>When two satellites cannot see each other, a message can go through others. Each jump is a hop. <strong>Find path</strong> looks for the path that arrives first, starting at the moment shown in the timeline.</p>
-          <p>Between two pins, the message goes up from the first, passes through one or more satellites and comes down to the second. It never touches the ground on the way.</p>
+          <p>Between two pins, the message goes up from the first, passes through one or more satellites and comes down to the second. Other pins do not pass it on.</p>
           <svg viewBox="0 0 420 250" role="img" aria-label="A cannot see B, so the message goes from A to a third satellite and from there to B.">
             <circle class="earth" cx="210" cy="150" r="95"/>
             <line class="route" x1="81.9" y1="118.1" x2="210" y2="18"/>
@@ -276,9 +281,52 @@
             <text x="298" y="54" class="route" text-anchor="middle">Hop 2</text>
             <text x="210" y="170" text-anchor="middle">Earth</text>
           </svg>
-          <p><strong>Seconds per hop</strong> is how long a satellite takes to send the message. The time light needs to cover the distance is added to it, about 0.02 s for 5,400 km. The two satellites must see each other all that time. If no link is open, the message waits in the satellite that has it.</p>
+          <p><strong>Delay per hop</strong> is how long a satellite or a pin takes to pass the message on, in milliseconds. The time light needs to cover the distance is added to it, about 18 ms for 5,400 km. The two ends must see each other all that time. If no link is open, the message waits in the satellite that has it.</p>
+          <p>It starts at 1 ms, a processing time <a href="https://arxiv.org/pdf/2208.11225" target="_blank" rel="noopener">quoted in studies of satellite networks</a>. A busy network adds queues, and that same study counts 10 ms in all. To send large amounts of data, use a longer one: the thesis behind this page uses 100 s, which is 100,000 ms.</p>
           <p><strong>Max laser range</strong> is the longest distance a hop can cover. It limits the hops between satellites, not the visibility windows or the links with a pin. Empty means no limit, so only the Earth stops a hop: for Starlink, at about 5,300 km.</p>
           <p>With more than 150 satellites it needs a number, which keeps the search fast. It starts at 5,400 km, the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for Starlink</a>. Satellites far apart in height need more: from Starlink to GPS there are at least 19,000 km.</p>
+        </article>
+        <article id="guide-cable">
+          <p>With Starlink and a pin at each end, <strong>Find path</strong> looks for two paths and compares when they arrive. Click on either one to see it on the globe.</p>
+          <div class="compare">
+            <section>
+              <h4>Stay in space</h4>
+              <svg viewBox="0 0 300 190" role="img" aria-label="The message goes up to a satellite, across to another by laser, and down to its destination.">
+                <circle class="earth" cx="150" cy="330" r="230"/>
+                <polyline class="route" points="60,118.3 80,45 220,45 240,118.3"/>
+                <circle class="sat" cx="80" cy="45" r="6"/>
+                <circle class="sat" cx="220" cy="45" r="6"/>
+                <text x="150" y="33" class="route" text-anchor="middle">Laser</text>
+                <circle class="sat a" cx="60" cy="118.3" r="6"/>
+                <circle class="sat b" cx="240" cy="118.3" r="6"/>
+                <text x="60" y="142" text-anchor="middle">From</text>
+                <text x="240" y="142" text-anchor="middle">To</text>
+              </svg>
+              <p>The message passes from satellite to satellite by laser and only comes down at its destination. Light travels at full speed in space, about 300,000 km/s.</p>
+            </section>
+            <section>
+              <h4>Down to cable</h4>
+              <svg viewBox="0 0 300 190" role="img" aria-label="The message goes up to a satellite, straight down to a station nearby, and on by cable to its destination.">
+                <circle class="earth" cx="150" cy="330" r="230"/>
+                <polyline class="route" points="60,118.3 80,45 105,104.5"/>
+                <path class="cable" d="M105 104.5A230 230 0 0 1 240 118.3"/>
+                <circle class="sat" cx="80" cy="45" r="6"/>
+                <path class="station" d="M105 97.5L112 104.5L105 111.5L98 104.5Z"/>
+                <text x="180" y="90" class="cable" text-anchor="middle">Cable</text>
+                <text x="112" y="130" text-anchor="middle">Station</text>
+                <circle class="sat a" cx="60" cy="118.3" r="6"/>
+                <circle class="sat b" cx="240" cy="118.3" r="6"/>
+                <text x="60" y="142" text-anchor="middle">From</text>
+                <text x="240" y="142" text-anchor="middle">To</text>
+              </svg>
+              <p>The first satellite that sees a working station sends the message down to it. If none is in sight, it passes on by laser until one is. The rest goes by cable.</p>
+              <p class="formula">time = 1.4 × distance over the ground / 204,000 km/s</p>
+            </section>
+          </div>
+          <p>The cable time is an estimate. Light in glass fibre travels at <a href="https://ar5iv.labs.arxiv.org/html/1811.10737" target="_blank" rel="noopener">about 204,000 km/s</a>, a third slower than in space. Real cables are not straight and their routes are not in one public map, so we take 1.4 times the shortest distance over the ground. Delays in the equipment along the cable are not counted.</p>
+          <p>Staying in space usually wins, and by more the farther you go. Both paths have to climb to a satellite first, so between nearby cities they almost tie, and a cable all the way, with no satellite, would be faster than either. The page shows that time too.</p>
+          <p>The comparison assumes that the destination has its own dish. A message to a place without one has to come down at a station.</p>
+          <p><strong>Starlink stations</strong> are the small diamonds on the globe: solid when working, hollow when only planned. Paths use only the working ones. The list is unofficial. SpaceX does not publish one, so <a href="https://huggingface.co/datasets/juliensimon/starlink-ground-stations" target="_blank" rel="noopener">volunteers compile it</a> from licence filings and sightings, and some stations may be missing, closed or slightly out of place. This copy is from June 2026.</p>
         </article>
       </div>
     </div>
@@ -312,10 +360,15 @@
   <section id="pathfinder">
     <h2>Pathfinder</h2>
     <p>Send a message between these two, passing it on through satellites.</p>
-    <label class="inline">Seconds per hop <input type="number" id="transfer" min="0" step="any" value="100"></label>
+    <label class="inline" title="Time to pass the message on, besides the time light needs">Delay per hop, ms <input type="number" id="transfer" min="0" step="any" value="1"></label>
     <label class="inline">Max laser range, km <input type="number" id="range" min="1" step="any" placeholder="No limit"></label>
     <button type="button" id="find-route">Find path</button>
     <button type="button" id="replay-route" hidden>Replay path</button>
+    <div id="route-choice" role="group" aria-label="Way" hidden>
+      <button type="button" id="route-space"><span>Stay in space</span><strong></strong></button>
+      <button type="button" id="route-ground"><span>Down to cable</span><strong></strong></button>
+    </div>
+    <p id="route-note" hidden></p>
     <ol id="route"></ol>
   </section>
   <section class="grow">

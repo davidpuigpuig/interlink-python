@@ -35,7 +35,13 @@ The maximum laser range limits the hops of a path, not the visibility windows. U
 
 ## Pins on the ground
 
-Add a pin and click on the globe. Pins can be renamed, and adding, changing or removing one needs no new run. Either end of a path can be a pin or a satellite. From pin to pin, the message goes up, through satellites, and down: it does not use other pins on the way. A satellite links with a pin when it is above the minimum elevation, 10 degrees to start with. The laser range does not limit these links.
+Add a pin, then click on the globe or type the name of a city. Pins can be renamed, and adding, changing or removing one needs no new run. Either end of a path can be a pin or a satellite. From pin to pin, the message goes up, through satellites, and down: it does not use other pins on the way. A satellite links with a pin when it is above the minimum elevation, 10 degrees to start with. The laser range does not limit these links.
+
+## Starlink stations and cable
+
+With Starlink satellites loaded, the globe shows the known Starlink ground stations: solid when working, hollow when planned. The list is unofficial, compiled by volunteers, and dates from June 2026.
+
+Between two pins, Find path then compares two paths. **Stay in space** goes by laser from satellite to satellite and comes down at the destination. **Down to cable** leaves space at the first satellite that sees a working station and goes on by cable. Cable times are an estimate: 1.4 times the distance over the ground, at 204,000 km/s. Both constants are in `interlink/cable_routing.py`.
 
 ## Hiding satellites
 
@@ -55,7 +61,7 @@ Untick a satellite to take it out of the 3D view, the timeline, the paths and th
 - SGP4 with the deep-space model, run from each satellite's own element epoch (`sgp4` library).
 - Two satellites are in sight when the segment between them stays above a sphere of 6378 km plus the margin (20 km, as in the thesis). `interlink/visibility.py` explains the difference from Eq. 8 of Awad et al. (2012).
 - A pin sees a satellite when its angle above the horizon exceeds the minimum elevation. Pins are at sea level on the WGS84 ellipsoid and turn with the Earth (Greenwich mean sidereal time). Terrain and refraction are not modelled.
-- Relay routes use Dijkstra on arrival time. A hop takes the sending time plus the time light needs for the distance, inside one uninterrupted window.
+- Relay routes use Dijkstra on arrival time. A hop takes the delay per hop (1 ms to start with, 100 s in the thesis) plus the time light needs for the distance, inside one uninterrupted window.
 - A window or gap shorter than the time step can be missed. Lower the step for short contacts.
 - Positions degrade with the age of the elements. The page warns beyond 14 days.
 
@@ -68,6 +74,8 @@ Untick a satellite to take it out of the 3D view, the timeline, the paths and th
 | `interlink/visibility.py` | Clearance and window edges |
 | `interlink/ground.py` | Pins: position and elevation |
 | `interlink/routing.py` | Fastest relay |
+| `interlink/links.py` | Links open at a moment, for large simulations |
+| `interlink/cable_routing.py` | Fastest path down to a Starlink station and on by cable |
 | `interlink/celestrak.py` | Live groups, cached for 2 hours |
 | `interlink/export.py` | CSV of every time step |
 | `interlink/server.py` | JSON API and static files |
@@ -85,5 +93,6 @@ This engine is the reference for `interlink-web`. After changing a calculation h
 
 ## Credits
 
+Starlink stations: [starlink-ground-stations](https://huggingface.co/datasets/juliensimon/starlink-ground-stations) by Julien Simon (CC BY 4.0). Cities: GeoNames (CC BY 4.0).
 Orbital data: CelesTrak. Earth images: NASA Blue Marble and Black Marble, as packaged by three-globe (MIT).
 3D library: three.js (MIT). Font: Archivo (SIL OFL). Licences are next to the files.

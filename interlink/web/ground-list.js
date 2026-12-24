@@ -1,4 +1,6 @@
-// The list of pins on the ground, in the left panel, and the button that places them on the globe.
+// The list of pins on the ground, in the left panel, and the button that places them, on the globe or on a city.
+
+import { CitySearch } from "./city-search.js";
 
 const $ = (id) => document.getElementById(id);
 const ENDS = 2; // the first time, the globe takes one pin for each end of a path
@@ -6,9 +8,10 @@ const degrees = (value, positive, negative) => `${Math.abs(value).toFixed(2)}° 
 
 export class GroundList {
   /** getPins() returns the pins, [{name, lat, lon}]. onChange(pins, added) receives the new ones, and the pin just added if any.
-   *  onPlacing(onPlace) tells the globe to run onPlace({lat, lon}) on a click, or null to stop. */
-  constructor({ getPins, onChange, onPlacing }) {
+   *  onPlacing(onPlace) tells the globe to run onPlace({lat, lon}) on a click, or null to stop. onCity(pin) runs after choosing a city. */
+  constructor({ getPins, onChange, onPlacing, onCity }) {
     Object.assign(this, { getPins, onChange, onPlacing, isPlacing: false });
+    this.search = new CitySearch($("city"), $("cities"), (city) => { this.#add(city); onCity(city); });
     $("add-pin").addEventListener("click", () => this.#setPlacing(!this.isPlacing));
     document.addEventListener("keydown", (event) => { if (event.key === "Escape" && this.isPlacing) this.#setPlacing(false); });
   }
@@ -16,15 +19,18 @@ export class GroundList {
   #setPlacing(isPlacing) {
     this.isPlacing = isPlacing;
     $("add-pin").textContent = isPlacing ? "Cancel" : "Add a pin";
-    $("pin-hint").hidden = !isPlacing;
+    $("pin-place").hidden = !isPlacing;
+    this.search.clear();
+    if (isPlacing) $("city").focus();
     this.onPlacing(isPlacing ? (place) => this.#add(place) : null);
   }
 
-  #add({ lat, lon }) {
-    const pins = this.getPins(), names = new Set(pins.map(({ name }) => name));
+  #add({ name, lat, lon }) {
+    const pins = this.getPins(), names = new Set(pins.map((pin) => pin.name)), base = name ?? "Pin";
     let number = 1;
-    while (names.has(`Pin ${number}`)) number++;
-    const pin = { name: `Pin ${number}`, lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)) };
+    const numbered = () => (name && number === 1 ? name : `${base} ${number}`);
+    while (names.has(numbered())) number++;
+    const pin = { name: numbered(), lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)) };
     if (pins.length + 1 >= ENDS) this.#setPlacing(false);
     this.onChange([...pins, pin], pin);
   }

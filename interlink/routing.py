@@ -18,6 +18,7 @@ class Hop:
     receiver: int
     start_s: float
     end_s: float
+    cable_km: float | None = None  # only when the hop goes by cable
 
 
 def fastest_route(simulation: Simulation, source: int, target: int, transfer_s: float, ready_s: float = 0.0, hidden: Collection[int] = ()) -> list[Hop] | None:

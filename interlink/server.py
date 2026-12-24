@@ -14,12 +14,13 @@ import numpy as np
 from flask import Flask, Response, abort, jsonify, request
 
 from . import celestrak
+from .cable_routing import CABLE_DETOUR, CABLE_KM_S, STARLINK_STATIONS, fastest_cable_route, working_stations
 from .earth import ROTATION_RAD_PER_S, sidereal_angle, sun_direction
 from .elements import ElementsError, from_record, parse_tle_text
 from .export import steps_csv
 from .ground import Pin
 from .large_routing import fastest_laser_route
-from .routing import fastest_route
+from .routing import Hop, fastest_route
 from .simulation import ALL_PAIRS_LIMIT, Simulation, SimulationError, simulate, simulate_large
 
 PACKAGE = Path(__file__).resolve().parent
@@ -109,7 +110,8 @@ def index():
 
 @app.get("/api/sources")
 def sources():
-    return jsonify(groups=celestrak.GROUPS, all_pairs_limit=ALL_PAIRS_LIMIT)
+    return jsonify(groups=celestrak.GROUPS, all_pairs_limit=ALL_PAIRS_LIMIT, stations=STARLINK_STATIONS,
+                   cable={"km_s": CABLE_KM_S, "detour": CABLE_DETOUR})
 
 
 @app.get("/api/groups/<group>")
@@ -202,24 +204,41 @@ def pair(simulation_id: str):
     )
 
 
+def _route_settings(body: dict) -> tuple[float, float, float | None]:
+    """Transfer time, moment of sending and maximum laser range, which can be null."""
+    transfer_s, ready_s = _number(body, "transfer_s"), max(0.0, _number(body, "ready_s"))
+    if transfer_s <= 0:
+        abort(400, "Transfer time must be above zero.")
+    range_km = None if body.get("range_km") is None else _number(body, "range_km")
+    if range_km is not None and range_km <= 0:
+        abort(400, "Laser range must be above zero.")
+    return transfer_s, ready_s, range_km
+
+
+def _hops(hops: list[Hop] | None) -> Response:
+    return jsonify(hops=None if hops is None else [vars(hop) for hop in hops])
+
+
 @app.post("/api/simulations/<simulation_id>/route")
 def route(simulation_id: str):
     simulation, body = _simulation(simulation_id), request.get_json()
     a, b = _pair(simulation, body)
-    transfer_s = _number(body, "transfer_s")
-    if transfer_s <= 0:
-        abort(400, "Transfer time must be above zero.")
-    ready_s = max(0.0, _number(body, "ready_s"))
-    if body.get("range_km") is None and simulation.pair_windows is None:
+    transfer_s, ready_s, range_km = _route_settings(body)
+    if range_km is None and simulation.pair_windows is None:
         abort(400, "With this many satellites, a path needs a maximum laser range.")
-    if body.get("range_km") is not None:
-        range_km = _number(body, "range_km")
-        if range_km <= 0:
-            abort(400, "Laser range must be above zero.")
-        hops = fastest_laser_route(simulation, a, b, transfer_s, ready_s, range_km, _hidden(simulation, body))
-    else:
-        hops = fastest_route(simulation, a, b, transfer_s, ready_s, _hidden(simulation, body))
-    return jsonify(hops=None if hops is None else [vars(hop) for hop in hops])
+    if range_km is None:
+        return _hops(fastest_route(simulation, a, b, transfer_s, ready_s, _hidden(simulation, body)))
+    return _hops(fastest_laser_route(simulation, a, b, transfer_s, ready_s, range_km, _hidden(simulation, body)))
+
+
+@app.post("/api/simulations/<simulation_id>/cable-route")
+def cable_route(simulation_id: str):
+    """From pin to pin through Starlink's ground stations. Their indices come after the pins."""
+    simulation, body = _simulation(simulation_id), request.get_json()
+    a, b = _pair(simulation, body)
+    if not (simulation.is_pin(a) and simulation.is_pin(b)):
+        abort(400, "A path by cable needs two different pins.")
+    return _hops(fastest_cable_route(simulation, working_stations(), a, b, *_route_settings(body), _hidden(simulation, body)))
 
 
 @app.post("/api/simulations/<simulation_id>/windows.csv")

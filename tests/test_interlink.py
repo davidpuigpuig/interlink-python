@@ -9,8 +9,9 @@ import numpy as np
 import pytest
 
 from interlink import celestrak
+from interlink.cable_routing import CABLE_DETOUR, CABLE_KM_S, fastest_cable_route, working_stations
 from interlink.elements import ElementsError, from_record, parse_tle_text
-from interlink.ground import Pin, elevation_deg, pin_positions_km
+from interlink.ground import Pin, elevation_deg, over_ground_km, pin_positions_km
 from interlink.large_routing import fastest_laser_route
 from interlink.routing import fastest_route
 from interlink.server import app
@@ -357,3 +358,40 @@ def test_pins_through_the_api():
         assert "Barcelona" in client.post(f"{base}/windows.csv", json={"a": count}).text
     assert arrivals[0] == pytest.approx(arrivals[1], abs=1e-3)
     assert client.post(f"{base}/pins", json={"pins": [{"name": "X", "lat": 99, "lon": 0}], "min_elevation_deg": 10}).status_code == 400
+
+
+# Down to a cable
+
+def test_distance_over_the_ground():
+    assert over_ground_km(BARCELONA, TOKYO) == pytest.approx(10414, abs=5)
+    assert over_ground_km(Pin("", 0, 179), Pin("", 0, -179)) == pytest.approx(222.4, abs=0.1)
+    assert over_ground_km(BARCELONA, BARCELONA) == 0
+
+
+def test_a_path_goes_down_to_a_cable_as_soon_as_a_satellite_sees_a_station():
+    normal = run_preset("iridium").with_pins([BARCELONA, TOKYO], 10)
+    count, stations = len(normal.satellites), working_stations()
+    whole = normal.with_pins([BARCELONA, TOKYO, *stations], 10)
+    for ready in range(0, 20000, 2500):
+        hops = fastest_cable_route(normal, stations, count, count + 1, 0.001, ready, None)
+        *passes, down, by_cable = hops
+        assert (hops[0].sender, by_cable.receiver, by_cable.sender) == (count, count + 1, down.receiver)
+        assert by_cable.end_s - by_cable.start_s == pytest.approx(by_cable.cable_km / CABLE_KM_S)
+        assert by_cable.cable_km == pytest.approx(CABLE_DETOUR * over_ground_km(stations[down.receiver - count - 2], TOKYO))
+        for hop in hops[:-1]:
+            assert any(a <= hop.start_s + 1e-6 and hop.end_s <= b + 1e-6 for a, b in whole.windows_between(hop.sender, hop.receiver))
+        for hop in passes[1:]:  # by laser only from a satellite that sees no station
+            assert not any(a <= hop.start_s <= b for i in range(len(stations)) for a, b in whole.windows_between(hop.sender, count + 2 + i))
+    hidden = [hops[0].receiver]
+    assert all(hop.receiver not in hidden for hop in fastest_cable_route(normal, stations, count, count + 1, 0.001, ready, None, hidden) or [])
+
+
+def test_cable_route_through_the_api():
+    client, records = app.test_client(), PRESETS["iridium"]["satellites"]
+    body = {"satellites": records, "start": PRESETS["iridium"]["start"] + "+00:00", "hours": 3, "step_s": 60, "margin_km": 20}
+    base, count = f"/api/simulations/{client.post('/api/simulations', json=body).json['id']}", len(records)
+    client.post(f"{base}/pins", json={"pins": [vars(BARCELONA), vars(TOKYO)], "min_elevation_deg": 10})
+    ask = {"a": count, "b": count + 1, "transfer_s": 0.001, "ready_s": 0, "range_km": None}
+    assert client.post(f"{base}/cable-route", json=ask).json["hops"][-1]["cable_km"] > 0
+    assert client.post(f"{base}/cable-route", json=ask | {"a": 0}).status_code == 400
+    assert client.get("/api/sources").json["cable"] == {"km_s": CABLE_KM_S, "detour": CABLE_DETOUR}

@@ -39,3 +39,13 @@ def elevation_deg(ground: np.ndarray, satellite: np.ndarray) -> np.ndarray:
     toward = satellite - ground
     sine = np.einsum("...k,...k", up, toward) / (np.linalg.norm(up, axis=-1) * np.linalg.norm(toward, axis=-1))
     return np.degrees(np.arcsin(np.clip(sine, -1, 1)))
+
+
+MEAN_RADIUS_KM = 6371.0
+
+
+def over_ground_km(one: Pin, other: Pin) -> float:
+    """Great-circle distance between two pins."""
+    lat1, lon1, lat2, lon2 = np.radians([one.lat, one.lon, other.lat, other.lon])
+    half = np.sin((lat2 - lat1) / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2
+    return float(2 * MEAN_RADIUS_KM * np.arcsin(min(1.0, np.sqrt(half))))
