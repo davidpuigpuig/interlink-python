@@ -201,7 +201,8 @@
             <text x="210" y="170" text-anchor="middle">Earth</text>
           </svg>
           <p><strong>Seconds per hop</strong> is how long a satellite takes to send the message. The time light needs to cover the distance is added to it, about 0.02 s for 5,400 km. The two satellites must see each other all that time. If no link is open, the message waits in the satellite that has it.</p>
-          <p><strong>Laser range</strong> is the longest distance a hop can cover. It appears with more than 150 satellites.</p>
+          <p><strong>Max laser range</strong> is the longest distance a hop can cover. It limits the hops, not the visibility windows. Empty means no limit, so only the Earth stops a hop: for Starlink, at about 5,300 km.</p>
+          <p>With more than 150 satellites it needs a number, which keeps the search fast. It starts at 5,400 km, the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for Starlink</a>. Satellites far apart in height need more: from Starlink to GPS there are at least 19,000 km.</p>
         </article>
       </div>
     </div>
@@ -235,14 +236,9 @@
   <section id="pathfinder">
     <h2>Pathfinder</h2>
     <p>Send a message between these two, passing it on through other satellites.</p>
-    <div id="range-row" hidden>
-      <label class="inline">Laser range, km <input type="number" id="range" min="1" step="any" value="5400"></label>
-      <p>A hop cannot be longer than this. 5,400 km is the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for Starlink</a>.</p>
-    </div>
-    <div class="row">
-      <label class="inline">Seconds per hop <input type="number" id="transfer" min="0" step="any" value="100"></label>
-      <button type="button" id="find-route">Find path</button>
-    </div>
+    <label class="inline">Seconds per hop <input type="number" id="transfer" min="0" step="any" value="100"></label>
+    <label class="inline">Max laser range, km <input type="number" id="range" min="1" step="any" placeholder="No limit"></label>
+    <button type="button" id="find-route">Find path</button>
     <button type="button" id="replay-route" hidden>Replay path</button>
     <ol id="route"></ol>
   </section>

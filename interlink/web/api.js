@@ -42,7 +42,7 @@ export async function loadPair(id, a, b) {
 
 // `hidden` holds the indices of satellites that take no part in a route or a file of every pair.
 
-/** rangeKm, the maximum laser range, applies to large simulations only. */
+/** rangeKm is the maximum laser range, or null for no limit, which a large simulation cannot search. */
 export const findRoute = async (id, a, b, transfer, ready, rangeKm, hidden) =>
   (await post(`api/simulations/${id}/route`, { a, b, transfer_s: transfer, ready_s: ready, range_km: rangeKm, hidden })).hops;
 

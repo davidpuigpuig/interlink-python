@@ -15,6 +15,7 @@ import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawClearance, drawRows, rowsHit } from 
 
 const $ = (id) => document.getElementById(id);
 const REPLAY_SECONDS = 6;
+const DEFAULT_RANGE_KM = 5400; // the longest link reported for Starlink
 const SHORT_ROUTE_S = 10; // hops of a shorter one are timed from the moment it is sent
 const LIGHT_KM_S = 299792.458;
 const STALE_MS = 14 * 86400e3;
@@ -33,6 +34,7 @@ let pair = null;           // clearance and distance of the inspected pair
 let a = 0, b = 1, pairRequest = 0;
 let route = null;          // hops of the path found, and when its message is sent and delivered
 let sentAt = 0, deliveredAt = 0;
+let rangeIsDefault = false; // the laser range was filled in by the page, not by the user
 let speedBefore = null;    // while a short route plays at its own speed, the one to go back to
 let time = 0, playing = false, lastFrame = null, lastDetail = 0;
 let recorder = null;
@@ -199,8 +201,11 @@ function download(blob, filename) {
 
 const SETTINGS = { hours: "hours", step_s: "step", margin_km: "margin", transfer_s: "transfer", range_km: "range" }; // name in the file -> input
 
+/** The number in a field, or null when it is empty. */
+const numberIn = (id) => ($(id).value === "" ? null : Number($(id).value));
+
 function saveSimulation() {
-  const settings = Object.fromEntries(Object.entries(SETTINGS).map(([key, id]) => [key, Number($(id).value)]));
+  const settings = Object.fromEntries(Object.entries(SETTINGS).map(([key, id]) => [key, numberIn(id)]));
   const start = $("start").value;
   const text = simulationText({ start: `${start}Z`, ...settings, satellites: listed, selected });
   download(new Blob([text], { type: "application/json" }), `simulation-${start.replace(":", "")}.json`);
@@ -208,9 +213,10 @@ function saveSimulation() {
 
 /** Replace the list and the settings with those of a file, and run it. */
 function openSimulation(text) {
-  const setup = readSimulation(text);
+  const setup = readSimulation(text, allPairsLimit);
   setStart(new Date(setup.start));
-  for (const [key, id] of Object.entries(SETTINGS)) if (setup[key] !== undefined) $(id).value = setup[key];
+  for (const [key, id] of Object.entries(SETTINGS)) $(id).value = setup[key] ?? "";
+  rangeIsDefault = false;
   ({ satellites: listed, selected } = setup);
   showList();
   runIfPossible();
@@ -276,7 +282,8 @@ async function loadSight(simulation, i) {
 function showMode() {
   const large = isLarge();
   $("all-links").hidden = $("all-links").disabled = $("csv-all").hidden = large;
-  $("range-row").hidden = !large;
+  if (large && !$("range").value) { $("range").value = DEFAULT_RANGE_KM; rangeIsDefault = true; } // it needs one
+  if (!large && rangeIsDefault) { $("range").value = ""; rangeIsDefault = false; }
   $("link-mode").value = large ? "from" : "all";
   $("csv").textContent = large ? "Windows of the first satellite" : "All windows";
 }
@@ -386,11 +393,11 @@ function playMessage() {
 }
 
 async function showRoute() {
-  const [from, to, id, ready] = [a, b, sim.id, time];
+  const [from, to, id, ready, range] = [a, b, sim.id, time, numberIn("range")];
   $("find-route").textContent = "Searching";
   let hops;
   try {
-    hops = await api.findRoute(id, from, to, Number($("transfer").value), ready, Number($("range").value), hiddenSatellites());
+    hops = await api.findRoute(id, from, to, Number($("transfer").value), ready, range, hiddenSatellites());
   } finally {
     $("find-route").textContent = "Find path";
   }
@@ -402,7 +409,7 @@ async function showRoute() {
   if (isLarge()) $("rows").scrollTop = 0;
   $("replay-route").hidden = $("route-span").hidden = !hops;
   if (!hops) {
-    $("route").replaceChildren(element("p", "No path delivers the message before the simulation ends."));
+    $("route").replaceChildren(element("p", `No path delivers the message before the simulation ends${range === null ? "" : `, with hops of ${km(range)} at most`}.`));
     return;
   }
   [sentAt, deliveredAt] = [ready, hops.at(-1).end_s];
@@ -411,7 +418,7 @@ async function showRoute() {
   $("route-span").style.setProperty("--length", total / sim.duration);
   const summary = element("li", "");
   const text = document.createElement("p");
-  text.append(element("strong", `Arrives in ${duration(total)}`), ` with ${hops.length} ${hops.length === 1 ? "hop" : "hops"}. ${isLarge() ? "" : directComparison(hops, ready)}`);
+  text.append(element("strong", `Arrives in ${duration(total)}`), ` with ${hops.length} ${hops.length === 1 ? "hop" : "hops"}. ${range === null ? directComparison(hops, ready) : ""}`);
   summary.append(text);
   playMessage();
   $("route").replaceChildren(summary, ...hops.map((hop) => {
@@ -569,6 +576,7 @@ $("now").addEventListener("click", () => setStart(new Date()));
 $("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), run); });
 $("swap").addEventListener("click", () => choosePair(b, a));
 $("find-route").addEventListener("click", () => attempt($("find-route"), showRoute));
+$("range").addEventListener("input", () => (rangeIsDefault = false));
 $("replay-route").addEventListener("click", playMessage);
 $("speed").addEventListener("change", () => { if (atRouteSpeed() && !(sentAt <= time && time < deliveredAt)) seek(sentAt); }); // elsewhere, nothing would seem to move
 $("csv").addEventListener("click", () => attempt($("csv"), async () => download(await api.windowsBlob(sim.id, a, hiddenSatellites()), "interlink-windows.csv")));

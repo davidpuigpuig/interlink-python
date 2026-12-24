@@ -186,7 +186,9 @@ def route(simulation_id: str):
     if transfer_s <= 0:
         abort(400, "Transfer time must be above zero.")
     ready_s = max(0.0, _number(body, "ready_s"))
-    if simulation.pair_windows is None:
+    if body.get("range_km") is None and simulation.pair_windows is None:
+        abort(400, "With this many satellites, a path needs a maximum laser range.")
+    if body.get("range_km") is not None:
         range_km = _number(body, "range_km")
         if range_km <= 0:
             abort(400, "Laser range must be above zero.")

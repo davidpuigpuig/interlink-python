@@ -227,6 +227,22 @@ def test_large_route_arrives_when_the_normal_one_does():
             assert (np.linalg.norm(gap, axis=-1)[during] <= 5400).all()
 
 
+def test_laser_range_is_optional_only_when_every_pair_is_calculated():
+    client, records = app.test_client(), PRESETS["iridium"]["satellites"]
+    body = {"start": PRESETS["iridium"]["start"] + "+00:00", "hours": 6, "step_s": 60, "margin_km": 20}
+    ask = {"a": 0, "b": len(records) - 1, "transfer_s": 100, "ready_s": 0}
+    copies = ALL_PAIRS_LIMIT // len(records) + 1
+    normal, large = (f"/api/simulations/{client.post('/api/simulations', json=body | {'satellites': chosen}).json['id']}/route"
+                     for chosen in (records, records * copies))
+    free = client.post(normal, json=ask | {"range_km": None}).json["hops"]
+    limited = client.post(normal, json=ask | {"range_km": 5400}).json["hops"]
+    assert limited != free
+    assert client.post(large, json=ask | {"range_km": None}).status_code == 400
+    same = client.post(large, json=ask | {"range_km": 5400}).json["hops"]
+    assert (same is None) == (limited is None)
+    assert same is None or same[-1]["end_s"] == pytest.approx(limited[-1]["end_s"], abs=1e-3)
+
+
 def test_hops_last_the_transfer_plus_the_time_light_takes():
     normal = run_preset("iridium")
     checked, count = 0, len(normal.satellites)

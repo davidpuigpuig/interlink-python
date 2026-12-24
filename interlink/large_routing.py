@@ -1,6 +1,6 @@
-"""Earliest-arrival route in a large simulation, where contacts are found while searching instead of being known beforehand.
+"""Earliest-arrival route with a maximum laser range, in a simulation of any size.
 
-Same rules as routing.py, plus a maximum laser range.
+Same rules as routing.py, plus the range. Contacts are found while searching instead of being known beforehand.
 
 A* on arrival time. A message advances at most one range per hop, plus the motion of the satellites, which gives a
 lower bound on the time left. Only satellites that can still arrive before the horizon are looked at, and the horizon
