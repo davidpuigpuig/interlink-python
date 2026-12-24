@@ -54,158 +54,158 @@
   </div>
 </form>
 
-<button type="button" id="open-guide" aria-expanded="false" aria-controls="guide"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.3v3.9M8 4.7v.1"/></svg>Guide</button>
+<button type="button" id="open-guide" aria-expanded="false" aria-controls="guide">Guide</button>
 
 <section id="guide" class="panel" aria-labelledby="guide-title" hidden>
-  <div class="picker">
-    <div class="row between"><h2 id="guide-title">How it works</h2><button type="button" id="guide-close">Back to the 3D view</button></div>
-    <nav aria-label="Topics">
-      <button type="button" data-topic="select">Choosing satellites</button>
-      <button type="button" data-topic="sight">Line of sight</button>
-      <button type="button" data-topic="window">Visibility window</button>
-      <button type="button" data-topic="margin">Margin</button>
-      <button type="button" data-topic="time">Hours and step</button>
-      <button type="button" data-topic="hops">Hops and laser range</button>
-    </nav>
-    <div id="guide-text">
-      <article id="guide-select">
-        <h3>Choosing satellites</h3>
-        <p>Your list is in the Satellites panel. <strong>Add satellites</strong> brings in the current ones from CelesTrak, a public catalogue, or orbits that you paste.</p>
-        <ul>
-          <li><strong>Ticked</strong> satellites are shown and take part in everything.</li>
-          <li><strong>Unticked</strong> ones stay in the list but disappear from the 3D view, the timeline, the paths and the files. Tick them to bring them back.</li>
-          <li><strong>Keep selected</strong> deletes the ones that are not ticked. <strong>Remove selected</strong> deletes the ones that are.</li>
-          <li>The <svg class="arrows" viewBox="0 0 16 16" role="img" aria-label="expand"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg> button opens a larger view of the list or the timeline, to search or to pick from many.</li>
-        </ul>
-        <p>With 150 or fewer, every satellite is compared with every other. With more, you see what one of them sees: the one in <strong>From</strong>.</p>
-      </article>
-      <article id="guide-sight">
-        <h3>Line of sight</h3>
-        <p>Two satellites are in line of sight when a straight line between them does not touch the Earth. Radio and laser links need that clear line.</p>
-        <svg viewBox="0 0 420 265" role="img" aria-label="Satellite A sees B, because the line between them passes above the Earth. It does not see C, because the Earth is in the way.">
-          <circle class="earth" cx="210" cy="150" r="95"/>
-          <line class="open" x1="106" y1="68.7" x2="255.1" y2="26"/>
-          <line class="blocked" x1="106" y1="68.7" x2="137.2" y2="89"/>
-          <line class="blocked faint" x1="137.2" y1="89" x2="326.5" y2="212"/>
-          <circle class="sat a" cx="106" cy="68.7" r="6"/>
-          <circle class="sat" cx="255.1" cy="26" r="6"/>
-          <circle class="sat" cx="326.5" cy="212" r="6"/>
-          <text x="92" y="72.7" text-anchor="end">A</text>
-          <text x="269.1" y="30">B</text>
-          <text x="340.5" y="216">C</text>
-          <text x="150" y="18" class="open" text-anchor="middle">In line of sight</text>
-          <text x="330" y="244" class="blocked" text-anchor="middle">Blocked by Earth</text>
-          <text x="180" y="185" text-anchor="middle">Earth</text>
-        </svg>
-        <p>Satellites never stop moving, so a pair that is blocked now may see each other a few minutes later.</p>
-      </article>
-      <article id="guide-window">
-        <h3>Visibility window</h3>
-        <p>A visibility window is a stretch of time in which two satellites see each other without a break. It opens when the line between them clears the Earth, and closes when the Earth gets in the way again.</p>
-        <svg viewBox="0 0 420 190" role="img" aria-label="A line of sight that comes and goes over time, and below it the bar of the timeline, green while the two satellites see each other.">
-          <line class="axis" x1="30" y1="62" x2="390" y2="62"/>
-          <polyline class="blocked" points="30,89.3 31,88.4 32.1,87.5 33.1,86.6 34.2,85.6 35.2,84.6 36.3,83.6 37.3,82.5 38.4,81.4 39.4,80.3 40.5,79.2 41.5,78 42.6,76.8 43.6,75.7 44.6,74.4 45.7,73.2 46.7,72 47.8,70.8 48.8,69.5 49.9,68.3 50.9,67 52,65.8 53,64.5 54.1,63.2 55.1,62"/>
-          <polyline class="open" points="55.1,62 58.3,58.2 61.5,54.5 64.7,51 67.9,47.7 71.2,44.7 74.4,42 77.6,39.6 80.8,37.6 84,36.1 87.2,34.9 90.4,34.2 93.6,34 96.8,34.2 100,34.9 103.3,36.1 106.5,37.6 109.7,39.6 112.9,42 116.1,44.7 119.3,47.7 122.5,51 125.7,54.5 128.9,58.2 132.1,62"/>
-          <polyline class="blocked" points="132.1,62 135.9,66.5 139.7,71 143.4,75.4 147.2,79.6 151,83.6 154.7,87.2 158.5,90.3 162.3,93 166,95.2 169.8,96.7 173.6,97.7 177.3,98 181.1,97.7 184.9,96.7 188.6,95.2 192.4,93 196.2,90.3 199.9,87.2 203.7,83.6 207.5,79.6 211.2,75.4 215,71 218.8,66.5 222.5,62"/>
-          <polyline class="open" points="222.5,62 225.8,58.2 229,54.5 232.2,51 235.4,47.7 238.6,44.7 241.8,42 245,39.6 248.2,37.6 251.4,36.1 254.6,34.9 257.9,34.2 261.1,34 264.3,34.2 267.5,34.9 270.7,36.1 273.9,37.6 277.1,39.6 280.3,42 283.5,44.7 286.8,47.7 290,51 293.2,54.5 296.4,58.2 299.6,62"/>
-          <polyline class="blocked" points="299.6,62 303.4,66.5 307.1,71 310.9,75.4 314.7,79.6 318.4,83.6 322.2,87.2 326,90.3 329.7,93 333.5,95.2 337.3,96.7 341,97.7 344.8,98 348.6,97.7 352.3,96.7 356.1,95.2 359.9,93 363.6,90.3 367.4,87.2 371.2,83.6 374.9,79.6 378.7,75.4 382.5,71 386.2,66.5 390,62"/>
-          <polyline class="open" points="390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62"/>
-          <line class="guide" x1="55.1" y1="62" x2="55.1" y2="148"/>
-          <line class="guide" x1="132.1" y1="62" x2="132.1" y2="148"/>
-          <line class="guide" x1="222.5" y1="62" x2="222.5" y2="148"/>
-          <line class="guide" x1="299.6" y1="62" x2="299.6" y2="148"/>
-          <rect class="bar" x="30" y="132" width="360" height="16"/>
-          <rect class="window" x="55.1" y="132" width="77" height="16"/>
-          <rect class="window" x="222.5" y="132" width="77" height="16"/>
-          <text x="93.6" y="168" class="open" text-anchor="middle">Window</text>
-          <text x="261.1" y="168" class="open" text-anchor="middle">Window</text>
-          <text x="390" y="168" text-anchor="end">Time</text>
-          <text x="93.6" y="18" class="open" text-anchor="middle">In sight</text>
-          <text x="177.3" y="118" class="blocked" text-anchor="middle">Blocked</text>
-        </svg>
-        <p>In the timeline, each green block is one window. <strong>In sight</strong> is the share of the whole simulation that the windows add up to.</p>
-      </article>
-      <article id="guide-margin">
-        <h3>Margin</h3>
-        <p>The margin is how high above the ground a link must pass to count. Near the ground, air and weather bend and weaken a signal, so a line that only just misses the Earth is not a good link.</p>
-        <svg viewBox="0 0 420 235" role="img" aria-label="Two links near the ground. The one that stays above the margin counts as in sight. The one that dips into the margin counts as blocked.">
-          <path class="air" d="M0 175.2A745 745 0 0 1 420 175.2V235H0Z"/>
-          <path class="earth" d="M0 222.2A700 700 0 0 1 420 222.2V235H0Z"/>
-          <line class="open" x1="26" y1="92" x2="394" y2="92"/>
-          <line class="blocked" x1="26" y1="168" x2="394" y2="168"/>
-          <circle class="sat" cx="26" cy="92" r="6"/>
-          <circle class="sat" cx="394" cy="92" r="6"/>
-          <circle class="sat" cx="26" cy="168" r="6"/>
-          <circle class="sat" cx="394" cy="168" r="6"/>
-          <line class="measure" x1="210" y1="95" x2="210" y2="142"/>
-          <line class="measure" x1="290" y1="150" x2="290" y2="194"/>
-          <text x="218" y="123">Clearance</text>
-          <text x="298" y="185">20 km margin</text>
-          <text x="210" y="80" class="open" text-anchor="middle">In sight</text>
-          <text x="120" y="161" class="blocked" text-anchor="middle">Blocked</text>
-          <text x="210" y="222" text-anchor="middle">Earth</text>
-          <text x="4" y="16" class="note">Not to scale</text>
-        </svg>
-        <p>With 20 km, a line that passes 15 km above the ground is blocked, and one that passes 25 km above it is in sight. A larger margin gives fewer and shorter windows. With 0, only the Earth itself blocks.</p>
-        <p><strong>Clearance</strong> is the height left over above the margin. Below zero, the link is blocked.</p>
-      </article>
-      <article id="guide-time">
-        <h3>Hours and step</h3>
-        <p><strong>Hours</strong> is how much time you simulate, counted from the start. <strong>Step</strong> is how often each position is calculated, in seconds.</p>
-        <svg viewBox="0 0 420 190" role="img" aria-label="A period divided in steps. A long window is found. A window shorter than one step, between two calculated moments, can be missed.">
-          <line class="measure" x1="30" y1="28" x2="390" y2="28"/>
-          <text x="210" y="20" text-anchor="middle">Hours</text>
-          <line class="axis" x1="30" y1="78" x2="390" y2="78"/>
-          <line class="axis" x1="30" y1="72" x2="30" y2="84"/>
-          <line class="axis" x1="60" y1="72" x2="60" y2="84"/>
-          <line class="axis" x1="90" y1="72" x2="90" y2="84"/>
-          <line class="axis" x1="120" y1="72" x2="120" y2="84"/>
-          <line class="axis" x1="150" y1="72" x2="150" y2="84"/>
-          <line class="axis" x1="180" y1="72" x2="180" y2="84"/>
-          <line class="axis" x1="210" y1="72" x2="210" y2="84"/>
-          <line class="axis" x1="240" y1="72" x2="240" y2="84"/>
-          <line class="axis" x1="270" y1="72" x2="270" y2="84"/>
-          <line class="axis" x1="300" y1="72" x2="300" y2="84"/>
-          <line class="axis" x1="330" y1="72" x2="330" y2="84"/>
-          <line class="axis" x1="360" y1="72" x2="360" y2="84"/>
-          <line class="axis" x1="390" y1="72" x2="390" y2="84"/>
-          <line class="measure" x1="120" y1="62" x2="150" y2="62"/>
-          <text x="135" y="54" text-anchor="middle">Step</text>
-          <text x="30" y="104">Start</text>
-          <text x="390" y="104" text-anchor="end">End</text>
-          <rect class="bar" x="30" y="126" width="360" height="16"/>
-          <rect class="window" x="78" y="126" width="118" height="16"/>
-          <rect class="window faint" x="306" y="126" width="18" height="16"/>
-          <text x="137" y="163" class="open" text-anchor="middle">Found</text>
-          <text x="315" y="163" text-anchor="middle">Shorter than a step:</text>
-          <text x="315" y="179" text-anchor="middle">can be missed</text>
-        </svg>
-        <p>With 6 hours and a step of 30 s, each satellite gets a position 721 times. A Starlink satellite covers about 230 km in those 30 s.</p>
-        <p>A shorter step finds shorter windows, but takes longer to calculate. Six hours is almost four laps of the Earth for Starlink. Satellites that are higher take longer, up to a day for one lap, so give them more hours.</p>
-      </article>
-      <article id="guide-hops">
-        <h3>Hops and laser range</h3>
-        <p>When two satellites cannot see each other, a message can go through others. Each jump is a hop. <strong>Find path</strong> looks for the path that arrives first, starting at the moment shown in the timeline.</p>
-        <svg viewBox="0 0 420 250" role="img" aria-label="A cannot see B, so the message goes from A to a third satellite and from there to B.">
-          <circle class="earth" cx="210" cy="150" r="95"/>
-          <line class="route" x1="81.9" y1="118.1" x2="210" y2="18"/>
-          <line class="route" x1="210" y1="18" x2="338.1" y2="118.1"/>
-          <line class="blocked" x1="81.9" y1="118.1" x2="120.5" y2="118.1"/>
-          <line class="blocked faint" x1="120.5" y1="118.1" x2="299.5" y2="118.1"/>
-          <line class="blocked" x1="299.5" y1="118.1" x2="338.1" y2="118.1"/>
-          <circle class="sat a" cx="81.9" cy="118.1" r="6"/>
-          <circle class="sat" cx="210" cy="18" r="6"/>
-          <circle class="sat b" cx="338.1" cy="118.1" r="6"/>
-          <text x="67.9" y="122.1" text-anchor="end">From</text>
-          <text x="352.1" y="122.1">To</text>
-          <text x="122" y="54" class="route" text-anchor="middle">Hop 1</text>
-          <text x="298" y="54" class="route" text-anchor="middle">Hop 2</text>
-          <text x="210" y="170" text-anchor="middle">Earth</text>
-        </svg>
-        <p><strong>Seconds per hop</strong> is how long two satellites must see each other to pass the message on. If no link is open, the message waits in the satellite that has it.</p>
-        <p><strong>Laser range</strong> is the longest distance a hop can cover. It appears with more than 150 satellites.</p>
-      </article>
+  <div id="guide-body">
+    <div id="guide-index">
+      <h2 id="guide-title">How it works</h2>
+      <nav aria-label="Topics">
+        <button type="button" data-topic="select">Choosing satellites</button>
+        <button type="button" data-topic="sight">Line of sight</button>
+        <button type="button" data-topic="window">Visibility window</button>
+        <button type="button" data-topic="margin">Margin</button>
+        <button type="button" data-topic="time">Hours and step</button>
+        <button type="button" data-topic="hops">Hops and laser range</button>
+      </nav>
     </div>
+    <div id="guide-page">
+      <h3 id="guide-topic"></h3>
+      <div id="guide-text">
+        <article id="guide-select">
+          <p>Your list is in the Satellites panel. <strong>Add satellites</strong> brings in the current ones from CelesTrak, a public catalogue, or orbits that you paste.</p>
+          <ul>
+            <li><strong>Ticked</strong> satellites are shown and take part in everything.</li>
+            <li><strong>Unticked</strong> ones stay in the list but disappear from the 3D view, the timeline, the paths and the files. Tick them to bring them back.</li>
+            <li><strong>Keep selected</strong> deletes the ones that are not ticked. <strong>Remove selected</strong> deletes the ones that are.</li>
+            <li>The <svg class="arrows" viewBox="0 0 16 16" role="img" aria-label="expand"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg> button opens a larger view of the list or the timeline, to search or to pick from many.</li>
+          </ul>
+          <p>With 150 or fewer, every satellite is compared with every other. With more, you see what one of them sees: the one in <strong>From</strong>.</p>
+        </article>
+        <article id="guide-sight">
+          <p>Two satellites are in line of sight when a straight line between them does not touch the Earth. Radio and laser links need that clear line.</p>
+          <svg viewBox="0 0 420 265" role="img" aria-label="Satellite A sees B, because the line between them passes above the Earth. It does not see C, because the Earth is in the way.">
+            <circle class="earth" cx="210" cy="150" r="95"/>
+            <line class="open" x1="106" y1="68.7" x2="255.1" y2="26"/>
+            <line class="blocked" x1="106" y1="68.7" x2="137.2" y2="89"/>
+            <line class="blocked faint" x1="137.2" y1="89" x2="326.5" y2="212"/>
+            <circle class="sat a" cx="106" cy="68.7" r="6"/>
+            <circle class="sat" cx="255.1" cy="26" r="6"/>
+            <circle class="sat" cx="326.5" cy="212" r="6"/>
+            <text x="92" y="72.7" text-anchor="end">A</text>
+            <text x="269.1" y="30">B</text>
+            <text x="340.5" y="216">C</text>
+            <text x="150" y="18" class="open" text-anchor="middle">In line of sight</text>
+            <text x="330" y="244" class="blocked" text-anchor="middle">Blocked by Earth</text>
+            <text x="180" y="185" text-anchor="middle">Earth</text>
+          </svg>
+          <p>Satellites never stop moving, so a pair that is blocked now may see each other a few minutes later.</p>
+        </article>
+        <article id="guide-window">
+          <p>A visibility window is a stretch of time in which two satellites see each other without a break. It opens when the line between them clears the Earth, and closes when the Earth gets in the way again.</p>
+          <svg viewBox="0 0 420 190" role="img" aria-label="A line of sight that comes and goes over time, and below it the bar of the timeline, green while the two satellites see each other.">
+            <line class="axis" x1="30" y1="62" x2="390" y2="62"/>
+            <polyline class="blocked" points="30,89.3 31,88.4 32.1,87.5 33.1,86.6 34.2,85.6 35.2,84.6 36.3,83.6 37.3,82.5 38.4,81.4 39.4,80.3 40.5,79.2 41.5,78 42.6,76.8 43.6,75.7 44.6,74.4 45.7,73.2 46.7,72 47.8,70.8 48.8,69.5 49.9,68.3 50.9,67 52,65.8 53,64.5 54.1,63.2 55.1,62"/>
+            <polyline class="open" points="55.1,62 58.3,58.2 61.5,54.5 64.7,51 67.9,47.7 71.2,44.7 74.4,42 77.6,39.6 80.8,37.6 84,36.1 87.2,34.9 90.4,34.2 93.6,34 96.8,34.2 100,34.9 103.3,36.1 106.5,37.6 109.7,39.6 112.9,42 116.1,44.7 119.3,47.7 122.5,51 125.7,54.5 128.9,58.2 132.1,62"/>
+            <polyline class="blocked" points="132.1,62 135.9,66.5 139.7,71 143.4,75.4 147.2,79.6 151,83.6 154.7,87.2 158.5,90.3 162.3,93 166,95.2 169.8,96.7 173.6,97.7 177.3,98 181.1,97.7 184.9,96.7 188.6,95.2 192.4,93 196.2,90.3 199.9,87.2 203.7,83.6 207.5,79.6 211.2,75.4 215,71 218.8,66.5 222.5,62"/>
+            <polyline class="open" points="222.5,62 225.8,58.2 229,54.5 232.2,51 235.4,47.7 238.6,44.7 241.8,42 245,39.6 248.2,37.6 251.4,36.1 254.6,34.9 257.9,34.2 261.1,34 264.3,34.2 267.5,34.9 270.7,36.1 273.9,37.6 277.1,39.6 280.3,42 283.5,44.7 286.8,47.7 290,51 293.2,54.5 296.4,58.2 299.6,62"/>
+            <polyline class="blocked" points="299.6,62 303.4,66.5 307.1,71 310.9,75.4 314.7,79.6 318.4,83.6 322.2,87.2 326,90.3 329.7,93 333.5,95.2 337.3,96.7 341,97.7 344.8,98 348.6,97.7 352.3,96.7 356.1,95.2 359.9,93 363.6,90.3 367.4,87.2 371.2,83.6 374.9,79.6 378.7,75.4 382.5,71 386.2,66.5 390,62"/>
+            <polyline class="open" points="390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62 390,62"/>
+            <line class="guide" x1="55.1" y1="62" x2="55.1" y2="148"/>
+            <line class="guide" x1="132.1" y1="62" x2="132.1" y2="148"/>
+            <line class="guide" x1="222.5" y1="62" x2="222.5" y2="148"/>
+            <line class="guide" x1="299.6" y1="62" x2="299.6" y2="148"/>
+            <rect class="bar" x="30" y="132" width="360" height="16"/>
+            <rect class="window" x="55.1" y="132" width="77" height="16"/>
+            <rect class="window" x="222.5" y="132" width="77" height="16"/>
+            <text x="93.6" y="168" class="open" text-anchor="middle">Window</text>
+            <text x="261.1" y="168" class="open" text-anchor="middle">Window</text>
+            <text x="390" y="168" text-anchor="end">Time</text>
+            <text x="93.6" y="18" class="open" text-anchor="middle">In sight</text>
+            <text x="177.3" y="118" class="blocked" text-anchor="middle">Blocked</text>
+          </svg>
+          <p>In the timeline, each green block is one window. <strong>In sight</strong> is the share of the whole simulation that the windows add up to.</p>
+        </article>
+        <article id="guide-margin">
+          <p>The margin is how high above the ground a link must pass to count. Near the ground, air and weather bend and weaken a signal, so a line that only just misses the Earth is not a good link.</p>
+          <svg viewBox="0 58 420 177" role="img" aria-label="Two links near the ground. The one that stays above the margin counts as in sight. The one that dips into the margin counts as blocked.">
+            <path class="air" d="M0 175.2A745 745 0 0 1 420 175.2V235H0Z"/>
+            <path class="earth" d="M0 222.2A700 700 0 0 1 420 222.2V235H0Z"/>
+            <line class="open" x1="26" y1="92" x2="394" y2="92"/>
+            <line class="blocked" x1="26" y1="168" x2="394" y2="168"/>
+            <circle class="sat" cx="26" cy="92" r="6"/>
+            <circle class="sat" cx="394" cy="92" r="6"/>
+            <circle class="sat" cx="26" cy="168" r="6"/>
+            <circle class="sat" cx="394" cy="168" r="6"/>
+            <line class="measure" x1="210" y1="95" x2="210" y2="142"/>
+            <line class="measure" x1="290" y1="150" x2="290" y2="194"/>
+            <text x="218" y="123">Clearance</text>
+            <text x="298" y="185">20 km margin</text>
+            <text x="210" y="80" class="open" text-anchor="middle">In sight</text>
+            <text x="120" y="161" class="blocked" text-anchor="middle">Blocked</text>
+            <text x="210" y="222" text-anchor="middle">Earth</text>
+            <text x="10" y="76" class="note">Not to scale</text>
+          </svg>
+          <p>With 20 km, a line that passes 15 km above the ground is blocked, and one that passes 25 km above it is in sight. A larger margin gives fewer and shorter windows. With 0, only the Earth itself blocks.</p>
+          <p><strong>Clearance</strong> is the height left over above the margin. Below zero, the link is blocked.</p>
+        </article>
+        <article id="guide-time">
+          <p><strong>Hours</strong> is how much time you simulate, counted from the start. <strong>Step</strong> is how often each position is calculated, in seconds.</p>
+          <svg viewBox="0 0 420 190" role="img" aria-label="A period divided in steps. A long window is found. A window shorter than one step, between two calculated moments, can be missed.">
+            <line class="measure" x1="30" y1="28" x2="390" y2="28"/>
+            <text x="210" y="20" text-anchor="middle">Hours</text>
+            <line class="axis" x1="30" y1="78" x2="390" y2="78"/>
+            <line class="axis" x1="30" y1="72" x2="30" y2="84"/>
+            <line class="axis" x1="60" y1="72" x2="60" y2="84"/>
+            <line class="axis" x1="90" y1="72" x2="90" y2="84"/>
+            <line class="axis" x1="120" y1="72" x2="120" y2="84"/>
+            <line class="axis" x1="150" y1="72" x2="150" y2="84"/>
+            <line class="axis" x1="180" y1="72" x2="180" y2="84"/>
+            <line class="axis" x1="210" y1="72" x2="210" y2="84"/>
+            <line class="axis" x1="240" y1="72" x2="240" y2="84"/>
+            <line class="axis" x1="270" y1="72" x2="270" y2="84"/>
+            <line class="axis" x1="300" y1="72" x2="300" y2="84"/>
+            <line class="axis" x1="330" y1="72" x2="330" y2="84"/>
+            <line class="axis" x1="360" y1="72" x2="360" y2="84"/>
+            <line class="axis" x1="390" y1="72" x2="390" y2="84"/>
+            <line class="measure" x1="120" y1="62" x2="150" y2="62"/>
+            <text x="135" y="54" text-anchor="middle">Step</text>
+            <text x="30" y="104">Start</text>
+            <text x="390" y="104" text-anchor="end">End</text>
+            <rect class="bar" x="30" y="126" width="360" height="16"/>
+            <rect class="window" x="78" y="126" width="118" height="16"/>
+            <rect class="window faint" x="306" y="126" width="18" height="16"/>
+            <text x="137" y="163" class="open" text-anchor="middle">Found</text>
+            <text x="315" y="163" text-anchor="middle">Shorter than a step:</text>
+            <text x="315" y="179" text-anchor="middle">can be missed</text>
+          </svg>
+          <p>With 6 hours and a step of 30 s, each satellite gets a position 721 times. A Starlink satellite covers about 230 km in those 30 s.</p>
+          <p>A shorter step finds shorter windows, but takes longer to calculate. Six hours is almost four laps of the Earth for Starlink. Satellites that are higher take longer, up to a day for one lap, so give them more hours.</p>
+        </article>
+        <article id="guide-hops">
+          <p>When two satellites cannot see each other, a message can go through others. Each jump is a hop. <strong>Find path</strong> looks for the path that arrives first, starting at the moment shown in the timeline.</p>
+          <svg viewBox="0 0 420 250" role="img" aria-label="A cannot see B, so the message goes from A to a third satellite and from there to B.">
+            <circle class="earth" cx="210" cy="150" r="95"/>
+            <line class="route" x1="81.9" y1="118.1" x2="210" y2="18"/>
+            <line class="route" x1="210" y1="18" x2="338.1" y2="118.1"/>
+            <line class="blocked" x1="81.9" y1="118.1" x2="120.5" y2="118.1"/>
+            <line class="blocked faint" x1="120.5" y1="118.1" x2="299.5" y2="118.1"/>
+            <line class="blocked" x1="299.5" y1="118.1" x2="338.1" y2="118.1"/>
+            <circle class="sat a" cx="81.9" cy="118.1" r="6"/>
+            <circle class="sat" cx="210" cy="18" r="6"/>
+            <circle class="sat b" cx="338.1" cy="118.1" r="6"/>
+            <text x="67.9" y="122.1" text-anchor="end">From</text>
+            <text x="352.1" y="122.1">To</text>
+            <text x="122" y="54" class="route" text-anchor="middle">Hop 1</text>
+            <text x="298" y="54" class="route" text-anchor="middle">Hop 2</text>
+            <text x="210" y="170" text-anchor="middle">Earth</text>
+          </svg>
+          <p><strong>Seconds per hop</strong> is how long two satellites must see each other to pass the message on. If no link is open, the message waits in the satellite that has it.</p>
+          <p><strong>Laser range</strong> is the longest distance a hop can cover. It appears with more than 150 satellites.</p>
+        </article>
+      </div>
+    </div>
+    <button type="button" id="guide-close">Back to the 3D view</button>
   </div>
 </section>
 

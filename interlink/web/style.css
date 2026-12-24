@@ -126,18 +126,29 @@ dialog::backdrop { background: #03071499; }
 #big-names { position: relative; flex: none; width: var(--names); overflow: hidden; }
 #big-names label { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 4px; border-radius: 5px; color: var(--text); cursor: pointer; } #big-names label:hover { background: var(--field); }
 #big-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #big-names span:last-child { flex: none; margin-left: auto; color: var(--muted); font-size: 12px; } #big-names label:has(input:not(:checked)) { color: var(--muted); }
-/* The guide covers the 3D view and leaves the panels in sight. Its tab sticks out of the left panel, beside the title. */
-#open-guide { grid-area: stage; place-self: start; z-index: 1; margin: 14px 0 0 -10px; display: flex; align-items: center; gap: 6px; padding: 8px 12px 8px 10px; border-radius: 0 8px 8px 0; background: var(--rule); }
-#open-guide svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
-#guide { grid-area: stage; z-index: 2; padding: 0; background: var(--solid-panel); container-type: inline-size; } body:has(#inspector[hidden]) #guide { grid-column-end: -1; }
-#guide .picker { grid-template-rows: auto minmax(0, 1fr); } #guide nav button { justify-content: flex-start; margin-bottom: 2px; }
-#guide-text { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; font-size: 15px; line-height: 1.5; }
-#guide article { display: flex; flex-direction: column; gap: 14px; max-width: 560px; padding: 2px 8px 8px 0; } #guide h3 { margin: 0; color: var(--text); font-size: 19px; font-weight: 700; font-stretch: 112%; line-height: 1.2; display: block; }
-#guide ul { display: grid; grid-template-columns: none; gap: 8px; flex: none; overflow: visible; }
+/* The guide covers the 3D view and leaves the panels in sight. Its tab hangs from the left panel like a label, with its eyelet, beside the title. */
+#open-guide {
+  grid-area: stage; place-self: start; z-index: 1; margin: 14px 0 0 -10px; writing-mode: vertical-rl; padding: 24px 7px 12px; line-height: 1.2; letter-spacing: .02em;
+  border-radius: 0 9px 9px 0; background: radial-gradient(circle at 50% 13px, var(--space) 3.5px, transparent 4px), var(--rule); transition: padding .15s;
+}
+#open-guide:hover { padding-right: 11px; }
+#guide { grid-area: stage; z-index: 2; position: relative; padding: 0; overflow: hidden; background: var(--solid-panel); container-type: inline-size; } body:has(#inspector[hidden]) #guide { grid-column-end: -1; }
+#guide-body { flex: 1; min-height: 0; display: flex; }
+#guide-index { flex: none; width: 200px; padding: 20px 12px; background: #0a1228; overflow-y: auto; } #guide :is(h2, h3) { margin: 0; font-size: 22px; line-height: 34px; font-weight: 700; font-stretch: 112%; } #guide h2 { padding-left: 10px; white-space: nowrap; }
+#guide nav { display: grid; gap: 2px; margin-top: 18px; } #guide nav button { background: none; color: var(--muted); font-weight: 500; text-align: left; padding: 8px 10px; }
+#guide nav button:hover { color: var(--text); } #guide nav button[aria-pressed=true] { background: var(--field); color: var(--text); font-weight: 650; }
+#guide-page { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 20px 0 0 32px; } #guide h3 { padding-right: 190px; } #guide-close { position: absolute; top: 20px; right: 20px; }
+#guide-text { flex: 1; min-height: 0; overflow-y: auto; margin-top: 14px; padding: 0 32px 24px 0; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; font-size: 16px; line-height: 1.55; }
+#guide article { display: flex; flex-direction: column; gap: 16px; max-width: 700px; } #guide article > p { max-width: 66ch; } #guide article > p:first-child { font-size: 18px; line-height: 1.5; }
+#guide article > p:not(:first-child), #guide li { color: #cbd4f2; } #guide strong { color: var(--text); }
+#guide ul { display: grid; gap: 10px; }
 #guide .arrows { width: 14px; height: 14px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-@container (max-width: 600px) {
-  #guide .picker { grid: auto auto minmax(0, 1fr) / minmax(0, 1fr); gap: 12px; padding: 14px; }
-  #guide nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; } #guide nav button { width: auto; flex: none; margin: 0; white-space: nowrap; background: var(--field); } #guide nav button[aria-pressed=true] { background: var(--rule); }
+@container (max-width: 640px) {
+  #guide-body { flex-direction: column; }
+  #guide-index { width: auto; padding: 14px 14px 10px; } #guide h2 { padding: 0; }
+  #guide nav { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; } #guide nav button { flex: none; }
+  #guide-page { padding: 14px 0 0 14px; min-height: 0; } #guide h3 { padding: 0; } #guide-text { margin-top: 8px; padding: 0 14px 14px 0; font-size: 15px; } #guide article > p:first-child { font-size: 16px; }
+  #guide-close { top: 14px; right: 14px; }
 }
 #guide article > svg { width: 100%; border-radius: 8px; background: var(--space); font-size: 13px; } #guide text { fill: var(--muted); }
 #guide svg :is(line, polyline) { fill: none; stroke-width: 2; stroke-linecap: round; } #guide .earth { fill: #1d3f86; } #guide .air { fill: #1d3f8659; } #guide .bar { fill: var(--rule); } #guide .window { fill: var(--open); }
@@ -156,6 +167,6 @@ dialog::backdrop { background: #03071499; }
   dialog, #timeline-window { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
   #big-rows { --names: 160px; } #big-names span:last-child { display: none; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
-  #guide { position: fixed; inset: 0; border-radius: 0; z-index: 4; } #open-guide { position: fixed; top: calc(48vh - 48px); left: 0; margin: 0; z-index: 3; }
+  #guide { position: fixed; inset: 0; border-radius: 0; z-index: 4; } #open-guide { position: fixed; top: calc(48vh - 100px); left: 0; margin: 0; z-index: 3; }
   .picker nav, .picker nav div { display: flex; gap: 4px; } .picker nav { overflow-x: auto; } .picker h3 { display: none; } .picker nav button { width: auto; white-space: nowrap; background: var(--field); }
 }

@@ -16,6 +16,7 @@ export function setUpGuide() {
       topic.setAttribute("aria-pressed", topic === wanted);
       $(`guide-${topic.dataset.topic}`).hidden = topic !== wanted;
     }
+    $("guide-topic").textContent = wanted.textContent;
     $("guide-text").scrollTop = 0;
     wanted.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
