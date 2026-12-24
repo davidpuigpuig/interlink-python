@@ -12,6 +12,7 @@ import pytest
 
 from interlink import celestrak
 from interlink.cable_routing import CABLE_DETOUR, CABLE_KM_S, fastest_cable_route, working_stations
+from interlink.docked import docked_to
 from interlink.elements import ElementsError, from_record, parse_tle_text
 from interlink.ground import Pin, elevation_deg, over_ground_km, pin_positions_km
 from interlink.large_routing import fastest_laser_route
@@ -451,6 +452,23 @@ def test_a_place_without_a_dish_starts_from_the_best_station(target):
     assert hops[-1].end_s == pytest.approx(by_hand, abs=1e-4)
     assert (hops[0].sender, hops[-1].receiver) == (count, end)
     assert hops[0].cable_km > 0 and all(one.receiver == two.sender and one.end_s <= two.start_s for one, two in zip(hops, hops[1:]))
+
+
+def test_parts_of_the_station_at_an_end_of_a_path_do_not_pass_its_message_on():
+    samples = json.loads(Path(__file__).with_name("groups.json").read_text(encoding="utf-8"))
+    records = celestrak.records_from_csv(samples["stations"])
+    client, body = app.test_client(), {"satellites": records, "start": "2026-12-24T18:30:00+00:00", "hours": 6, "step_s": 30, "margin_km": 20}
+    normal = simulate([from_record(record) for record in records], datetime(2026, 12, 24, 18, 30, tzinfo=timezone.utc), 6, 30, 20)
+    iss, tianhe = index(normal, "ISS (ZARYA)"), index(normal, "CSS (TIANHE)")
+    docked = {normal.names[i] for i in docked_to(normal, iss, tianhe)}
+    assert docked == {"CSS (MENGTIAN)", "PROGRESS-MS 34", "SOYUZ-MS 29", "PROGRESS-MS 36", "CYGNUS NG-25"}
+    assert docked_to(normal.with_pins([BARCELONA], 10), index(normal, "DUPLEX"), len(records)) == set()
+
+    assert len(fastest_route(normal, iss, tianhe, 0.001, 1500)) == 3  # the detour that the page avoids
+    url = f"/api/simulations/{client.post('/api/simulations', json=body).json['id']}/route"
+    for range_km in (None, 1e6):
+        hops = client.post(url, json={"a": iss, "b": tianhe, "transfer_s": 0.001, "ready_s": 1500, "range_km": range_km}).json["hops"]
+        assert [(hop["sender"], hop["receiver"]) for hop in hops] == [(iss, tianhe)]
 
 
 def test_cable_route_through_the_api():

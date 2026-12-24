@@ -15,6 +15,7 @@ from flask import Flask, Response, abort, jsonify, request
 
 from . import celestrak
 from .cable_routing import CABLE_DETOUR, CABLE_KM_S, STARLINK_STATIONS, fastest_cable_route, working_stations
+from .docked import docked_to
 from .earth import ROTATION_RAD_PER_S, sidereal_angle, sun_direction
 from .elements import ElementsError, from_record, parse_tle_text
 from .export import steps_csv
@@ -225,9 +226,10 @@ def route(simulation_id: str):
     simulation, body = _simulation(simulation_id), request.get_json()
     a, b = _pair(simulation, body)
     transfer_s, ready_s, range_km = _route_settings(body)
+    hidden = _hidden(simulation, body) | docked_to(simulation, a, b)
     if range_km is None and simulation.pair_windows is not None:
-        return _hops(fastest_route(simulation, a, b, transfer_s, ready_s, _hidden(simulation, body)))
-    return _hops(fastest_laser_route(simulation, a, b, transfer_s, ready_s, range_km, _hidden(simulation, body)))
+        return _hops(fastest_route(simulation, a, b, transfer_s, ready_s, hidden))
+    return _hops(fastest_laser_route(simulation, a, b, transfer_s, ready_s, range_km, hidden))
 
 
 @app.post("/api/simulations/<simulation_id>/cable-route")
@@ -240,7 +242,8 @@ def cable_route(simulation_id: str):
         abort(400, "cable_from must be true or false, and cable_to 'first', 'any' or null.")
     if (cable_from and not simulation.is_pin(a)) or (cable_to and not simulation.is_pin(b)):
         abort(400, "Only a pin can be linked by cable.")
-    return _hops(fastest_cable_route(simulation, working_stations(), a, b, *_route_settings(body), cable_from, cable_to, _hidden(simulation, body)))
+    hidden = _hidden(simulation, body) | docked_to(simulation, a, b)
+    return _hops(fastest_cable_route(simulation, working_stations(), a, b, *_route_settings(body), cable_from, cable_to, hidden))
 
 
 @app.post("/api/simulations/<simulation_id>/windows.csv")

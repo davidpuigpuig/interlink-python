@@ -80,6 +80,7 @@ Untick a satellite to take it out of the 3D view, the timeline, the paths and th
 | `interlink/visibility.py` | Clearance and window edges |
 | `interlink/ground.py` | Pins: position and elevation |
 | `interlink/routing.py` | Fastest relay |
+| `interlink/docked.py` | Parts of one station, which do not relay for each other |
 | `interlink/links.py` | Links open at a moment, for large simulations |
 | `interlink/cable_routing.py` | Fastest path down to a Starlink station and on by cable |
 | `interlink/celestrak.py` | Live groups, cached for 2 hours. When CelesTrak fails, the last copy in `cache/` is used, with a warning that says its age |
