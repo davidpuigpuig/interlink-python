@@ -299,7 +299,7 @@ function clearRoute() {
   route = null;
   withdrawRouteSpeed();
   $("route").replaceChildren();
-  $("route-span").hidden = true;
+  $("replay-route").hidden = $("route-span").hidden = true;
 }
 
 function showPair() {
@@ -374,12 +374,13 @@ function withdrawRouteSpeed() {
 }
 
 /** Replay the message from the start, at the fastest speed that still lasts a few seconds. */
-function playMessage(start, total) {
+function playMessage() {
+  const total = deliveredAt - sentAt;
   const speeds = [...$("speed").options].filter((option) => option !== $("route-speed")).map((option) => Number(option.value));
   if (total / speeds[1] < REPLAY_SECONDS) { offerRouteSpeed(total); takeRouteSpeed(); } // real time would be too slow or too fast
   else $("speed").value = speeds.findLast((each) => total / each >= REPLAY_SECONDS);
   $("link-mode").value = "pair";
-  seek(start);
+  seek(sentAt);
   setPlaying(true);
   scene.followMessage();
 }
@@ -399,7 +400,7 @@ async function showRoute() {
   withdrawRouteSpeed();
   chooseRows();
   if (isLarge()) $("rows").scrollTop = 0;
-  $("route-span").hidden = !hops;
+  $("replay-route").hidden = $("route-span").hidden = !hops;
   if (!hops) {
     $("route").replaceChildren(element("p", "No path delivers the message before the simulation ends."));
     return;
@@ -412,7 +413,7 @@ async function showRoute() {
   const text = document.createElement("p");
   text.append(element("strong", `Arrives in ${duration(total)}`), ` with ${hops.length} ${hops.length === 1 ? "hop" : "hops"}. ${isLarge() ? "" : directComparison(hops, ready)}`);
   summary.append(text);
-  playMessage(ready, total);
+  playMessage();
   $("route").replaceChildren(summary, ...hops.map((hop) => {
     const item = document.createElement("li"), button = Object.assign(document.createElement("button"), { type: "button" });
     button.append(element("span", `${sim.satellites[hop.sender].name} to ${sim.satellites[hop.receiver].name}`), element("span", total < SHORT_ROUTE_S ? `+${duration(hop.start_s - ready)}` : clockAt(hop.start_s).slice(11, 19)));
@@ -568,6 +569,8 @@ $("now").addEventListener("click", () => setStart(new Date()));
 $("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), run); });
 $("swap").addEventListener("click", () => choosePair(b, a));
 $("find-route").addEventListener("click", () => attempt($("find-route"), showRoute));
+$("replay-route").addEventListener("click", playMessage);
+$("speed").addEventListener("change", () => { if (atRouteSpeed() && !(sentAt <= time && time < deliveredAt)) seek(sentAt); }); // elsewhere, nothing would seem to move
 $("csv").addEventListener("click", () => attempt($("csv"), async () => download(await api.windowsBlob(sim.id, a, hiddenSatellites()), "interlink-windows.csv")));
 $("csv-pair").addEventListener("click", () => attempt($("csv-pair"), () => downloadSteps([a, b], "interlink-pair-steps.csv")));
 $("csv-all").addEventListener("click", () => attempt($("csv-all"), () => downloadSteps(null, "interlink-all-steps.csv")));
