@@ -98,6 +98,10 @@ This engine is the reference for `interlink-web`. After changing a calculation h
 
     python tools/export_reference.py ../interlink-web
 
+## Licence
+
+The code is under the MIT licence, in `LICENSE`. The data, images, font and libraries below keep their own.
+
 ## Credits
 
 Starlink stations: [starlink-ground-stations](https://huggingface.co/datasets/juliensimon/starlink-ground-stations) by Julien Simon (CC BY 4.0). Cities: GeoNames (CC BY 4.0).

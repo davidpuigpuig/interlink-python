@@ -24,7 +24,7 @@ function floats(base64) {
 export const loadSources = () => request("api/sources");
 export async function loadGroup(group) {
   const { satellites, saved_at } = await request(`api/groups/${group}`);
-  return { records: satellites, savedAt: saved_at === null ? null : saved_at * 1000 };
+  return { records: satellites, savedAt: saved_at === null ? null : saved_at * 1000, isShipped: false };
 }
 export const parseTle = async (text) => (await post("api/tle", { text })).satellites;
 

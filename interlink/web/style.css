@@ -42,7 +42,11 @@ button.primary { background: var(--text); color: #0c1633; } button.quiet { backg
 #run, #find-route, #welcome-example { background: var(--route); color: #2a1e00; }
 :focus-visible { outline: 1px solid var(--muted); outline-offset: 2px; }
 input:not([type=checkbox], [type=range]):focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--muted); }
-/* The open lists. A browser without base-select shows its own. */
+/* The open lists. A browser without base-select shows its own, but the closed box looks the same everywhere. */
+@supports not (appearance: base-select) {
+  select { appearance: none; padding-right: 26px; cursor: pointer;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%239fb0dc' stroke-width='1.5'/%3E%3C/svg%3E") right 9px center / 11px no-repeat var(--field); }
+}
 @supports (appearance: base-select) {
   select, ::picker(select) { appearance: base-select; }
   select { display: inline-flex; align-items: center; gap: 8px; min-height: 0; cursor: pointer; } select:hover { background: var(--field); filter: brightness(1.2); }
