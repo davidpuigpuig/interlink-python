@@ -7,7 +7,8 @@ const $ = (id) => document.getElementById(id);
 const number = (value) => value.toLocaleString("en");
 
 export class ListWindow {
-  /** getList() returns {listed, selected}. onSelect(records, isShown) and onRemove(records) apply a change to it. */
+  /** getList() returns {listed, selected}. onSelect(records, isShown) and onRemove(records) apply a change to it.
+   *  onRemove returns a promise, because it may ask first. */
   constructor({ getList, onSelect, onRemove }) {
     Object.assign(this, { getList, onSelect, onRemove });
     this.list = new GrowingList($("list-items"), (record) => this.#row(record));
@@ -27,8 +28,8 @@ export class ListWindow {
     this.#show();
   }
 
-  #apply(change) {
-    change();
+  async #apply(change) {
+    await change();
     this.#show({ keepScroll: true });
   }
 

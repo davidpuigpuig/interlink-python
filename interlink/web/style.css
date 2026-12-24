@@ -113,6 +113,9 @@ dialog::backdrop { background: #03071499; }
 .picker ul span { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
 #picker-message.failed { color: var(--blocked); max-width: 60ch; } #picker-empty, .picker footer p { color: var(--muted); font-size: 13px; }
 #picker-add { font-size: 15px; padding: 9px 18px; }
+#confirm-removal { width: min(420px, 90vw); height: fit-content; border-radius: 14px; } #confirm-removal form { display: grid; gap: 12px; padding: 20px; }
+#confirm-removal h2 { font-size: 19px; font-weight: 700; } #confirm-removal p { color: var(--muted); } #confirm-yes { background: #a3253a; color: #fff; }
+
 @media (max-width: 1000px) {
   body { display: flex; flex-direction: column; height: auto; overflow: visible; }
   #stage { position: sticky; top: 0; height: 48vh; margin: -10px -10px 0; flex: none; z-index: 2; background: var(--space); }

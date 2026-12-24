@@ -167,5 +167,13 @@
     <footer class="row"><p>Hidden satellites leave the 3D view, the timeline, the paths and the CSV files.</p><span id="list-count" class="push"></span></footer>
   </div>
 </dialog>
+
+<dialog id="confirm-removal" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <form method="dialog">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text">They leave your list. To get them back, you have to add them again.</p>
+    <div class="row"><button value="cancel" autofocus class="push">Cancel</button><button value="remove" id="confirm-yes"></button></div>
+  </form>
+</dialog>
 </body>
 </html>

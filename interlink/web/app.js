@@ -6,6 +6,7 @@ import { Picker } from "./picker.js";
 import { catalogNumber, recordKey } from "./records.js";
 import { GrowingList } from "./growing-list.js";
 import { ListWindow } from "./list-window.js";
+import { confirmRemoval } from "./confirm-removal.js";
 import { readSimulation, simulationText } from "./simulation-file.js";
 import { SatelliteSelect } from "./satellite-select.js";
 import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawClearance, drawRows, rowsHit } from "./charts.js";
@@ -98,7 +99,8 @@ function select(records, isSelected) {
   showList({ keepScroll: true });
 }
 
-function removeFromList(records) {
+async function removeFromList(records) {
+  if (!await confirmRemoval(records.length)) return;
   const gone = new Set(records);
   listed = listed.filter((record) => !gone.has(record));
   gone.forEach((record) => selected.delete(record));
