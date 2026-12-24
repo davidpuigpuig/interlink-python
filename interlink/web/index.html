@@ -17,8 +17,12 @@
     <div id="notice" class="message" hidden><p id="notice-text" role="status"></p><button type="button" id="notice-close" class="remove" title="Close" aria-label="Close this message">×</button></div>
   </div>
   <div id="welcome">
-    <p>Choose some satellites and see when they can see each other.</p>
-    <button type="button" id="welcome-add" class="primary">Add satellites</button>
+    <p id="welcome-text" role="status"></p>
+    <div id="welcome-bar" hidden></div>
+    <div id="welcome-buttons">
+      <button type="button" id="welcome-example" class="primary"></button>
+      <button type="button" id="welcome-add">Add satellites</button>
+    </div>
   </div>
 </main>
 
@@ -102,6 +106,7 @@
       <h3 id="guide-topic"></h3>
       <div id="guide-text">
         <article id="guide-select">
+          <p>The quickest way to start is the example over the globe: a message from Barcelona to Tokyo through Starlink.</p>
           <p>Your list is in the Satellites panel. While it is empty, one click on a group brings in all its satellites from CelesTrak, a public catalogue. <strong>Add satellites</strong> lets you choose which ones, or paste your own orbits.</p>
           <ul>
             <li><strong>Ticked</strong> satellites are shown and take part in everything.</li>
@@ -271,6 +276,7 @@
         </article>
         <article id="guide-hops">
           <p>When two satellites cannot see each other, a message can go through others. Each jump is a hop. <strong>Find path</strong> looks for the path that arrives first, starting at the moment shown in the timeline. Click on the time it gives to play the path again.</p>
+          <p><strong>Copy a link to this path</strong> saves the satellites, the pins and your settings in a link, to share or to keep. It opens with the orbits and the time of that moment, because old orbits would be wrong, so the path can change. Satellites from your own TLE do not fit in a link: use <strong>Save to a file</strong>.</p>
           <p>That time is one way. A ping goes there and back, so it takes about twice as long, and a real one takes even longer because of routers and wifi.</p>
           <p>The timeline zooms in on the path, with a line at each hop, so you can also drag through it by hand. A click on its yellow mark plays it from the start. When playback reaches the path it slows down by itself, and then goes back to your speed. <strong>Slow motion</strong> runs a few milliseconds each second, so the satellites look still while the clock counts.</p>
           <p>Between two pins, the message goes up from the first, passes through one or more satellites and comes down to the second. Other pins do not pass it on.</p>
@@ -400,6 +406,8 @@
     </div>
     <p id="route-note" hidden></p>
     <ol id="route"></ol>
+    <button type="button" id="copy-link" class="quiet" hidden>Copy a link to this path</button>
+    <p id="link-note" role="status" hidden></p>
   </section>
   <section>
     <h2>Visibility windows</h2>

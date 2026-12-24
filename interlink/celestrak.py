@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import time
 import urllib.error
 import urllib.request
@@ -38,11 +39,17 @@ class CelestrakError(RuntimeError):
     """CelesTrak data is unavailable. The message is written for the user."""
 
 
+def _not_answering(minutes: int) -> str:
+    """One failed request stops all of them, as CelesTrak asks, but not the groups that are saved already."""
+    return (f"CelesTrak, the source of the orbits, is not answering now. Groups opened in the last 2 hours still work. "
+            f"The others can be tried again in {minutes} {'minute' if minutes == 1 else 'minutes'}.")
+
+
 def _download(group: str) -> str:
     global _paused_until
     wait = _paused_until - time.time()
     if wait > 0:
-        raise CelestrakError(f"CelesTrak refused the last request. Try again in {wait / 60:.0f} minutes.")
+        raise CelestrakError(_not_answering(math.ceil(wait / 60)))
     request = urllib.request.Request(
         f"https://celestrak.org/NORAD/elements/gp.php?GROUP={group}&FORMAT=csv",
         headers={"User-Agent": "interlink-local/1.0"},
@@ -52,12 +59,12 @@ def _download(group: str) -> str:
             text = response.read().decode("utf-8")
     except urllib.error.HTTPError as error:
         _paused_until = time.time() + PAUSE_AFTER_ERROR_SECONDS
-        raise CelestrakError(f"CelesTrak answered with error {error.code}. Requests are paused for 15 minutes.") from error
+        raise CelestrakError(_not_answering(PAUSE_AFTER_ERROR_SECONDS // 60)) from error
     except OSError as error:
-        raise CelestrakError(f"Cannot reach celestrak.org ({error}). Check the internet connection.") from error
+        raise CelestrakError("Cannot reach CelesTrak, the source of the orbits. It may be down, or there may be no internet connection.") from error
     if not text.startswith("OBJECT_NAME,"):
         _paused_until = time.time() + PAUSE_AFTER_ERROR_SECONDS
-        raise CelestrakError(f"CelesTrak did not return satellite data: {text[:120].strip()}")
+        raise CelestrakError(_not_answering(PAUSE_AFTER_ERROR_SECONDS // 60))
     return text
 
 

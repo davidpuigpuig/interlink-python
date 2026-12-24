@@ -14,6 +14,7 @@ import { TimeView } from "./time-view.js";
 import { setUpGuide } from "./guide.js";
 import { confirmRemoval } from "./confirm-removal.js";
 import { readSimulation, simulationText } from "./simulation-file.js";
+import { readShareText, satellitesOf, shareText } from "./share-link.js";
 import { DateField } from "./date-field.js";
 import { SatelliteSelect } from "./satellite-select.js";
 import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawQuality, drawRows, rowsHit } from "./charts.js";
@@ -58,6 +59,10 @@ let keepsSpeed = false;    // the user chose another speed on the path, so it do
 let isHeld = false;        // the user holds the slider, so the time does not run
 let time = 0, playing = false, lastFrame = null, lastDetail = 0, shownTime = null;
 let recorder = null;
+let groupNames = {};        // of CelesTrak, by id
+const groupRecords = new Map(); // the records of each group downloaded, by id
+let opening = null;         // while a shared path or the example loads: {progress}
+let pathToOpen = null;      // what the button over the globe tries again after a failure. Otherwise it opens the example
 let noticeTimer = null;
 
 const scene = new OrbitScene($("stage"), $("labels"), (index, extend) => (extend ? choosePair(a, index) : choosePair(index, b)));
@@ -143,7 +148,7 @@ function showList(options) {
   list.show(listed, options);
   groupList.show(!listed.length);
   $("list-tools").hidden = $("expand-list").hidden = !listed.length;
-  $("welcome").hidden = listed.length > 0;
+  showWelcome();
   applySelection();
 }
 
@@ -239,6 +244,7 @@ const startMinute = () => startField.date.toISOString().slice(0, 16);
 
 /** Add chosen satellites, selected, and run at once when the selection allows it. */
 function addToList(records) {
+  opening = null;
   const known = new Set(listed.map(recordKey)), added = records.filter((record) => !known.has(recordKey(record)));
   const oldElements = added.every((record) => record.line1 && Math.abs(Date.now() - Date.parse(record.epoch)) > STALE_MS);
   // A first list made only of old elements is simulated at their own date. Otherwise the start is left alone.
@@ -251,7 +257,7 @@ function addToList(records) {
 
 function runIfPossible() {
   if (selected.size < 2) notify("Select at least two satellites to run a simulation.", { passing: true });
-  else attempt($("run"), run);
+  else attempt($("run"), () => run());
 }
 
 // ---------- files
@@ -280,6 +286,7 @@ function saveSimulation() {
 /** Replace the list and the settings with those of a file, and run it. */
 function openSimulation(text) {
   const setup = readSimulation(text, allPairsLimit);
+  opening = null;
   startField.date = new Date(setup.start);
   setup.min_elevation_deg ??= Number($("elevation").defaultValue);
   for (const [key, id] of Object.entries(SETTINGS)) $(id).value = setup[key] ?? "";
@@ -291,13 +298,117 @@ function openSimulation(text) {
   runIfPossible();
 }
 
+// ---------- the example and shared links
+
+const EXAMPLE = {
+  parts: [{ group: "starlink", only: null, except: null }],
+  pins: [{ name: "Barcelona", lat: 41.39, lon: 2.16, dish: true }, { name: "Tokyo", lat: 35.69, lon: 139.69, dish: true }],
+  ends: [{ pin: 0 }, { pin: 1 }], settings: {},
+};
+const LINK_SETTINGS = { hours: "hours", step: "step", margin: "margin", elevation: "elevation", delay: "transfer", range: "range" }; // name in the link -> input
+
+async function loadGroup(id) {
+  const records = await api.loadGroup(id);
+  groupRecords.set(id, records);
+  return records;
+}
+
+/** Over the empty globe: how to start or, while a shared path or the example opens, how it is going. */
+function showWelcome(failure = "") {
+  $("welcome").hidden = listed.length > 0 && !opening;
+  $("welcome-text").textContent = failure || opening?.progress || "Follow a message from satellite to satellite.";
+  $("welcome-text").classList.toggle("failed", Boolean(failure));
+  $("welcome-bar").hidden = !opening;
+  $("welcome-buttons").hidden = Boolean(opening);
+  $("welcome-example").textContent = failure ? "Try again" : "Try an example: Barcelona to Tokyo";
+}
+
+/** Load the satellites of a shared path or the example, simulate them from now with its settings, and find the path at the start. */
+async function openPath(shared) {
+  const own = opening = { progress: "" }, isCurrent = () => opening === own; // the user can start something else meanwhile
+  const tell = (progress) => { own.progress = progress; if (isCurrent()) showWelcome(); };
+  notify("");
+  try {
+    for (const { group } of shared.parts) {
+      if (groupRecords.has(group)) continue;
+      tell(`Downloading ${groupNames[group]} from CelesTrak`);
+      await loadGroup(group);
+      if (!isCurrent()) return;
+    }
+  } catch (error) {
+    if (!isCurrent()) return;
+    opening = null;
+    pathToOpen = shared;
+    showWelcome(error.message);
+    return;
+  }
+  const { satellites, gone } = satellitesOf(shared.parts, groupRecords);
+  pathToOpen = null;
+  startField.date = new Date();
+  for (const [name, id] of Object.entries(LINK_SETTINGS)) $(id).value = name in shared.settings ? shared.settings[name] ?? "" : $(id).defaultValue;
+  rangeIsDefault = !("range" in shared.settings);
+  tell("Calculating the orbits");
+  await changePins(shared.pins.map((pin) => ({ ...pin })));
+  if (!isCurrent()) return;
+  [listed, selected] = [satellites, new Set(satellites)];
+  showList();
+  await attempt($("run"), async () => {
+    let areBothHere = true;
+    try {
+      if (satellites.length < 2) throw new Error("The satellites of this link are no longer in CelesTrak.");
+      await run({
+        chooseEnds: (records) => {
+          const ends = shared.ends.map(({ pin, number }) => (number === undefined ? records.length + pin : records.findIndex((record) => catalogNumber(record) === number)));
+          areBothHere = !ends.includes(-1);
+          return areBothHere ? ends : null;
+        },
+        onProgress: (progress) => tell(`Calculating the orbits, ${Math.round(100 * progress)}%`),
+      });
+      if (!isCurrent()) return;
+      tell("Finding the path");
+      if (areBothHere) await findPaths();
+    } finally {
+      if (isCurrent()) opening = null;
+      showWelcome();
+    }
+    if (!areBothHere) notify("One end of this path is a satellite that is no longer in CelesTrak. Choose another in From or To.", { isError: true });
+    else if (gone) notify(`${gone.toLocaleString("en")} ${gone === 1 ? "satellite" : "satellites"} of this link ${gone === 1 ? "is" : "are"} no longer in CelesTrak, so the path can be different.`);
+  });
+}
+
+/** Open the path in the address, if it has one. */
+async function openAddress() {
+  const shared = readShareText(location.hash.slice(1), groupNames);
+  if (shared) await openPath(shared);
+}
+
+async function copyLink() {
+  const settings = {};
+  for (const [name, id] of Object.entries(LINK_SETTINGS)) {
+    if (name === "range" ? !rangeIsDefault : $(id).value !== $(id).defaultValue) settings[name] = numberIn(id);
+  }
+  const ends = [a, b].map((i) => (isPin(i) ? { pin: i - simRecords.length } : { number: catalogNumber(simRecords[i]) }));
+  const url = new URL(location.href);
+  url.hash = shareText({ satellites: listed.filter((record) => selected.has(record)), groups: groupRecords, pins, ends, settings });
+  let copied = "Link copied.";
+  try { await navigator.clipboard.writeText(url.href); } catch { // some browsers do not allow it
+    history.replaceState(null, "", url);
+    copied = "The browser did not let us copy it, so the link is now in the address bar.";
+  }
+  const isLocal = !url.host || ["localhost", "127.0.0.1"].includes(url.hostname);
+  $("link-note").textContent = `${copied} It opens with the orbits and the time of that moment, so the path can be different.${isLocal ? " This page is only on your computer, so the link only works here." : ""}`;
+  $("link-note").hidden = false;
+  $("link-note").scrollIntoView({ block: "nearest" });
+}
+
 // ---------- running and inspecting
 
 const isLarge = () => sim.windows === null;
 const timeInSight = (spans) => spans.reduce((sum, [from, to]) => sum + to - from, 0);
 const isOpen = (spans) => spans.some(([from, to]) => from <= time && time <= to);
 
-async function run() {
+/** chooseEnds(records) gives the indices of both ends, or null for the usual ones. Pins come after the records. */
+async function run({ chooseEnds = () => null, onProgress = () => {} } = {}) {
   const satellites = listed.filter((record) => selected.has(record));
   let result, ends, first = 0, second = 1;
   $("run").textContent = "Calculating";
@@ -305,11 +416,12 @@ async function run() {
     result = await api.runSimulation({
       satellites, start: `${startMinute()}+00:00`,
       hours: Number($("hours").value), step_s: Number($("step").value), margin_km: Number($("margin").value),
-    }, (progress) => ($("run").textContent = `Calculating ${Math.round(100 * progress)}%`));
-    const count = result.satellites.length;
+    }, (progress) => { $("run").textContent = `Calculating ${Math.round(100 * progress)}%`; onProgress(progress); });
+    const count = result.satellites.length, excluded = new Set(result.excluded.map(({ index }) => index)), chosen = chooseEnds(satellites.filter((_, i) => !excluded.has(i)));
     result = await withPins(result, count);
     if (pins.length) [first, second] = [count, count + 1];
-    if (pins.length === 1 || result.windows === null && !pins.length) { // start with one in sight
+    if (chosen) [first, second] = chosen;
+    else if (pins.length === 1 || result.windows === null && !pins.length) { // start with one in sight
       const spans = await loadSight(result, first);
       second = Math.max(first === 0 ? 1 : 0, spans.findIndex(([window]) => window?.[0] === 0));
     }
@@ -448,7 +560,7 @@ function clearRoute() {
   withdrawSpeed();
   if (view.isOnPath) view.showAll();
   $("route").replaceChildren();
-  $("route-choice").hidden = $("route-note").hidden = true;
+  $("route-choice").hidden = $("route-note").hidden = $("copy-link").hidden = $("link-note").hidden = true;
 }
 
 function showPair() {
@@ -581,7 +693,8 @@ async function findPaths() {
   if ([space, ground].some((hops) => hops?.some((hop) => !isShown(hop.receiver)))) return; // hidden during the search
   clearRoute();
   if (!space && !ground) {
-    $("route").replaceChildren(element("p", `No path delivers the message before the simulation ends${range === null ? "" : `, with hops of ${km(range)} at most`}.`));
+    const blind = [[a, sight], [b, farSight]].find(([end, seen]) => isPin(end) && seen.length && !seen.some((spans, i) => !isPin(i) && isShown(i) && spans.length));
+    $("route").replaceChildren(element("p", blind ? `${nameOf(blind[0])} never sees any of these satellites high enough in the sky, so no message can go through it. Try a lower Min elevation or another group.` : `No path delivers the message before the simulation ends${range === null ? "" : `, with hops of ${km(range)} at most`}.`));
     return;
   }
   showWays({ space, ground }, ready);
@@ -634,6 +747,7 @@ function showRoute(hops, unused, ready) {
   const text = document.createElement("p");
   text.append(element("strong", `Arrives in ${duration(total)}`), `${links ? ` with ${links} ${links === 1 ? "hop" : "hops"}${cableKm ? " and" : ""}` : " with"}${cableKm ? ` about ${km(cableKm)} of cable` : ""}. ${numberIn("range") === null && !cableKm ? directComparison(hops, ready) : ""}`);
   summary.append(text);
+  $("copy-link").hidden = false;
   playPath({ pauses: true });
   view.showPath(sentAt, deliveredAt);
   $("route").replaceChildren(summary, ...hops.map((hop) => {
@@ -838,9 +952,12 @@ $("simulation-file").addEventListener("change", () => attempt(null, async () => 
 }));
 $("elevation").addEventListener("change", () => changePins(pins));
 $("now").addEventListener("click", () => (startField.date = new Date()));
-$("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), run); });
+$("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), () => run()); });
 $("swap").addEventListener("click", () => choosePair(b, a));
 $("find-route").addEventListener("click", () => attempt($("find-route"), findPaths));
+$("copy-link").addEventListener("click", () => attempt($("copy-link"), copyLink));
+$("welcome-example").addEventListener("click", () => openPath(pathToOpen ?? EXAMPLE));
+addEventListener("hashchange", () => { if (new URLSearchParams(location.hash.slice(1)).has("v")) location.reload(); }); // a link opened over this page
 $("stations").addEventListener("change", showStations);
 $("range").addEventListener("input", () => (rangeIsDefault = false));
 $("speed").addEventListener("change", () => {
@@ -878,8 +995,10 @@ attempt(null, async () => {
   scene.setStations(stations);
   const working = stations.filter(({ planned }) => !planned).length;
   $("stations-field").title = `${working} working and ${stations.length - working} planned, which are hollow. From public filings and enthusiasts, not from Starlink.`;
-  picker = new Picker({ groups: sources.groups, loadGroup: api.loadGroup, parseTle: api.parseTle, onAdd: addToList });
-  groupList = new GroupList({ groups: sources.groups, loadGroup: api.loadGroup, onLoad: addToList });
+  groupNames = sources.groups;
+  picker = new Picker({ groups: sources.groups, loadGroup, parseTle: api.parseTle, onAdd: addToList });
+  groupList = new GroupList({ groups: sources.groups, loadGroup, onLoad: addToList });
   startField.date = new Date();
   showList();
+  await openAddress();
 });

@@ -139,6 +139,21 @@ def test_celestrak_group_is_downloaded_once(tmp_path, monkeypatch):
     assert calls == ["starlink"]
 
 
+def test_every_group_in_the_list_works():
+    """Positions, windows and paths, also between pins, with 8 satellites of each group from 2026-12-24."""
+    samples = json.loads(Path(__file__).with_name("groups.json").read_text(encoding="utf-8"))
+    assert list(samples) == list(celestrak.GROUPS)
+    cities = [Pin("Barcelona", 41.39, 2.16), Pin("Madrid", 40.42, -3.7)]
+    for group, text in samples.items():
+        satellites = [from_record(record) for record in celestrak.records_from_csv(text)]
+        found = simulate(satellites, datetime(2026, 12, 24, 12, tzinfo=timezone.utc), 24, 60, 20).with_pins(cities, 0)
+        count = len(found.satellites)
+        assert count == 8 and np.isfinite(found.positions_km).all(), group
+        for start, end in ((0, 1), (count, count + 1)):
+            route, same = fastest_route(found, start, end, 0.001, 0), fastest_laser_route(found, start, end, 0.001, 0, None)
+            assert route and same and same[-1].end_s == pytest.approx(route[-1].end_s, abs=1e-3), group
+
+
 def test_celestrak_requests_pause_after_an_error(monkeypatch):
     calls = []
 
@@ -148,7 +163,7 @@ def test_celestrak_requests_pause_after_an_error(monkeypatch):
 
     monkeypatch.setattr(celestrak, "_paused_until", 0.0)
     monkeypatch.setattr(urllib.request, "urlopen", refuse)
-    for message in ("error 403", "Try again in 15 minutes"):
+    for message in ("is not answering now", "tried again in 15 minutes"):
         with pytest.raises(celestrak.CelestrakError, match=message):
             celestrak._download("starlink")
     assert len(calls) == 1

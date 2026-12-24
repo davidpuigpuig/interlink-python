@@ -55,6 +55,8 @@ Untick a satellite to take it out of the 3D view, the timeline, the paths and th
 
 **Save to a file** keeps the satellites with their orbital data, the start, the duration, the step, the margin, the pins, the minimum elevation and the path settings. **Open a saved one** restores them and runs the simulation again, with the same result even after CelesTrak updates its data.
 
+**Copy a link to this path** puts the CelesTrak satellites in use, the pins, both ends and the changed settings after the `#` of the address. A link has no orbits and no date: it opens with those of the moment. Everything in it is checked before use.
+
 ## CSV files
 
 - **All windows**: one row per window, with both satellites, start, end and duration.
