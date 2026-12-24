@@ -15,6 +15,7 @@ import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawClearance, drawRows, rowsHit } from 
 const $ = (id) => document.getElementById(id);
 const MIN_REPLAY_SECONDS = 6;
 const STALE_MS = 14 * 86400e3;
+const PASSING_MS = 10_000;
 const RULER_HEIGHT = 24; // as in style.css
 
 let allPairsLimit, picker;
@@ -22,6 +23,7 @@ let listed = [];           // the working list of satellite records
 let selected = new Set();  // those of the list that are ticked: shown now if they were simulated, and part of the next run
 let sim = null;            // latest simulation. A large one has no windows of its own
 let simRecords = [];       // the record of each simulated satellite, by index
+let unusable = [];         // records the latest simulation left out
 let sight = [];            // windows from satellite a to each satellite, by index
 let rowSatellites = [];    // satellites with a timeline row
 let pair = null;           // clearance and distance of the inspected pair
@@ -30,6 +32,7 @@ let route = null;          // hops of the path found, and when its message is se
 let sentAt = 0, deliveredAt = 0;
 let time = 0, playing = false, lastFrame = null, lastDetail = 0;
 let recorder = null;
+let noticeTimer = null;
 
 const scene = new OrbitScene($("stage"), $("labels"), (index, extend) => (extend ? choosePair(a, index) : choosePair(index, b)));
 
@@ -42,17 +45,26 @@ const toSelect = new SatelliteSelect($("sat-b"), $("sat-b-list"), isShown, (inde
 
 // ---------- messages and formatting
 
-function notify(message, isError = false) {
-  $("notice").textContent = message;
+/** Show a message, or none. A passing one goes by itself after a while. The others stay until closed or replaced. */
+function notify(message, { isError = false, passing = false, detail = "" } = {}) {
+  clearTimeout(noticeTimer);
+  $("notice-text").textContent = message;
+  $("notice-text").title = detail;
   $("notice").classList.toggle("error", isError);
   $("notice").hidden = !message;
+  if (message && passing) noticeTimer = setTimeout(closePassingNotice, PASSING_MS);
+}
+
+function closePassingNotice() {
+  if ($("notice").matches(":hover, :focus-within")) noticeTimer = setTimeout(closePassingNotice, 1000); // still being read
+  else notify("");
 }
 
 /** Run an async action from a button, showing its error to the user. */
 async function attempt(button, action) {
   notify("");
   if (button) button.disabled = true;
-  try { await action(); } catch (error) { notify(error.message, true); } finally { if (button) button.disabled = false; }
+  try { await action(); } catch (error) { notify(error.message, { isError: true }); } finally { if (button) button.disabled = false; }
 }
 
 const element = (tag, text, className = "") => Object.assign(document.createElement(tag), { textContent: text, className });
@@ -119,7 +131,7 @@ function showCount() {
   $("remove-selected").disabled = !selected.size;
   $("keep-selected").disabled = !selected.size || selected.size === listed.length;
   $("save-simulation").disabled = !listed.length;
-  const missing = sim ? selected.size - shownCount : 0;
+  const missing = sim ? selected.size - shownCount - unusable.filter((record) => selected.has(record)).length : 0;
   const note = missing > 0 ? `${missing.toLocaleString("en")} selected ${missing === 1 ? "satellite is" : "satellites are"} not in this simulation yet. Run it again to include ${missing === 1 ? "it" : "them"}.`
     : sim && isLarge() && selected.size >= 2 && selected.size <= allPairsLimit ? `Run it again to compare these ${selected.size} with each other.` : "";
   $("run-note").textContent = note;
@@ -146,7 +158,7 @@ function applySelection() {
       chooseRows();
       lastDetail = 0;
     }
-    if (routeBroken && shownCount >= 2) notify("The path used a satellite that is now hidden. Find it again to go around it.");
+    if (routeBroken && shownCount >= 2) notify("The path used a satellite that is now hidden. Find it again to go around it.", { passing: true });
   }
   showCount();
   if (timelineWindow.isOpen) timelineWindow.update(wholeTimeline());
@@ -167,7 +179,7 @@ function addToList(records) {
 }
 
 function runIfPossible() {
-  if (selected.size < 2) notify("Select at least two satellites to run a simulation.");
+  if (selected.size < 2) notify("Select at least two satellites to run a simulation.", { passing: true });
   else attempt($("run"), run);
 }
 
@@ -223,6 +235,7 @@ async function run() {
   const modeChanged = (sim !== null && isLarge()) !== (result.windows === null);
   sim = result;
   simRecords = satellites.filter((_, i) => !leftOut.has(i));
+  unusable = satellites.filter((_, i) => leftOut.has(i));
   [a, b, pair, sight, time] = [0, second, data, spans, 0];
   if (modeChanged) showMode();
   $("rows").scrollTop = 0;
@@ -232,9 +245,10 @@ async function run() {
   showPair();
   applySelection();
   setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-  if (sim.excluded.length) {
-    const others = sim.excluded.length - 1;
-    notify(`Left out because their position cannot be calculated: ${sim.excluded[0].reason}${others ? ` and ${others} more` : ""}.`);
+  if (unusable.length) {
+    const [{ name }] = unusable, others = unusable.length - 1;
+    notify(`${name} ${others ? `and ${others} more are` : "is"} left out, because ${others ? "their" : "its"} position cannot be worked out from ${others ? "their" : "its"} orbit data. The rest are not affected.`,
+      { passing: true, detail: sim.excluded.map(({ reason }) => reason).join("\n") });
   } else if (sim.stale.length) {
     const [name, days] = sim.stale[0], others = sim.stale.length - 1;
     notify(`Positions may be far off: the elements of ${name}${others ? ` and ${others} more` : ""} are ${Math.round(Math.abs(days))} days from the start time.`);
@@ -487,6 +501,7 @@ function toggleRecording() {
 
 // ---------- wiring
 
+$("notice-close").addEventListener("click", () => notify(""));
 $("rows").style.setProperty("--names", `${LABEL_WIDTH}px`);
 $("rows").style.setProperty("--edge", `${EDGE}px`);
 new ResizeObserver(fitScene).observe($("timeline"));

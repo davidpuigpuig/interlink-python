@@ -146,7 +146,7 @@ def create_simulation():
         positions_km=None if large else _base64_floats(simulation.positions_km),  # large ones: /positions
         windows=None if large else [[i, j, spans] for (i, j), spans in simulation.pair_windows.items()],
         stale=simulation.stale_satellites(),
-        excluded=simulation.excluded,
+        excluded=[{"index": index, "reason": reason} for index, reason in simulation.excluded],
         earth={
             "sidereal_angle": sidereal_angle(simulation.start),
             "rotation_rad_per_s": ROTATION_RAD_PER_S,

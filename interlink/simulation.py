@@ -74,7 +74,7 @@ def _sgp4(satellites: list[Satellite], start: datetime, times_s: np.ndarray) -> 
 def propagate(satellites: list[Satellite], start: datetime, times_s: np.ndarray) -> np.ndarray:
     positions, failed = _sgp4(satellites, start, times_s)
     if failed:
-        raise SimulationError(f"SGP4 cannot propagate {', '.join(failed.values())}. Remove it or use newer elements.")
+        raise SimulationError(f"These positions cannot be worked out from the orbit data: {', '.join(satellites[i].name for i in failed)}. Remove them or use newer data.")
     return positions
 
 
@@ -115,5 +115,5 @@ def simulate_large(satellites: list[Satellite], start: datetime, hours: float, s
         kept += [chunk[i] for i in good]
         excluded += [(first + i, reason) for i, reason in failed.items()]
     if len(kept) < 2:
-        raise SimulationError("SGP4 cannot propagate these satellites. Use newer elements.")
+        raise SimulationError("The positions of these satellites cannot be worked out from their orbit data. Use newer data.")
     return Simulation(kept, start, times_s, np.concatenate(parts), margin_km, None, tuple(excluded))

@@ -201,6 +201,16 @@ def test_large_simulation_agrees_with_a_normal_one():
     assert client.post(f"{base}/steps.csv", json={}).status_code == 400
 
 
+def test_large_simulation_names_what_it_leaves_out():
+    good = celestrak.records_from_csv(OMM_CSV.format(number=24793))[0]
+    broken = {"name": "Broken", "omm": good["omm"] | {"OBJECT_NAME": "Broken", "ECCENTRICITY": "-0.5"}}
+    body = {"satellites": [broken] + [good] * ALL_PAIRS_LIMIT, "start": f"{good['omm']['EPOCH']}+00:00", "hours": 1, "step_s": 60, "margin_km": 0}
+    created = app.test_client().post("/api/simulations", json=body).json
+    assert len(created["satellites"]) == ALL_PAIRS_LIMIT
+    [left_out] = created["excluded"]
+    assert left_out["index"] == 0 and left_out["reason"].startswith("Broken")
+
+
 def test_large_route_arrives_when_the_normal_one_does():
     preset = PRESETS["iridium"]
     satellites = [from_record(r) for r in preset["satellites"]]
