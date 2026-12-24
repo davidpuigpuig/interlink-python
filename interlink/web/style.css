@@ -70,6 +70,7 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 #calendar [type=range] { appearance: none; height: 100%; margin: 0; cursor: pointer; background: linear-gradient(var(--rule) 0 0) center / 100% 4px no-repeat; }
 #calendar [type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--text); } #calendar [type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--text); }
 #calendar .row input { width: 36px; padding: 6px 4px; text-align: center; font-size: 14px; }
+#pins { max-height: 168px; overflow-y: auto; margin-left: -6px; padding-left: 6px; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } @media (max-height: 800px) { #pins { max-height: 70px; } }
 #pins li { display: flex; align-items: center; gap: 6px; padding-right: 4px; } #pins input { flex: 1; padding: 3px 6px; margin-left: -6px; background: none; } #pins input:hover { background: var(--field); }
 #pins span { flex: none; color: var(--muted); font-size: 12px; } #pin-place input { font-size: 13px; } #cities { max-height: none; } #stations-field { font-size: 13px; } #ground #stations { width: auto; margin: 0; accent-color: #ff8a4c; }
 #ground .inline input[type=number] { width: 60px; margin-left: auto; } #add-pin { padding: 5px 10px; }
@@ -98,7 +99,7 @@ dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: spa
 #route button span:last-child { flex: none; } #windows button:hover, #route button:hover { color: var(--text); } #windows .current, #route .current { background: #edf1ff14; color: var(--text); }
 #pathfinder { background: var(--field); border-radius: 8px; padding: 12px; } #pathfinder p { color: var(--muted); font-size: 13px; line-height: 1.3; }
 #guide a { font-size: inherit; color: inherit; }
-#pathfinder input { background: var(--space); width: 84px; padding-inline: 8px 2px; margin-left: auto; } #find-route { margin-top: 4px; }
+#pathfinder select { background: var(--space); margin-left: auto; } #pathfinder input { background: var(--space); width: 84px; padding-inline: 8px 2px; margin-left: auto; } #find-route { margin-top: 4px; }
 #route-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border-radius: 7px; background: var(--space); } #route-choice button { display: grid; gap: 1px; padding: 6px 8px; background: none; color: var(--muted); font-weight: 400; font-size: 12px; text-align: left; }
 #route-choice strong { font-size: 17px; font-weight: 650; } #route-choice button:hover { color: var(--text); } #route-choice [aria-pressed=true] { background: var(--rule); color: var(--text); } #route-choice [aria-pressed=true] strong { color: var(--route); } #route-ground[aria-pressed=true] strong { color: #ff8a4c; }
 #route:not(:empty) { max-height: 190px; overflow-y: auto; margin: 0 -6px; } #route li p { padding: 4px 6px; } #route strong { color: var(--route); }

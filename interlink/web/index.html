@@ -302,7 +302,7 @@
                 <text x="60" y="142" text-anchor="middle">From</text>
                 <text x="240" y="142" text-anchor="middle">To</text>
               </svg>
-              <p>The message passes from satellite to satellite by laser and only comes down at its destination. Light travels at full speed in space, about 300,000 km/s.</p>
+              <p>The message passes from satellite to satellite by laser and comes down at its destination, or at a station close to it. Light travels at full speed in space, about 300,000 km/s.</p>
             </section>
             <section>
               <h4>Down to cable</h4>
@@ -324,8 +324,12 @@
             </section>
           </div>
           <p>The cable time is an estimate. Light in glass fibre travels at <a href="https://ar5iv.labs.arxiv.org/html/1811.10737" target="_blank" rel="noopener">about 204,000 km/s</a>, a third slower than in space. Real cables are not straight and their routes are not in one public map, so we take 1.4 times the shortest distance over the ground. Delays in the equipment along the cable are not counted.</p>
-          <p>Staying in space usually wins, and by more the farther you go. Both paths have to climb to a satellite first, so between nearby cities they almost tie, and a cable all the way, with no satellite, would be faster than either. The page shows that time too.</p>
-          <p>The comparison assumes that the destination has its own dish. A message to a place without one has to come down at a station.</p>
+          <p><strong>Destination has</strong> tells where the message ends:</p>
+          <ul>
+            <li><strong>Starlink dish</strong>: another Starlink user. Staying in space, the last satellite sends the message straight to that dish.</li>
+            <li><strong>Only internet</strong>: any other place, such as the data centre of a website. Both paths end at a station and a stretch of cable. Staying in space, the message comes down at the station that makes the whole path fastest, often one near the destination.</li>
+          </ul>
+          <p>Staying in space usually wins, and by more the farther you go. Both paths have to climb to a satellite first, so between nearby cities they almost tie. With only internet at the destination, they can even be the same path. There, a cable all the way with no satellite would be faster than either. The page shows that time too.</p>
           <p><strong>Starlink stations</strong> are the small diamonds on the globe: solid when working, hollow when only planned. Paths use only the working ones. The list is unofficial. SpaceX does not publish one, so <a href="https://huggingface.co/datasets/juliensimon/starlink-ground-stations" target="_blank" rel="noopener">volunteers compile it</a> from licence filings and sightings, and some stations may be missing, closed or slightly out of place. This copy is from June 2026.</p>
         </article>
       </div>
@@ -362,6 +366,7 @@
     <p>Send a message between these two, passing it on through satellites.</p>
     <label class="inline" title="Time to pass the message on, besides the time light needs">Delay per hop, ms <input type="number" id="transfer" min="0" step="any" value="1"></label>
     <label class="inline">Max laser range, km <input type="number" id="range" min="1" step="any" placeholder="No limit"></label>
+    <label class="inline" id="destination-field" hidden>Destination has <select id="destination"><option value="dish">Starlink dish</option><option value="internet">Only internet</option></select></label>
     <button type="button" id="find-route">Find path</button>
     <button type="button" id="replay-route" hidden>Replay path</button>
     <div id="route-choice" role="group" aria-label="Way" hidden>

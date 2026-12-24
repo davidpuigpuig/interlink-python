@@ -238,7 +238,9 @@ def cable_route(simulation_id: str):
     a, b = _pair(simulation, body)
     if not (simulation.is_pin(a) and simulation.is_pin(b)):
         abort(400, "A path by cable needs two different pins.")
-    return _hops(fastest_cable_route(simulation, working_stations(), a, b, *_route_settings(body), _hidden(simulation, body)))
+    if not isinstance(body.get("at_first_station"), bool):
+        abort(400, "at_first_station must be true or false.")
+    return _hops(fastest_cable_route(simulation, working_stations(), a, b, *_route_settings(body), body["at_first_station"], _hidden(simulation, body)))
 
 
 @app.post("/api/simulations/<simulation_id>/windows.csv")

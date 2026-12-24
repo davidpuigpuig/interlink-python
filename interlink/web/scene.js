@@ -500,16 +500,16 @@ export class OrbitScene {
       labelled.push(...chosen.map((i) => ({ name: this.simulation.satellites[i].name, world: this.current[i], i })));
       for (const i of new Set([...named, this.hovered])) {
         const each = i === null ? undefined : this.stations[i - this.#firstStation];
-        if (each) labelled.push({ name: `${each.station.name}${each.station.planned ? " (planned)" : ""}`, world: each.world, i });
+        if (each) labelled.push({ name: `${each.station.name}${each.station.planned ? " (planned)" : ""}`, world: each.world, i, onLeft: true }); // a pin is often close, with its name on the right
       }
     }
     while (this.labels.children.length < labelled.length) this.labels.append(document.createElement("span"));
     [...this.labels.children].forEach((label, n) => {
-      const { name, world, i } = labelled[n] ?? {}, point = world && this.#screenPosition(world);
+      const { name, world, i, onLeft } = labelled[n] ?? {}, point = world && this.#screenPosition(world);
       label.hidden = !point?.visible;
       if (label.hidden) return;
       label.textContent = name;
-      label.style.transform = `translate(${point.x + 11}px, ${point.y - 8}px)`;
+      label.style.transform = `translate(${onLeft ? `calc(${point.x - 11}px - 100%)` : `${point.x + 11}px`}, ${point.y - 8}px)`;
       label.style.color = i === null ? "" : i === a ? COLORS.a : i === b ? COLORS.b : "";
     });
   }

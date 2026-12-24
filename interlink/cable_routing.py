@@ -1,7 +1,9 @@
-"""Path from pin to pin that leaves space as soon as it can: up to a satellite, down to a ground station, and the rest by cable.
+"""Path from pin to pin that ends by cable: up to a satellite, down to a ground station, and the rest over the ground.
 
-The rule: a satellite that sees a station sends the message down, and one that sees none passes it on by laser or waits.
-Of all the paths that follow the rule, this finds the one that arrives first.
+Two ways of choosing the station:
+- The first one: a satellite that sees a station sends the message down, and one that sees none passes it on by laser or waits.
+  Of all the paths that follow this rule, the search finds the one that arrives first.
+- Any: the message stays in space for as long as it helps. This is the fastest path to a place without a dish.
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ def working_stations() -> list[Pin]:
 
 def fastest_cable_route(
     simulation: Simulation, stations: Sequence[Pin], source: int, target: int, transfer_s: float, ready_s: float, range_km: float | None,
-    hidden: Collection[int] = (),
+    at_first_station: bool, hidden: Collection[int] = (),
 ) -> list[Hop] | None:
     """Hops, or None if the message cannot arrive in the period. Stations come after the pins of the simulation, and the last hop has cable_km."""
     if source == target or not (simulation.is_pin(source) and simulation.is_pin(target)):
@@ -105,7 +107,8 @@ def fastest_cable_route(
                 continue
             done[node] = True
             now = float(arrival[node])
-            if not go_down(node, now):
+            sees_station = go_down(node, now)
+            if not (sees_station and at_first_station):
                 pass_on(node, now)
         if last_hops:
             hops = last_hops
