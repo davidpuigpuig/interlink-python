@@ -57,11 +57,17 @@
 <aside id="inspector" class="panel" aria-label="Link details" hidden>
   <section>
     <div class="pair">
-      <label><span class="key a"></span>From <input id="sat-a" role="combobox" aria-expanded="false" aria-controls="sat-a-list" aria-autocomplete="list" autocomplete="off" spellcheck="false"></label>
+      <div class="end">
+        <label for="sat-a"><span class="key a"></span>From</label>
+        <input id="sat-a" role="combobox" aria-expanded="false" aria-controls="sat-a-list" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+        <ul id="sat-a-list" class="options" role="listbox" aria-label="From" hidden></ul>
+      </div>
+      <div class="end">
+        <label for="sat-b"><span class="key b"></span>To</label>
+        <input id="sat-b" role="combobox" aria-expanded="false" aria-controls="sat-b-list" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+        <ul id="sat-b-list" class="options" role="listbox" aria-label="To" hidden></ul>
+      </div>
       <button type="button" id="swap" class="quiet" aria-label="Swap the two satellites">Swap</button>
-      <label><span class="key b"></span>To <input id="sat-b" role="combobox" aria-expanded="false" aria-controls="sat-b-list" aria-autocomplete="list" autocomplete="off" spellcheck="false"></label>
-      <ul id="sat-a-list" class="options" role="listbox" aria-label="From" hidden></ul>
-      <ul id="sat-b-list" class="options" role="listbox" aria-label="To" hidden></ul>
     </div>
     <p id="status"></p>
     <dl>
