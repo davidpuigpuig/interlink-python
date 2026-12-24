@@ -288,10 +288,10 @@
           <p>With more than 150 satellites it needs a number, which keeps the search fast. It starts at 5,400 km, the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for Starlink</a>. Satellites far apart in height need more: from Starlink to GPS there are at least 19,000 km.</p>
         </article>
         <article id="guide-cable">
-          <p>With Starlink and a pin as the destination, <strong>Find path</strong> looks for two paths and compares when they arrive. Click on either one to see it on the globe.</p>
+          <p>With Starlink and a pin as the destination, <strong>Find path</strong> looks for two paths, one through space and one by cable, and compares when they arrive. Click on either one to see it on the globe.</p>
           <div class="compare">
             <section>
-              <h4>Stay in space</h4>
+              <h4>Through space</h4>
               <svg viewBox="0 0 300 190" role="img" aria-label="The message goes up to a satellite, across to another by laser, and down to its destination.">
                 <circle class="earth" cx="150" cy="330" r="230"/>
                 <polyline class="route" points="60,118.3 80,45 220,45 240,118.3"/>
@@ -335,10 +335,11 @@
             <li><strong>Dish to internet</strong>: you open a website.</li>
             <li><strong>Internet to dish</strong>: the website answers you.</li>
             <li><strong>Dish to dish</strong>: two Starlink users.</li>
-            <li><strong>Internet to internet</strong>: satellites as a shortcut between two places that already have a cable. The page also shows the time of the direct cable, which is the one to beat.</li>
+            <li><strong>Internet to internet</strong>: satellites as a shortcut between two places that already have a cable. The cable is the one to beat.</li>
           </ul>
-          <p>A place with only internet uses the station that makes the whole path fastest, which is not always the nearest one.</p>
-          <p>Staying in space usually wins, and by more the farther you go. Both paths have to climb to a satellite first, so between nearby cities they almost tie, or are even the same path. There, a cable all the way with no satellite is faster than either.</p>
+          <p>Through space, a place with only internet uses the station that makes the whole path fastest, which is not always the nearest one.</p>
+          <p>When the message starts at a place with only internet, it is on the cable already and has no reason to go up and come straight down. So <strong>Down to cable</strong> becomes <strong>Cable only</strong>: the whole way by cable, with no satellites.</p>
+          <p>Going through space usually wins over long distances, and by more the farther you go. With a dish at the start, both paths have to climb to a satellite first, so between nearby cities they almost tie, or are even the same path. There, a cable all the way with no satellite is faster than either.</p>
           <p><strong>Starlink stations</strong> are the small diamonds on the globe: solid when working, hollow when only planned. Paths use only the working ones. The list is unofficial. SpaceX does not publish one, so <a href="https://huggingface.co/datasets/juliensimon/starlink-ground-stations" target="_blank" rel="noopener">volunteers compile it</a> from licence filings and sightings, and some stations may be missing, closed or slightly out of place. This copy is from June 2026.</p>
         </article>
       </div>
@@ -384,9 +385,8 @@
     <button type="button" id="find-route">Find path</button>
     <button type="button" id="replay-route" hidden>Replay path</button>
     <div id="route-choice" role="group" aria-label="Way" hidden>
-      <button type="button" id="route-space"><span>Stay in space</span><strong></strong></button>
+      <button type="button" id="route-space"><span>Through space</span><strong></strong></button>
       <button type="button" id="route-ground"><span>Down to cable</span><strong></strong></button>
-      <p id="route-direct" hidden><span>Direct cable, no satellites</span><strong></strong></p>
     </div>
     <p id="route-note" hidden></p>
     <ol id="route"></ol>

@@ -103,7 +103,6 @@ dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: spa
 #guide a { font-size: inherit; color: inherit; }
 #pathfinder input { background: var(--space); width: 84px; padding-inline: 8px 2px; margin-left: auto; } #find-route { margin-top: 4px; }
 #route-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border-radius: 7px; background: var(--space); } #route-choice button { display: grid; gap: 1px; padding: 6px 8px; background: none; color: var(--muted); font-weight: 400; font-size: 12px; text-align: left; }
-#route-choice p { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; padding: 6px 8px; border-top: 1px solid var(--rule); font-size: 12px; } #route-choice p strong { color: var(--text); }
 #route-choice strong { font-size: 17px; font-weight: 650; } #route-choice button:hover { color: var(--text); } #route-choice [aria-pressed=true] { background: var(--rule); color: var(--text); } #route-choice [aria-pressed=true] strong { color: var(--route); } #route-ground[aria-pressed=true] strong { color: #ff8a4c; }
 #route:not(:empty) { max-height: 190px; overflow-y: auto; margin: 0 -6px; } #route li p { padding: 4px 6px; } #route strong { color: var(--route); }
 /* The link sits in the corner of the right panel, or alone in that corner while the panel is hidden. */

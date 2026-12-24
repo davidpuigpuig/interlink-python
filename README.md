@@ -43,7 +43,7 @@ With Starlink satellites loaded, the globe shows the known Starlink ground stati
 
 In From and To, each pin has a **Starlink dish** or **Only internet**, such as a data centre. A place with only internet goes by cable to or from the station that makes the whole path fastest.
 
-When the destination is a pin, Find path compares two paths. **Stay in space** goes by laser for as long as it helps. **Down to cable** leaves space at the first satellite that sees a working station and goes on by cable. Between two places with only internet, the time of the direct cable is shown too.
+When the destination is a pin, Find path compares two paths. **Through space** goes by laser for as long as it helps. **Down to cable** leaves space at the first satellite that sees a working station and goes on by cable. When the message starts at a place with only internet, the second path is **Cable only** instead: the whole way by cable, with no satellites.
 
 Cable times are an estimate: 1.4 times the distance over the ground, at 204,000 km/s. Both constants are in `interlink/cable_routing.py`.
 
