@@ -26,6 +26,13 @@ def _ground_reach(positions: np.ndarray) -> float:
     return float(np.sqrt(highest ** 2 - POLE_KM ** 2)) + EQUATOR_KM - POLE_KM
 
 
+def _horizons(simulation: Simulation) -> np.ndarray:
+    """How far each satellite can see before the Earth hides what is beyond, km. Two of them are never in sight at more than the sum."""
+    positions, count = simulation.positions_km, len(simulation.satellites)
+    highest = np.concatenate([np.linalg.norm(positions[i:min(i + CHUNK, count)], axis=-1).max(axis=1) for i in range(0, count, CHUNK)])
+    return np.sqrt(np.maximum(0.0, highest.astype(float) ** 2 - POLE_KM ** 2))
+
+
 def around_earth_km(places: np.ndarray, target: np.ndarray) -> np.ndarray:
     """Shortest way from each place to the target without going through the Earth. Links never cross it, so no path is shorter.
 
@@ -47,6 +54,7 @@ class Links:
         self.step_s, self.last_s, self.last_step = float(simulation.times_s[1]), float(simulation.times_s[-1]), len(simulation.times_s) - 1
         self.closing = _closing_per_step(simulation.positions_km)
         self.ground_reach = _ground_reach(simulation.positions_km) if simulation.pins else 0.0
+        self.horizons = np.append(_horizons(simulation), np.zeros(len(simulation.positions_km) - len(simulation.satellites)))  # none for pins
 
     def step_at(self, time: float) -> int:
         return min(self.last_step, int(time // self.step_s))
@@ -54,7 +62,7 @@ class Links:
     def reach(self, node: int, others: np.ndarray) -> np.ndarray:
         """The longest link from a node to each of the others, km."""
         with_ground = self.simulation.is_pin(node) | (others >= len(self.simulation.satellites))
-        return np.where(with_ground, self.ground_reach, self.range_km)
+        return np.where(with_ground, self.ground_reach, np.minimum(self.range_km, self.horizons[node] + self.horizons[others]))
 
     def arrivals(self, node: int, others: np.ndarray | int, begin: np.ndarray | float) -> np.ndarray:
         return begin + self.transfer_s + self.simulation.distances_km(node, others, begin) / LIGHT_KM_S

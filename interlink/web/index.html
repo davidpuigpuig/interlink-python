@@ -30,7 +30,6 @@
 
   <section class="grow">
     <div class="row"><h2>Satellites</h2><span id="count" class="push"></span><button type="button" id="expand-list" class="expand" title="Open the full list" aria-label="Open the full list" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button></div>
-    <p id="large-note" hidden></p>
     <button type="button" id="add">Add satellites</button>
     <div id="groups" hidden>
       <h3>Live from CelesTrak</h3>
@@ -110,7 +109,11 @@
             <li><strong>Keep selected</strong> deletes the ones that are not ticked. <strong>Remove selected</strong> deletes the ones that are.</li>
             <li>The <svg class="arrows" viewBox="0 0 16 16" role="img" aria-label="expand"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg> button opens a larger view of the list or the timeline, to search or to pick from many.</li>
           </ul>
-          <p>With 150 or fewer, every satellite is compared with every other. With more, you see what one of them sees: the one in <strong>From</strong>.</p>
+          <p>You can simulate any number. They all move in the 3D view, the timeline shows what the one in <strong>From</strong> sees, and <strong>Find path</strong> can use them all. With more than 150 there are too many pairs to compare each satellite with every other, so two things change:</p>
+          <ul>
+            <li><strong>Links</strong> cannot draw every pair in sight, only this pair or those of the first.</li>
+            <li>The CSV of windows has those of the first, and there is no CSV with all the pairs.</li>
+          </ul>
         </article>
         <article id="guide-sight">
           <p>The question is always the same: does the straight line between two points hit the Earth? Radio and laser links need that line to be clear.</p>
@@ -208,6 +211,7 @@
             <text x="177.3" y="118" class="blocked" text-anchor="middle">Blocked</text>
           </svg>
           <p>In the timeline, each green block is one window. <strong>In sight</strong> is the share of the whole simulation that the windows add up to.</p>
+          <p>Scroll over the time bar to zoom in, from days to milliseconds, or pinch it on a touch screen. Drag the hours to move sideways. <strong>Whole simulation</strong> takes you back.</p>
         </article>
         <article id="guide-margin">
           <p>The margin is how high above the ground a link must pass to count. Near the ground, air and weather bend and weaken a signal, so a line that only just misses the Earth is not a good link.</p>
@@ -267,6 +271,7 @@
         </article>
         <article id="guide-hops">
           <p>When two satellites cannot see each other, a message can go through others. Each jump is a hop. <strong>Find path</strong> looks for the path that arrives first, starting at the moment shown in the timeline. Click on the time it gives to play the path again.</p>
+          <p>The timeline zooms in on the path, with a line at each hop, so you can also drag through it by hand. A click on its yellow mark plays it from the start. When playback reaches the path it slows down by itself, and then goes back to your speed.</p>
           <p>Between two pins, the message goes up from the first, passes through one or more satellites and comes down to the second. Other pins do not pass it on.</p>
           <p>The page shows the links that are possible, not each operator's real network. Any satellite here can pass a message on to another in sight, even if the real one has no equipment for it.</p>
           <svg viewBox="0 0 420 250" role="img" aria-label="A cannot see B, so the message goes from A to a third satellite and from there to B.">
@@ -287,8 +292,8 @@
           </svg>
           <p><strong>Delay per hop</strong> is how long a satellite or a pin takes to pass the message on, in milliseconds. The time light needs to cover the distance is added to it, about 18 ms for 5,400 km. The two ends must see each other all that time. If no link is open, the message waits in the satellite that has it.</p>
           <p>It starts at 1 ms, a processing time <a href="https://arxiv.org/pdf/2208.11225" target="_blank" rel="noopener">quoted in studies of satellite networks</a>. A busy network adds queues, and that same study counts 10 ms in all. To send large amounts of data, use a longer one: the thesis behind this page uses 100 s, which is 100,000 ms.</p>
-          <p><strong>Max laser range</strong> is the longest distance a hop can cover. It limits the hops between satellites, not the visibility windows or the links with a pin. Empty means no limit, so only the Earth stops a hop: for Starlink, at about 5,300 km.</p>
-          <p>With more than 150 satellites it needs a number, which keeps the search fast. It starts at 5,400 km, the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for Starlink</a>. Satellites far apart in height need more: from Starlink to GPS there are at least 19,000 km.</p>
+          <p><strong>Max laser range</strong> is the longest distance a hop can cover. It limits the hops between satellites, not the visibility windows or the links with a pin. Empty means no limit, so only the Earth stops a hop: at about 5,300 km for Starlink, 8,000 km for OneWeb and 83,000 km between geostationary satellites.</p>
+          <p>When every satellite is Starlink it starts at 5,400 km, the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for them</a>. For the rest it starts empty. If you set one, satellites far apart in height need a long range: from Starlink to GPS there are at least 19,000 km.</p>
         </article>
         <article id="guide-cable">
           <p>With Starlink and a pin as the destination, <strong>Find path</strong> looks for two paths, one through space and one by cable, and compares when they arrive. Click on either one to play it on the globe, as many times as you like.</p>
@@ -414,7 +419,7 @@
   <div class="row controls">
     <button type="button" id="play" class="primary">Play</button>
     <label class="inline">Speed <select id="speed">
-      <option id="route-speed" hidden></option><option value="1">Real time</option><option value="20">20 s/s</option><option value="60">1 min/s</option><option value="300" selected>5 min/s</option><option value="900">15 min/s</option><option value="3600">1 h/s</option>
+      <option id="path-speed" hidden></option><option value="1">Real time</option><option value="20">20 s/s</option><option value="60">1 min/s</option><option value="300" selected>5 min/s</option><option value="900">15 min/s</option><option value="3600">1 h/s</option>
     </select></label>
     <time id="clock"></time>
     <label class="inline push">Links <select id="link-mode">
@@ -424,7 +429,7 @@
     <button type="button" id="expand-rows" class="expand" title="Open the large timeline" aria-label="Open the large timeline"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button>
   </div>
   <div id="rows">
-    <div id="ruler"><span id="open-links"></span><input type="range" id="scrub" class="scrub" min="0" step="any" value="0" aria-label="Simulation time"><span id="route-span" aria-hidden="true" hidden></span></div>
+    <div id="ruler" class="ruler"><canvas class="ticks" aria-hidden="true"></canvas><input type="range" class="scrub" min="0" step="any" value="0" aria-label="Simulation time"><span class="track" aria-hidden="true"></span><span class="zoom"><span class="hint" aria-hidden="true">Scroll to zoom</span><button type="button" class="whole">Whole simulation</button></span><span id="open-links"></span></div>
     <div id="rows-space"><canvas id="gantt" role="img" aria-label="Visibility windows between the first satellite and every other"></canvas></div>
   </div>
 </section>
@@ -496,7 +501,7 @@
       </div>
       <p id="rows-empty" hidden>No other satellite is left in this simulation.</p>
       <div id="big-rows">
-        <div id="big-ruler"><time id="big-clock"></time><canvas id="big-ticks" aria-hidden="true"></canvas><input type="range" id="big-scrub" class="scrub" min="0" step="any" value="0" aria-label="Simulation time"></div>
+        <div id="big-ruler" class="ruler"><canvas class="ticks" aria-hidden="true"></canvas><input type="range" class="scrub" min="0" step="any" value="0" aria-label="Simulation time"><span class="track" aria-hidden="true"></span><span class="zoom"><span class="hint" aria-hidden="true">Scroll to zoom</span><button type="button" class="whole">Whole simulation</button></span><time id="big-clock"></time></div>
         <div id="big-space"><div id="big-view"><div id="big-names"></div><canvas id="big-bars" role="img" aria-label="Visibility windows between the first satellite and every other"></canvas></div></div>
       </div>
     </section>

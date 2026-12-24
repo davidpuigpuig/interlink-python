@@ -80,7 +80,7 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 #ground .inline input[type=number] { width: 60px; margin-left: auto; } #add-pin { padding: 5px 10px; }
 #file-tools { margin: -6px -6px -4px; } #file-tools button { font-size: 13px; font-weight: 400; }
 #list-tools { display: grid; grid-template-columns: auto auto; justify-content: space-between; justify-items: start; gap: 0; margin: 0 -6px; }
-#large-note, #run-note, #list-count, #list-empty, #rows-count, #rows-empty { color: var(--muted); font-size: 13px; line-height: 1.35; }
+#run-note, #list-count, #list-empty, #rows-count, #rows-empty { color: var(--muted); font-size: 13px; line-height: 1.35; }
 #satellites:empty { display: none; } #groups { flex: 1 0 180px; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; } #groups h3 { font-size: 13px; font-weight: 400; color: var(--muted); margin: 6px 0 4px; }
 #group-buttons { align-self: stretch; margin-inline: -10px; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 #group-buttons button { display: block; width: 100%; padding: 7px 10px; background: none; font-weight: 500; text-align: left; }
@@ -119,23 +119,27 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #downloads button { font-size: 13px; font-weight: 400; padding: 0; }
 #clock, #open-links { white-space: nowrap; }
 #clock { font-size: 16px; font-weight: 650; }
-/* The slider spans the bars plus half a handle on each side, so the handle centre is always on the white line. */
-#ruler { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; height: 24px; background: var(--solid-panel); }
-#open-links { flex: none; width: calc(var(--names) - var(--edge)); }
-.scrub { appearance: none; flex: 1; min-width: 0; height: 100%; margin: 0; cursor: pointer; background: linear-gradient(var(--rule) 0 0) center / calc(100% - 2 * var(--edge)) 4px no-repeat; }
+/* Hours above the slider. The slider spans the bars plus half a handle on each side, so the handle centre is always on the white line. */
+.ruler { position: sticky; top: 0; z-index: 1; height: 42px; display: grid; grid: 18px 24px / var(--names) minmax(0, 1fr); align-items: center; background: var(--solid-panel); touch-action: pan-y; }
+.ruler .ticks { grid-area: 1 / 2; width: 100%; height: 18px; cursor: zoom-in; touch-action: pan-y; } .ruler.zoomed .ticks { cursor: grab; } .ruler.zoomed .ticks:active { cursor: grabbing; }
+.scrub { appearance: none; grid-area: 2 / 2; margin: 0 0 0 calc(-1 * var(--edge)); width: calc(100% + var(--edge)); height: 100%; cursor: pointer; touch-action: pan-y; background: linear-gradient(var(--track, var(--rule)) 0 0) center / calc(100% - 2 * var(--edge)) 4px no-repeat; }
 .scrub::-webkit-slider-thumb { appearance: none; width: calc(2 * var(--edge)); height: calc(2 * var(--edge)); border: 0; border-radius: 50%; background: var(--route); }
 .scrub::-moz-range-thumb { width: calc(2 * var(--edge)); height: calc(2 * var(--edge)); border: 0; border-radius: 50%; background: var(--route); }
-/* From sending to delivery. The markers are taller than the handle, so they show even under it. */
-#route-span {
-  position: absolute; height: 100%; min-width: 8px; pointer-events: none; background: #ffc53d40; border: solid var(--route); border-width: 0 2px;
-  left: calc(var(--names) - 1px + var(--from) * (100% - var(--names) - var(--edge))); width: calc(2px + var(--length) * (100% - var(--names) - var(--edge)));
-}
+.scrub.away::-webkit-slider-thumb { visibility: hidden; } .scrub.away::-moz-range-thumb { visibility: hidden; }
+/* From sending to delivery, with a line where each hop starts. The marks are taller than the handle, so they show even under it. */
+.track { grid-area: 2 / 2; position: relative; height: 100%; margin-right: var(--edge); pointer-events: none; clip-path: inset(0 -8px 0 -1px); }
+.track span { position: absolute; height: 100%; } .track .mark { min-width: 8px; background: #ffc53d40; border: solid var(--route); border-width: 0 2px; } .track .hop { width: 1px; background: var(--route); opacity: .7; }
+.zoom { grid-area: 1 / 1; font-size: 12px; line-height: 18px; } .zoom .hint { color: var(--muted); opacity: 0; transition: opacity .15s; }
+.zoom .whole { display: none; padding: 0; background: none; color: var(--text); font-size: 12px; font-weight: 500; line-height: 18px; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+.ruler.zoomed .whole { display: inline; } .ruler.zoomed .hint { display: none; }
+@media (hover: hover) { .ruler:hover { --track: #46588f; } .ruler:hover .hint { opacity: 1; } }
+#open-links { grid-area: 2 / 1; }
 /* Only the rows in view are drawn: the space gives the scroll its length and the canvas stays in place. */
-#gantt { position: sticky; top: 24px; }
+#gantt { position: sticky; top: 42px; }
 #now { margin-right: -6px; } #expand-list { margin-right: -6px; }
 .expand { flex: none; background: none; padding: 4px; line-height: 0; color: var(--muted); } .expand:hover { color: var(--text); }
 .expand svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-#rows { max-height: 136px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #gantt { display: block; width: 100%; cursor: pointer; }
+#rows { max-height: 154px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #gantt { display: block; width: 100%; cursor: pointer; }
 #timeline .controls { flex-wrap: wrap; } #record.on { color: var(--blocked); }
 #labels span { position: absolute; left: 0; top: 0; font-size: 12px; font-weight: 600; white-space: nowrap; text-shadow: 0 0 4px var(--space), 0 0 4px var(--space); pointer-events: none; will-change: transform; }
 #messages { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(520px, 90vw); display: grid; justify-items: center; gap: 8px; z-index: 3; }
@@ -162,10 +166,8 @@ dialog::backdrop { background: #03071499; }
 #picker-add { font-size: 15px; padding: 9px 18px; }
 #timeline-window { width: min(1500px, 96vw); height: 92vh; }
 #big-rows { --names: 250px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
-#big-ruler { position: sticky; top: 0; z-index: 1; height: 46px; display: grid; grid: 20px 24px / var(--names) minmax(0, 1fr); background: var(--solid-panel); }
-#big-clock { grid-row: 1 / 3; align-self: center; color: var(--text); font-size: 13px; font-weight: 600; } #big-ticks { width: 100%; height: 20px; }
-#big-scrub { grid-column: 2; margin-left: calc(-1 * var(--edge)); width: calc(100% + var(--edge)); }
-#big-view { position: sticky; top: 46px; display: flex; } #big-bars { flex: 1; min-width: 0; cursor: pointer; }
+#big-clock { grid-area: 2 / 1; color: var(--text); font-size: 13px; font-weight: 600; }
+#big-view { position: sticky; top: 42px; display: flex; } #big-bars { flex: 1; min-width: 0; cursor: pointer; }
 #big-names { position: relative; flex: none; width: var(--names); overflow: hidden; }
 #big-names label { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 4px; border-radius: 5px; color: var(--text); cursor: pointer; } #big-names label:hover { background: var(--field); }
 #big-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #big-names span:last-child { flex: none; margin-left: auto; color: var(--muted); font-size: 12px; } #big-names label:has(input:not(:checked)) { color: var(--muted); }

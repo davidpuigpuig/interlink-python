@@ -31,7 +31,7 @@ Up to 150 satellites, every pair is calculated. Above 150, all satellites move i
 
 ## Laser range
 
-The maximum laser range limits the hops of a path, not the visibility windows. Up to 150 satellites it can be empty, which means no limit. Above 150 the search needs a number: 5,400 km to start with, the longest link reported for Starlink.
+The maximum laser range limits the hops of a path, not the visibility windows. Empty means no limit. It starts at 5,400 km when every satellite is Starlink, the longest link reported for them, and empty for the rest.
 
 ## Pins on the ground
 

@@ -37,13 +37,14 @@ def _altitudes_connect(positions: np.ndarray, source: int, target: int, range_km
 
 
 def fastest_laser_route(
-    simulation: Simulation, source: int, target: int, transfer_s: float, ready_s: float, range_km: float,
+    simulation: Simulation, source: int, target: int, transfer_s: float, ready_s: float, range_km: float | None,
     hidden: Collection[int] = (),
 ) -> list[Hop] | None:
-    """Hops that deliver the data soonest, or None if it cannot arrive in the period. Hidden satellites take no part,
-    nor do pins that are not an end."""
+    """Hops that deliver the data soonest, or None if it cannot arrive in the period. range_km can be None for no limit.
+    Hidden satellites take no part, nor do pins that are not an end."""
     if source == target:
         raise ValueError("Sender and receiver must be different satellites.")
+    range_km = np.inf if range_km is None else range_km
     if transfer_s <= 0 or range_km <= 0:
         raise ValueError("Transfer time and laser range must be above zero.")
     positions = simulation.positions_km
@@ -52,7 +53,7 @@ def fastest_laser_route(
         return None
     links = Links(simulation, transfer_s, range_km)
     count, step_s, closing, ground_reach, step_at = len(positions), links.step_s, links.closing, links.ground_reach, links.step_at
-    speed = range_km / (transfer_s + range_km / LIGHT_KM_S) + closing / step_s
+    speed = 1 / (transfer_s / range_km + 1 / LIGHT_KM_S) + closing / step_s
 
     def time_left(places: np.ndarray, step: int) -> np.ndarray:
         way = around_earth_km(places, positions[target, step])

@@ -249,7 +249,7 @@ def test_large_route_arrives_when_the_normal_one_does():
             assert (np.linalg.norm(gap, axis=-1)[during] <= 5400).all()
 
 
-def test_laser_range_is_optional_only_when_every_pair_is_calculated():
+def test_laser_range_is_optional_with_any_number_of_satellites():
     client, records = app.test_client(), PRESETS["iridium"]["satellites"]
     body = {"start": PRESETS["iridium"]["start"] + "+00:00", "hours": 6, "step_s": 60, "margin_km": 20}
     ask = {"a": 0, "b": len(records) - 1, "transfer_s": 100, "ready_s": 0}
@@ -259,10 +259,10 @@ def test_laser_range_is_optional_only_when_every_pair_is_calculated():
     free = client.post(normal, json=ask | {"range_km": None}).json["hops"]
     limited = client.post(normal, json=ask | {"range_km": 5400}).json["hops"]
     assert limited != free
-    assert client.post(large, json=ask | {"range_km": None}).status_code == 400
-    same = client.post(large, json=ask | {"range_km": 5400}).json["hops"]
-    assert (same is None) == (limited is None)
-    assert same is None or same[-1]["end_s"] == pytest.approx(limited[-1]["end_s"], abs=1e-3)
+    for range_km, expected in ((None, free), (5400, limited)):
+        same = client.post(large, json=ask | {"range_km": range_km}).json["hops"]
+        assert (same is None) == (expected is None)
+        assert same is None or same[-1]["end_s"] == pytest.approx(expected[-1]["end_s"], abs=1e-3)
 
 
 def test_hops_last_the_transfer_plus_the_time_light_takes():

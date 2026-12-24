@@ -1,7 +1,8 @@
 // The window with the large timeline: one row for every simulated satellite, ticked or not, seen from the first of the pair.
 // Only the rows in view exist: names are a few reused labels, and bars are drawn on a canvas that stays in place.
 
-import { EDGE, drawRows, drawTicks, rowsHit } from "./charts.js";
+import { EDGE, drawRows, rowsHit } from "./charts.js";
+import { TimeRuler } from "./time-ruler.js";
 
 const ROW_HEIGHT = 28;
 const $ = (id) => document.getElementById(id);
@@ -9,19 +10,18 @@ const number = (value) => value.toLocaleString("en");
 
 export class TimelineWindow {
   /** isShown(record) says if a satellite is ticked. onSelect(records, isShown) and onRemove(records) change the working list,
-   *  onSeek(seconds) moves the time and onPick(index) inspects a satellite. */
-  constructor({ isShown, onSelect, onRemove, onSeek, onPick }) {
-    Object.assign(this, { isShown, rows: [], labels: [] });
+   *  and onPick(index) inspects a satellite. view and ruling are those of TimeRuler. */
+  constructor({ isShown, onSelect, onRemove, onPick, view, ruling }) {
+    Object.assign(this, { isShown, view, rows: [], labels: [], ruler: new TimeRuler($("big-ruler"), view, ruling) });
     const records = () => this.rows.map((row) => row.record);
     $("rows-all").addEventListener("click", () => onSelect(records(), true));
     $("rows-none").addEventListener("click", () => onSelect(records(), false));
     $("rows-keep").addEventListener("click", () => onRemove(records().filter((record) => !isShown(record))));
     $("rows-remove").addEventListener("click", () => onRemove(records().filter(isShown)));
     $("big-names").addEventListener("change", ({ target }) => onSelect([this.rows[target.dataset.row].record], target.checked));
-    $("big-scrub").addEventListener("input", ({ target }) => onSeek(Number(target.value)));
     $("big-bars").addEventListener("click", (event) => {
       const { row, progress } = rowsHit($("big-bars"), event, { scroll: $("big-rows").scrollTop, rowHeight: ROW_HEIGHT, labelWidth: 0 });
-      onSeek(progress * this.duration);
+      ruling.onSeek(view.from + progress * view.span);
       if (this.rows[row] && isShown(this.rows[row].record)) onPick(this.rows[row].index);
     });
     $("big-rows").addEventListener("scroll", () => this.#placeNames());
@@ -50,23 +50,21 @@ export class TimelineWindow {
     $("rows-keep").disabled = shown === 0 || shown === rows.length;
     $("rows-empty").hidden = rows.length > 0;
     $("big-rows").hidden = !rows.length;
-    $("big-scrub").max = duration;
     $("big-space").style.height = `${rows.length * ROW_HEIGHT}px`;
     this.#placeNames();
   }
 
-  /** Draw the bars at a time. inspected is the index of the pair's second satellite, inRoute the set of those carrying the message. */
-  draw(time, clock, inspected, inRoute) {
+  /** Draw the bars at a time. path is the mark on the time bar, inspected is the index of the pair's second satellite, inRoute the set of those carrying the message. */
+  draw(time, clock, path, inspected, inRoute) {
     if (!this.rows.length) return;
     $("big-clock").textContent = clock;
-    $("big-scrub").value = time;
-    drawTicks($("big-ticks"), this.startMs, this.duration);
+    this.ruler.draw(time, this.startMs, path);
     const rowAt = (n) => {
       const { index, record, spans } = this.rows[n], isShown = this.isShown(record);
       return { spans, selected: isShown && index === inspected, inRoute: inRoute.has(index), faded: !isShown };
     };
     const layout = { count: this.rows.length, rowAt, height: this.#height(), scroll: $("big-rows").scrollTop, rowHeight: ROW_HEIGHT, labelWidth: 0 };
-    drawRows($("big-bars"), layout, this.duration, time / this.duration);
+    drawRows($("big-bars"), layout, this.view, time);
   }
 
   #height() { return Math.min(this.rows.length * ROW_HEIGHT, $("big-rows").clientHeight - $("big-ruler").offsetHeight); }

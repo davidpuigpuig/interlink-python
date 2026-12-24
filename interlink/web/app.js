@@ -9,6 +9,8 @@ import { GroundList } from "./ground-list.js";
 import { GrowingList } from "./growing-list.js";
 import { ListWindow } from "./list-window.js";
 import { TimelineWindow } from "./timeline-window.js";
+import { TimeRuler } from "./time-ruler.js";
+import { TimeView } from "./time-view.js";
 import { setUpGuide } from "./guide.js";
 import { confirmRemoval } from "./confirm-removal.js";
 import { readSimulation, simulationText } from "./simulation-file.js";
@@ -18,14 +20,15 @@ import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawQuality, drawRows, rowsHit } from ".
 
 const $ = (id) => document.getElementById(id);
 const REPLAY_SECONDS = 6;
-const DEFAULT_RANGE_KM = 5400; // the longest link reported for Starlink
+const STARLINK_RANGE_KM = 5400; // the longest link reported
 const SHORT_ROUTE_S = 10; // hops of a shorter one are timed from the moment it is sent
 const LIGHT_KM_S = 299792.458;
 const IS_STARLINK = /^STARLINK\b/i;
 const EARTH_RADIUS_KM = 6371; // the mean one, for distances over the ground
+const FOLLOW_SECONDS = 1; // zoomed in, the time bar follows the time unless it would cross it faster than this
 const STALE_MS = 14 * 86400e3;
 const PASSING_MS = 10_000;
-const RULER_HEIGHT = 24; // as in style.css
+const RULER_HEIGHT = 42; // as in style.css
 
 let allPairsLimit, cable, picker, groupList;
 let listed = [];           // the working list of satellite records
@@ -43,8 +46,13 @@ let stations = [];         // Starlink's on the ground. In every index they come
 let route = null;          // hops of the path on screen, and when its message is sent and delivered
 let unusedRoute = null;    // hops of the other one, when two ways are compared
 let sentAt = 0, deliveredAt = 0;
-let rangeIsDefault = false; // the laser range was filled in by the page, not by the user
-let speedBefore = null;    // while a short route plays at its own speed, the one to go back to
+let pathMark = null;       // the same for the time bar
+let rangeIsDefault = true; // the page filled in the laser range, not the user or a saved simulation
+let ownSpeed = null;       // the option with the speed that suits the path
+let chosenSpeed = null;    // the last one the user chose, to go back to after the path
+let slowed = null;         // while the path plays at its own speed: {pauses}, whether to stop on arrival
+let keepsSpeed = false;    // the user chose another speed on the path, so it does not slow down until the next time
+let isHeld = false;        // the user holds the slider, so the time does not run
 let time = 0, playing = false, lastFrame = null, lastDetail = 0;
 let recorder = null;
 let noticeTimer = null;
@@ -89,7 +97,7 @@ const km = (value) => `${Math.round(value).toLocaleString("en")} km`;
 const clockAt = (seconds) => new Date(sim.startMs + seconds * 1000).toISOString();
 const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 const dayTime = (seconds) => dayFormat.format(sim.startMs + seconds * 1000);
-const clockText = () => `${clockAt(time).slice(0, speed() < 1 ? 23 : 19).replace("T", " ")} UTC`;
+const clockText = () => `${clockAt(time).slice(0, speed() < 1 || view.span < 60 ? 23 : 19).replace("T", " ")} UTC`;
 function duration(seconds) {
   if (seconds < 1) return `${(seconds * 1000).toFixed(seconds > 0 && seconds < 0.1 ? 1 : 0)} ms`;
   if (seconds < SHORT_ROUTE_S) return `${seconds.toFixed(1)} s`;
@@ -120,8 +128,11 @@ const listWindow = new ListWindow({ getList: () => ({ listed, selected }), onSel
 
 const groundList = new GroundList({ getPins: () => pins, onChange: changePins, onPlacing: (onPlace) => scene.placePins(onPlace), onCity: (city) => scene.turnTo(city) });
 
+const view = new TimeView(() => (lastDetail = 0));
+const ruling = { onSeek: seek, onHold: (value) => (isHeld = value), onPath: () => playPath({ pauses: !playing }), getTime: () => time };
+const ruler = new TimeRuler($("ruler"), view, ruling);
 const timelineWindow = new TimelineWindow({
-  isShown: (record) => selected.has(record), onSelect: select, onRemove: removeFromList, onSeek: seek, onPick: (index) => choosePair(a, index),
+  isShown: (record) => selected.has(record), onSelect: select, onRemove: removeFromList, onPick: (index) => choosePair(a, index), view, ruling,
 });
 
 /** Redraw the list after its records or their ticks changed, and apply them to the simulation on screen. */
@@ -148,13 +159,12 @@ async function removeFromList(records) {
 
 function showCount() {
   $("count").textContent = !listed.length ? "" : `${selected.size.toLocaleString("en")} of ${listed.length.toLocaleString("en")}`;
-  $("large-note").hidden = selected.size <= allPairsLimit;
   $("remove-selected").disabled = !selected.size;
   $("keep-selected").disabled = !selected.size || selected.size === listed.length;
   $("save-simulation").disabled = !listed.length;
   const missing = sim ? selected.size - shownCount - unusable.filter((record) => selected.has(record)).length : 0;
   const note = missing > 0 ? `${missing.toLocaleString("en")} selected ${missing === 1 ? "satellite is" : "satellites are"} not in this simulation yet. Run it again to include ${missing === 1 ? "it" : "them"}.`
-    : sim && isLarge() && selected.size >= 2 && selected.size <= allPairsLimit ? `Run it again to compare these ${selected.size} with each other.` : "";
+    : sim && isLarge() && selected.size >= 2 && selected.size <= allPairsLimit ? `Run it again to see the links between all ${selected.size}.` : "";
   $("run-note").textContent = note;
   $("run-note").hidden = !note;
 }
@@ -171,6 +181,7 @@ function applySelection() {
     scene.setShown(shown);
     showStations();
     showDishes();
+    showDefaultRange();
     $("inspector").hidden = $("timeline").hidden = shownCount < 2;
     const routeBroken = [...(route ?? []), ...(unusedRoute ?? [])].some((hop) => !isShown(hop.sender) || !isShown(hop.receiver));
     if (routeBroken) clearRoute();
@@ -189,8 +200,13 @@ function applySelection() {
 
 const hasStarlink = () => simRecords.some(({ name }) => IS_STARLINK.test(name));
 
+const isAllStarlink = () => hasStarlink() && simRecords.every((record) => IS_STARLINK.test(record.name) || !selected.has(record));
+
 /** Its stations serve only Starlink, so a path by cable needs every satellite shown to be one. */
-const canUseCable = () => hasStarlink() && simRecords.every((record) => IS_STARLINK.test(record.name) || !selected.has(record));
+const canUseCable = isAllStarlink;
+
+/** Until someone changes it, the laser range is the one known for Starlink, and no limit for the rest. */
+function showDefaultRange() { if (rangeIsDefault) $("range").value = isAllStarlink() ? STARLINK_RANGE_KM : ""; }
 
 function showStations() {
   $("stations-field").hidden = !hasStarlink();
@@ -310,7 +326,7 @@ async function run() {
   scene.setSimulation(sim);
   if (pins.length) $("link-mode").value = "from";
   for (const select of [fromSelect, toSelect]) select.setSatellites(sim.satellites);
-  $("scrub").max = sim.duration;
+  view.reset(sim.duration);
   showPair();
   applySelection();
   setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -403,9 +419,9 @@ async function changePins(wanted, added) {
 /** A large simulation shows what one satellite sees, so the choices about all pairs go away. */
 function showMode() {
   const large = isLarge();
-  $("all-links").hidden = $("all-links").disabled = $("csv-all").hidden = large;
-  if (large && !$("range").value) { $("range").value = DEFAULT_RANGE_KM; rangeIsDefault = true; } // it needs one
-  if (!large && rangeIsDefault) { $("range").value = ""; rangeIsDefault = false; }
+  $("all-links").disabled = $("csv-all").disabled = large;
+  $("all-links").textContent = `All in sight${large ? ` (up to ${allPairsLimit})` : ""}`;
+  $("csv-all").textContent = `All pairs, every step${large ? ` (up to ${allPairsLimit} satellites)` : ""}`;
   $("link-mode").value = large ? "from" : "all";
   $("csv").textContent = large ? "Windows from the first" : "All windows";
 }
@@ -425,10 +441,11 @@ async function choosePair(i, j) {
 }
 
 function clearRoute() {
-  route = unusedRoute = null;
-  withdrawRouteSpeed();
+  route = unusedRoute = pathMark = null;
+  withdrawSpeed();
+  if (view.isOnPath) view.showAll();
   $("route").replaceChildren();
-  $("route-span").hidden = $("route-choice").hidden = $("route-note").hidden = true;
+  $("route-choice").hidden = $("route-note").hidden = true;
 }
 
 function showPair() {
@@ -492,39 +509,40 @@ function directComparison(hops, ready) {
 }
 
 const speed = () => Number($("speed").value);
-const atRouteSpeed = () => $("speed").selectedOptions[0] === $("route-speed");
 
-/** Offer a speed made for this route, so that it lasts a few seconds however short it is. */
-function offerRouteSpeed(total) {
+/** Find the fastest speed that still makes the path last a few seconds. A short one gets a speed of its own. */
+function offerSpeed(total) {
+  const speeds = [...$("speed").options].filter((option) => option !== $("path-speed")), lasts = (option) => total / Number(option.value) >= REPLAY_SECONDS;
+  ownSpeed = lasts(speeds[1]) ? speeds.findLast(lasts) : $("path-speed"); // real time would be too slow or too fast
+  if (ownSpeed !== $("path-speed")) return;
   const own = total / REPLAY_SECONDS;
-  $("route-speed").value = own;
-  $("route-speed").textContent = own < 1 ? "Slow motion" : "This path";
-  $("route-speed").hidden = false;
+  ownSpeed.value = own;
+  ownSpeed.textContent = own < 1 ? "Slow motion" : "This path";
+  ownSpeed.hidden = false;
 }
 
-function takeRouteSpeed() {
-  if ($("route-speed").hidden || atRouteSpeed()) return;
-  speedBefore = $("speed").value;
-  $("route-speed").selected = true;
+function withdrawSpeed() {
+  speedUp();
+  $("path-speed").hidden = true;
 }
 
-function leaveRouteSpeed() {
-  if (atRouteSpeed()) $("speed").value = speedBefore;
+/** Give the path its own speed until the message arrives. */
+function slowDown({ pauses }) {
+  slowed = { pauses };
+  ownSpeed.selected = true;
 }
 
-function withdrawRouteSpeed() {
-  leaveRouteSpeed();
-  $("route-speed").hidden = true;
+function speedUp() {
+  if (slowed) $("speed").value = chosenSpeed;
+  slowed = null;
 }
 
-/** Replay the message from the start, at the fastest speed that still lasts a few seconds. */
-function playMessage() {
-  const total = deliveredAt - sentAt;
-  const speeds = [...$("speed").options].filter((option) => option !== $("route-speed")).map((option) => Number(option.value));
-  if (total / speeds[1] < REPLAY_SECONDS) { offerRouteSpeed(total); takeRouteSpeed(); } // real time would be too slow or too fast
-  else $("speed").value = speeds.findLast((each) => total / each >= REPLAY_SECONDS);
+/** Play the path from the start. */
+function playPath({ pauses }) {
   $("link-mode").value = "pair";
   seek(sentAt);
+  keepsSpeed = false;
+  slowDown({ pauses });
   setPlaying(true);
   scene.followMessage();
 }
@@ -596,23 +614,23 @@ function showWays(found, ready) {
 function showRoute(hops, unused, ready) {
   route = hops;
   unusedRoute = unused;
-  withdrawRouteSpeed();
+  withdrawSpeed();
   chooseRows();
   if (isLarge()) $("rows").scrollTop = 0;
-  $("route-span").hidden = false;
   [sentAt, deliveredAt] = [ready, hops.at(-1).end_s];
+  pathMark = { sentAt, deliveredAt, hops };
   const total = deliveredAt - sentAt, cables = hops.filter((hop) => hop.cable_km), cableKm = cables.reduce((sum, hop) => sum + hop.cable_km, 0), links = hops.length - cables.length;
-  $("route-span").style.setProperty("--from", sentAt / sim.duration);
-  $("route-span").style.setProperty("--length", total / sim.duration);
+  offerSpeed(total);
   const summary = element("li", "");
   const text = document.createElement("p");
   text.append(element("strong", `Arrives in ${duration(total)}`), `${links ? ` with ${links} ${links === 1 ? "hop" : "hops"}${cableKm ? " and" : ""}` : " with"}${cableKm ? ` about ${km(cableKm)} of cable` : ""}. ${numberIn("range") === null && !cableKm ? directComparison(hops, ready) : ""}`);
   summary.append(text);
-  playMessage();
+  playPath({ pauses: true });
+  view.showPath(sentAt, deliveredAt);
   $("route").replaceChildren(summary, ...hops.map((hop) => {
     const item = document.createElement("li"), button = Object.assign(document.createElement("button"), { type: "button" });
     button.append(element("span", `${nameOf(hop.sender)} to ${nameOf(hop.receiver)}${hop.cable_km ? ", by cable" : ""}`), element("span", total < SHORT_ROUTE_S ? `+${duration(hop.start_s - ready)}` : clockAt(hop.start_s).slice(11, 19)));
-    button.addEventListener("click", () => { seek(hop.start_s); takeRouteSpeed(); });
+    button.addEventListener("click", () => seek(hop.start_s));
     item.append(button);
     return item;
   }));
@@ -631,7 +649,31 @@ function fitScene() {
 
 // ---------- time
 
-function seek(seconds) { time = Math.min(Math.max(seconds, 0), sim.duration); lastDetail = 0; }
+function seek(seconds) {
+  time = Math.min(Math.max(seconds, 0), sim.duration);
+  view.reveal(time);
+  lastDetail = 0;
+}
+
+const isOnPath = () => route !== null && sentAt <= time && time < deliveredAt;
+
+/** Let the time run. It slows down on the path, also when a single frame would jump over it. */
+function advance(elapsed) {
+  const before = time, next = time + elapsed * speed();
+  if (route && !slowed && !keepsSpeed && time < deliveredAt && next >= sentAt && Number(ownSpeed.value) < speed()) {
+    time = Math.max(time, sentAt);
+    slowDown({ pauses: false });
+    scene.followMessage();
+  } else if (slowed && next >= deliveredAt) {
+    time = deliveredAt;
+    if (slowed.pauses) setPlaying(false);
+    speedUp();
+  } else {
+    time = Math.min(next, sim.duration);
+  }
+  if (time >= sim.duration) setPlaying(false);
+  if (view.has(before) && !view.has(time) && view.span / speed() > FOLLOW_SECONDS) view.moveTo(time);
+}
 
 function setPlaying(value) {
   playing = value;
@@ -682,7 +724,7 @@ function showDetails() {
   $("clock").dateTime = clockAt(time);
   const [seen, total] = isLarge() ? [inSight.filter((i) => !isPin(i)).length, shownCount - (isPin(a) ? 0 : 1)] : [shownWindows.filter(([, , spans]) => isOpen(spans)).length, shownWindows.length];
   $("open-links").textContent = `${seen.toLocaleString("en")} of ${total.toLocaleString("en")} in sight`;
-  $("scrub").value = time;
+  ruler.draw(time, sim.startMs, pathMark);
   sight[b].forEach(([from, to], i) => $("windows").children[i].firstChild.classList.toggle("current", from <= time && time <= to));
   route?.forEach((hop, i) => $("route").children[i + 1].firstChild.classList.toggle("current", hop.start_s <= time && time < hop.end_s));
   const inRoute = routeRows();
@@ -691,7 +733,7 @@ function showDetails() {
     const i = rowSatellites[n];
     return { name: sim.satellites[i].name, spans: sight[i], selected: i === b, inRoute: inRoute.has(i) };
   };
-  drawRows($("gantt"), { count, rowAt, height, scroll: $("rows").scrollTop }, sim.duration, time / sim.duration);
+  drawRows($("gantt"), { count, rowAt, height, scroll: $("rows").scrollTop }, view, time);
 }
 
 const routeActive = () => route !== null && sentAt <= time && time <= deliveredAt;
@@ -714,19 +756,12 @@ function frame(now) {
   const elapsed = lastFrame === null ? 0 : Math.min((now - lastFrame) / 1000, 0.1);
   lastFrame = now;
   if (!sim) { scene.draw(0, { links: [], bold: [] }); return; }
-  if (playing) {
-    const before = time;
-    time = Math.min(time + elapsed * speed(), sim.duration);
-    if (atRouteSpeed() && before < deliveredAt && time >= deliveredAt) { // at this speed, nothing would seem to move from here on
-      seek(deliveredAt);
-      setPlaying(false);
-      leaveRouteSpeed();
-    }
-    if (time >= sim.duration) setPlaying(false);
-  }
+  view.move(now);
+  if (!isOnPath()) { keepsSpeed = false; speedUp(); }
+  if (playing && !isHeld) advance(elapsed);
   if (now - lastDetail > 80 || lastDetail === 0) {
     if (shownCount >= 2) showDetails();
-    if (timelineWindow.isOpen) timelineWindow.draw(time, clockText(), b, routeRows());
+    if (timelineWindow.isOpen) timelineWindow.draw(time, clockText(), pathMark, b, routeRows());
     lastDetail = now;
   }
   if (shownCount < 2) { scene.draw(time, { a: null, b: null, links: [], bold: [] }); return; }
@@ -763,6 +798,7 @@ function toggleRecording() {
 setUpGuide();
 $("date-warning-close").addEventListener("click", () => ($("date-warning").hidden = true));
 $("notice-close").addEventListener("click", () => notify(""));
+chosenSpeed = $("speed").value;
 $("rows").style.setProperty("--names", `${LABEL_WIDTH}px`);
 $("rows").style.setProperty("--edge", `${EDGE}px`);
 new ResizeObserver(fitScene).observe($("timeline"));
@@ -791,26 +827,35 @@ $("swap").addEventListener("click", () => choosePair(b, a));
 $("find-route").addEventListener("click", () => attempt($("find-route"), findPaths));
 $("stations").addEventListener("change", showStations);
 $("range").addEventListener("input", () => (rangeIsDefault = false));
-$("speed").addEventListener("change", () => { if (atRouteSpeed() && !(sentAt <= time && time < deliveredAt)) seek(sentAt); }); // elsewhere, nothing would seem to move
+$("speed").addEventListener("change", () => {
+  if ($("speed").selectedOptions[0] === $("path-speed")) {
+    if (!isOnPath()) seek(sentAt); // elsewhere, nothing would seem to move
+    slowDown({ pauses: !playing });
+  } else {
+    chosenSpeed = $("speed").value;
+    slowed = null;
+    keepsSpeed = isOnPath();
+  }
+});
 $("csv").addEventListener("click", () => attempt($("csv"), async () => download(await api.windowsBlob(sim.id, a, hiddenSatellites()), "interlink-windows.csv")));
 $("csv-pair").addEventListener("click", () => attempt($("csv-pair"), () => downloadSteps([a, b], "interlink-pair-steps.csv")));
 $("csv-all").addEventListener("click", () => attempt($("csv-all"), () => downloadSteps(null, "interlink-all-steps.csv")));
 $("play").addEventListener("click", () => setPlaying(!playing));
-$("scrub").addEventListener("input", (event) => seek(Number(event.target.value)));
 $("link-mode").addEventListener("change", () => (lastDetail = 0));
 $("record").addEventListener("click", () => attempt(null, async () => toggleRecording()));
 $("chart").addEventListener("click", (event) => seek((event.offsetX / $("chart").clientWidth) * sim.duration));
 $("gantt").addEventListener("click", (event) => {
   const { row, progress } = rowsHit($("gantt"), event, { scroll: $("rows").scrollTop });
   const other = rowSatellites[row];
-  if (progress !== null) seek(progress * sim.duration);
+  if (progress !== null) seek(view.from + progress * view.span);
   if (other !== undefined && other !== b) choosePair(a, other);
 });
 document.addEventListener("keydown", (event) => {
   if (!sim || event.target.closest("input, select, textarea, button, dialog")) return;
   if (event.key === " ") { event.preventDefault(); setPlaying(!playing); }
-  if (event.key === "ArrowRight") seek(time + sim.step_s);
-  if (event.key === "ArrowLeft") seek(time - sim.step_s);
+  const step = Math.min(sim.step_s, view.span / 50);
+  if (event.key === "ArrowRight") seek(time + step);
+  if (event.key === "ArrowLeft") seek(time - step);
 });
 
 attempt(null, async () => {
@@ -822,7 +867,6 @@ attempt(null, async () => {
   scene.setStations(stations);
   const working = stations.filter(({ planned }) => !planned).length;
   $("stations-field").title = `${working} working and ${stations.length - working} planned, which are hollow. From public filings and enthusiasts, not from Starlink.`;
-  $("large-note").textContent = `Over ${allPairsLimit}, you see what one satellite sees: the first of the pair. With ${allPairsLimit} or fewer, all are compared with each other.`;
   picker = new Picker({ groups: sources.groups, loadGroup: api.loadGroup, parseTle: api.parseTle, onAdd: addToList });
   groupList = new GroupList({ groups: sources.groups, loadGroup: api.loadGroup, onLoad: addToList });
   startField.date = new Date();

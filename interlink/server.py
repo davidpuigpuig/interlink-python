@@ -224,9 +224,7 @@ def route(simulation_id: str):
     simulation, body = _simulation(simulation_id), request.get_json()
     a, b = _pair(simulation, body)
     transfer_s, ready_s, range_km = _route_settings(body)
-    if range_km is None and simulation.pair_windows is None:
-        abort(400, "With this many satellites, a path needs a maximum laser range.")
-    if range_km is None:
+    if range_km is None and simulation.pair_windows is not None:
         return _hops(fastest_route(simulation, a, b, transfer_s, ready_s, _hidden(simulation, body)))
     return _hops(fastest_laser_route(simulation, a, b, transfer_s, ready_s, range_km, _hidden(simulation, body)))
 

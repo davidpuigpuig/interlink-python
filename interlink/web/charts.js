@@ -6,8 +6,11 @@ const MUTED = "#a6b3dc", RULE = "#2b3b6b", TEXT = "#edf1ff";
 export const ROW_HEIGHT = 16;
 export const LABEL_WIDTH = 140;
 export const EDGE = 8; // space after the bars, half the slider handle, so the handle can sit on both ends
-const TICK_MINUTES = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 7200, 14400];
-const TICK_SPACE = 80; // pixels
+const TICK_SECONDS = [
+  0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30,
+  ...[1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 7200, 14400].map((minutes) => minutes * 60),
+];
+const TICK_SPACE = 64; // pixels
 
 function prepare(canvas, height) {
   const width = canvas.clientWidth, ratio = devicePixelRatio;
@@ -54,10 +57,11 @@ export function drawQuality(canvas, values, progress, { unit, offset = 0 }) {
 }
 
 /** Draws the rows in view: height pixels, starting scroll pixels below the first. rowAt(i) returns {name, spans, selected, inRoute, faded}.
- *  Without a labelWidth, the names are left to the page. */
-export function drawRows(canvas, { count, rowAt, height, scroll, rowHeight = ROW_HEIGHT, labelWidth = LABEL_WIDTH }, duration, progress) {
+ *  Without a labelWidth, the names are left to the page. view holds the times at both ends, {from, to}. */
+export function drawRows(canvas, { count, rowAt, height, scroll, rowHeight = ROW_HEIGHT, labelWidth = LABEL_WIDTH }, view, time) {
   canvas.style.height = `${height}px`;
   const { context, width } = prepare(canvas, height), plot = width - labelWidth - EDGE;
+  const x = (at) => labelWidth + ((Math.min(Math.max(at, view.from), view.to) - view.from) / (view.to - view.from)) * plot;
   for (let i = Math.floor(scroll / rowHeight); i < count && i * rowHeight < scroll + height; i++) {
     const { name, spans, selected, inRoute, faded } = rowAt(i), top = i * rowHeight - scroll, gap = rowHeight / (selected ? 8 : 4);
     if (labelWidth) {
@@ -71,24 +75,32 @@ export function drawRows(canvas, { count, rowAt, height, scroll, rowHeight = ROW
     context.fillStyle = COLORS.open;
     context.globalAlpha = selected ? 1 : faded ? 0.2 : 0.6;
     for (const [from, to] of spans) {
-      context.fillRect(labelWidth + (from / duration) * plot, top + gap, Math.max(1, ((to - from) / duration) * plot), rowHeight - 2 * gap);
+      if (to >= view.from && from <= view.to) context.fillRect(x(from), top + gap, Math.max(1, x(to) - x(from)), rowHeight - 2 * gap);
     }
     context.globalAlpha = 1;
   }
+  if (time < view.from || time > view.to) return;
   context.fillStyle = TEXT;
-  context.fillRect(labelWidth + progress * plot - 1, 0, 2, height);
+  context.fillRect(x(time) - 1, 0, 2, height);
 }
 
-/** Draws UTC times over a plot as wide as the bars of drawRows, at round intervals. Midnight shows the day. */
-export function drawTicks(canvas, startMs, duration) {
-  const { context, width } = prepare(canvas, canvas.clientHeight), plot = width - EDGE;
-  const step = TICK_MINUTES.map((minutes) => minutes * 60).find((seconds) => (seconds / duration) * plot >= TICK_SPACE) ?? duration;
+/** Draws UTC times over a plot as wide as the bars of drawRows, at round intervals. Midnight shows the day,
+ *  and times between two seconds only their milliseconds. */
+export function drawTicks(canvas, startMs, view) {
+  const { context, width } = prepare(canvas, canvas.clientHeight), plot = width - EDGE, span = view.to - view.from, start = startMs / 1000;
+  const step = TICK_SECONDS.find((seconds) => (seconds / span) * plot >= TICK_SPACE) ?? span;
   context.fillStyle = MUTED;
-  for (let at = Math.ceil(startMs / 1000 / step) * step - startMs / 1000; at <= duration; at += step) {
-    const [, day, month, , clock] = new Date(startMs + at * 1000).toUTCString().split(" "), x = (at / duration) * plot;
-    const text = clock.startsWith("00:00") ? `${Number(day)} ${month}` : clock.slice(0, 5), half = context.measureText(text).width / 2;
+  const last = Math.floor((start + view.to) / step + 1e-3); // the dates are so long that the last decimals are lost
+  for (let n = Math.ceil((start + view.from) / step - 1e-3); n <= last; n++) {
+    const text = tickText(new Date(Math.round(n * step * 1000)), step), x = ((n * step - start - view.from) / span) * plot, half = context.measureText(text).width / 2;
     if (x >= half && x + half <= width) context.fillText(text, x - half, canvas.clientHeight / 2);
   }
+}
+
+function tickText(date, step) {
+  if (date.getUTCMilliseconds()) return `${date.getUTCMilliseconds()} ms`;
+  const [, day, month, , clock] = date.toUTCString().split(" ");
+  return clock === "00:00:00" ? `${Number(day)} ${month}` : step < 60 ? clock : clock.slice(0, 5);
 }
 
 /** Where a click on the rows canvas landed: row index and progress from 0 to 1, or null progress on a name. */
