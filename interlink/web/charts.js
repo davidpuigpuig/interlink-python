@@ -1,4 +1,4 @@
-// The two canvas charts: link clearance over time, and the window rows of one satellite.
+// The two canvas charts: quality of a link over time, and the window rows of one satellite.
 
 import { COLORS } from "./scene.js";
 
@@ -23,17 +23,18 @@ function prepare(canvas, height) {
   return { context, width };
 }
 
-export function drawClearance(canvas, clearance, progress) {
+/** Draws values over time, green above zero and red below. Its labels add `offset` to the values. */
+export function drawQuality(canvas, values, progress, { unit, offset = 0 }) {
   const height = 110, { context, width } = prepare(canvas, height);
   let low = 0, high = 0;
-  for (const value of clearance) { low = Math.min(low, value); high = Math.max(high, value); }
+  for (const value of values) { low = Math.min(low, value); high = Math.max(high, value); }
   const pad = 14, span = high - low || 1;
-  const x = (k) => (k / (clearance.length - 1)) * width;
+  const x = (k) => (k / (values.length - 1)) * width;
   const y = (value) => pad + ((high - value) / span) * (height - 2 * pad);
-  const zero = y(0);
+  const zero = y(0), label = (value) => `${Math.round(value + offset).toLocaleString("en")}${unit}`;
   const shape = new Path2D();
   shape.moveTo(0, zero);
-  clearance.forEach((value, k) => shape.lineTo(x(k), y(value)));
+  values.forEach((value, k) => shape.lineTo(x(k), y(value)));
   shape.lineTo(width, zero);
   for (const [color, top, size] of [[COLORS.open, 0, zero], [COLORS.blocked, zero, height - zero]]) {
     context.save();
@@ -46,8 +47,8 @@ export function drawClearance(canvas, clearance, progress) {
   }
   context.fillStyle = MUTED;
   context.fillRect(0, zero - 0.5, width, 1);
-  context.fillText(`${Math.round(high).toLocaleString("en")} km`, 5, 6);
-  if (low < 0) context.fillText(`${Math.round(low).toLocaleString("en")} km`, 5, height - 6);
+  context.fillText(label(high), 5, 6);
+  if (low < 0) context.fillText(label(low), 5, height - 6);
   context.fillStyle = TEXT;
   context.fillRect(progress * width - 1, 0, 2, height);
 }

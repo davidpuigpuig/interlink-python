@@ -33,23 +33,28 @@ Up to 150 satellites, every pair is calculated. Above 150, all satellites move i
 
 The maximum laser range limits the hops of a path, not the visibility windows. Up to 150 satellites it can be empty, which means no limit. Above 150 the search needs a number: 5,400 km to start with, the longest link reported for Starlink.
 
+## Pins on the ground
+
+Add a pin and click on the globe. Pins can be renamed, and adding, changing or removing one needs no new run. Either end of a path can be a pin or a satellite. From pin to pin, the message goes up, through satellites, and down: it does not use other pins on the way. A satellite links with a pin when it is above the minimum elevation, 10 degrees to start with. The laser range does not limit these links.
+
 ## Hiding satellites
 
 Untick a satellite to take it out of the 3D view, the timeline, the paths and the CSV files, without running again. Tick it to bring it back. Keep selected removes every satellite that is not ticked. The expand button of the list opens it whole, to search, filter, hide or remove many at once. The expand button of the timeline opens a large timeline with every satellite, longest in sight first, to pick the few you want to follow.
 
 ## Saved simulations
 
-**Save to a file** keeps the satellites with their orbital data, the start, the duration, the step, the margin and the seconds per hop. **Open a saved one** restores them and runs the simulation again, with the same result even after CelesTrak updates its data.
+**Save to a file** keeps the satellites with their orbital data, the start, the duration, the step, the margin, the pins, the minimum elevation and the path settings. **Open a saved one** restores them and runs the simulation again, with the same result even after CelesTrak updates its data.
 
 ## CSV files
 
 - **All windows**: one row per window, with both satellites, start, end and duration.
-- **Every step**, for one pair or all pairs: one row per pair and time step. Time, both positions (km, inertial TEME frame), distance, clearance of the link above the Earth plus the margin, and `in_sight` as 1 or 0. Up to 1,000,000 rows, so that Excel can open it.
+- **Every step**, for one pair or all pairs: one row per pair and time step. Time, both positions (km, inertial TEME frame), distance, clearance of the link above the Earth plus the margin, and `in_sight` as 1 or 0. A link with a pin has `elevation_deg` instead of a clearance. Up to 1,000,000 rows, so that Excel can open it.
 
 ## Method
 
 - SGP4 with the deep-space model, run from each satellite's own element epoch (`sgp4` library).
 - Two satellites are in sight when the segment between them stays above a sphere of 6378 km plus the margin (20 km, as in the thesis). `interlink/visibility.py` explains the difference from Eq. 8 of Awad et al. (2012).
+- A pin sees a satellite when its angle above the horizon exceeds the minimum elevation. Pins are at sea level on the WGS84 ellipsoid and turn with the Earth (Greenwich mean sidereal time). Terrain and refraction are not modelled.
 - Relay routes use Dijkstra on arrival time. A hop takes the sending time plus the time light needs for the distance, inside one uninterrupted window.
 - A window or gap shorter than the time step can be missed. Lower the step for short contacts.
 - Positions degrade with the age of the elements. The page warns beyond 14 days.
@@ -61,6 +66,7 @@ Untick a satellite to take it out of the 3D view, the timeline, the paths and th
 | `interlink/elements.py` | TLE and CelesTrak records |
 | `interlink/simulation.py` | Propagation and all pair windows |
 | `interlink/visibility.py` | Clearance and window edges |
+| `interlink/ground.py` | Pins: position and elevation |
 | `interlink/routing.py` | Fastest relay |
 | `interlink/celestrak.py` | Live groups, cached for 2 hours |
 | `interlink/export.py` | CSV of every time step |

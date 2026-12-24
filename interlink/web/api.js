@@ -25,19 +25,35 @@ export const loadSources = () => request("api/sources");
 export const loadGroup = async (group) => (await request(`api/groups/${group}`)).satellites;
 export const parseTle = async (text) => (await post("api/tle", { text })).satellites;
 
+let base = null; // the latest simulation without pins: {positions, windows}
+
 /** Above all_pairs_limit satellites the result has windows: null, and loadSight gives those of one satellite. */
 export async function runSimulation(setup) {
   const result = await post("api/simulations", setup);
   const positions = result.positions_km === null ? new Float32Array(await file(`api/simulations/${result.id}/positions`, "arrayBuffer")) : floats(result.positions_km);
+  base = { positions, windows: result.windows };
   return { ...result, startMs: Date.parse(result.start), duration: (result.steps - 1) * result.step_s, positions };
 }
 
-/** Windows from satellite a to each satellite, by index, in a large simulation. */
+/** Put these pins, [{name, lat, lon}], on the ground instead of the current ones. In every index they come after the satellites.
+ *  Resolves to the positions and windows of the simulation with them. */
+export async function setPins(id, pins, minElevation) {
+  const { positions, windows } = base;
+  const ground = await post(`api/simulations/${id}/pins`, { pins, min_elevation_deg: minElevation }), places = floats(ground.positions_km);
+  const all = new Float32Array(positions.length + places.length);
+  all.set(positions);
+  all.set(places, positions.length);
+  return { positions: all, windows: windows && [...windows, ...ground.windows] };
+}
+
+/** Windows from a to each satellite and pin, by index, in a large simulation. */
 export const loadSight = async (id, a) => (await request(`api/simulations/${id}/sight?a=${a}`)).windows;
 
+/** Each step of a link: its distance, and its quality, which is positive when it is open. The quality is the clearance in km
+ *  or, with a pin, the degrees above the minimum elevation. */
 export async function loadPair(id, a, b) {
   const pair = await request(`api/simulations/${id}/pair?a=${a}&b=${b}`);
-  return { clearance: floats(pair.clearance_km), distance: floats(pair.distance_km) };
+  return { quality: floats(pair.quality), distance: floats(pair.distance_km) };
 }
 
 // `hidden` holds the indices of satellites that take no part in a route or a file of every pair.

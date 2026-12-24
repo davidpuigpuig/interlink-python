@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import numpy as np
 from sgp4.api import SGP4_ERRORS, SatrecArray
 
-from .elements import Satellite
+from .elements import Satellite, julian_date
+from .ground import Pin, elevation_deg, pin_positions_km
 from .visibility import EARTH_RADIUS_KM, Window, clearance_km, windows
 
 ALL_PAIRS_LIMIT = 150  # satellites. Beyond this, a simulation is large: windows are calculated from one satellite at a time
@@ -38,22 +39,69 @@ class Excluded:
 
 @dataclass(frozen=True)
 class Simulation:
+    """Satellites and, after them in every index, the pins on the ground."""
+
     satellites: list[Satellite]
     start: datetime
     times_s: np.ndarray            # (steps,)
-    positions_km: np.ndarray       # (satellites, steps, 3), inertial TEME frame
+    positions_km: np.ndarray       # (satellites + pins, steps, 3), inertial TEME frame
     margin_km: float
     pair_windows: dict[tuple[int, int], list[Window]] | None  # keys have i < j. None in a large simulation
     excluded: tuple[Excluded, ...] = ()
+    pins: tuple[Pin, ...] = ()
+    min_elevation_deg: float = 0
+
+    @property
+    def names(self) -> list[str]:
+        return [each.name for each in (*self.satellites, *self.pins)]
+
+    def is_pin(self, i: int) -> bool:
+        return i >= len(self.satellites)
+
+    def other_pins(self, *ends: int) -> set[int]:
+        """Pins that are not an end of a route. They take no part in it, because only satellites pass messages on."""
+        return set(range(len(self.satellites), len(self.positions_km))) - set(ends)
+
+    def with_pins(self, pins: Sequence[Pin], min_elevation_deg: float) -> Simulation:
+        """The same satellites with these pins instead of the current ones."""
+        for pin in pins:
+            if not (-90 <= pin.lat <= 90 and -180 <= pin.lon <= 180):
+                raise SimulationError(f"{pin.name}: the latitude goes from -90 to 90 and the longitude from -180 to 180.")
+        if not 0 <= min_elevation_deg < 90:
+            raise SimulationError("The minimum elevation must be at least 0 degrees and below 90.")
+        count = len(self.satellites)
+        ground = [pin_positions_km(pin, self.start, self.times_s)[None].astype(self.positions_km.dtype) for pin in pins]
+        found = replace(self, positions_km=np.concatenate([self.positions_km[:count], *ground]), pins=tuple(pins), min_elevation_deg=min_elevation_deg)
+        if self.pair_windows is None:
+            return found
+        pair_windows = {pair: spans for pair, spans in self.pair_windows.items() if pair[1] < count}
+        for pin in range(count, count + len(pins)):
+            pair_windows |= {(i, pin): spans for i, spans in enumerate(found.windows_from(pin)[:count])}
+        return replace(found, pair_windows=pair_windows)
 
     def windows_between(self, a: int, b: int) -> list[Window]:
-        return self.pair_windows[(min(a, b), max(a, b))]
+        return [] if self.is_pin(a) and self.is_pin(b) else self.pair_windows[(min(a, b), max(a, b))]
 
-    def clearance_between(self, a: int, b: int) -> np.ndarray:
-        return clearance_km(self.positions_km[a], self.positions_km[b], self.margin_km)
+    def link_quality(self, a: int, others: np.ndarray, steps: slice = slice(None)) -> np.ndarray:
+        """(others, steps), positive when the link is open. Between satellites, km above the Earth and the margin.
+        From a pin, degrees above the minimum elevation. Two pins never see each other."""
+        places = self.positions_km[others, steps]
+        here = np.broadcast_to(self.positions_km[a, steps], places.shape)
+        on_ground = np.asarray(others) >= len(self.satellites)
+        if self.is_pin(a):
+            quality = np.full(places.shape[:-1], -np.inf)
+            quality[~on_ground] = elevation_deg(here[~on_ground], places[~on_ground]) - self.min_elevation_deg
+            return quality
+        quality = clearance_km(here, places, self.margin_km)
+        if on_ground.any():
+            quality[on_ground] = elevation_deg(places[on_ground], here[on_ground]) - self.min_elevation_deg
+        return quality
+
+    def quality_between(self, a: int, b: int) -> np.ndarray:
+        return self.link_quality(a, np.array([b]))[0]
 
     def distances_km(self, a: int, others: np.ndarray | int, seconds: np.ndarray | float) -> np.ndarray:
-        """Distance from satellite a to others, each at its own time of the simulation, on straight lines between steps."""
+        """Distance from a to others, each at its own time of the simulation, on straight lines between steps."""
         steps = np.asarray(seconds) / self.times_s[1]
         k = np.minimum(len(self.times_s) - 2, np.floor(steps)).astype(int)
         gaps = [self.positions_km[a, at].astype(float) - self.positions_km[others, at] for at in (k, k + 1)]
@@ -61,11 +109,10 @@ class Simulation:
         return np.linalg.norm(gaps[0] * (1 - part) + gaps[1] * part, axis=-1)
 
     def windows_from(self, a: int) -> list[list[Window]]:
-        """Windows from satellite a to each satellite, by index. Its own entry is empty."""
+        """Windows from a to each satellite and pin, by index. Its own entry is empty."""
         found = []
-        for first in range(0, len(self.satellites), CHUNK):
-            clearances = clearance_km(self.positions_km[a], self.positions_km[first:first + CHUNK], self.margin_km)
-            found += [windows(self.times_s, clearance) for clearance in clearances]
+        for others in np.split(np.arange(len(self.positions_km)), range(CHUNK, len(self.positions_km), CHUNK)):
+            found += [windows(self.times_s, quality) for quality in self.link_quality(a, others)]
         found[a] = []
         return found
 
@@ -73,11 +120,6 @@ class Simulation:
         """Satellites whose elements are too old, or too new, to trust for this start time."""
         ages = [(s.name, (self.start - s.epoch) / timedelta(days=1)) for s in self.satellites]
         return [(name, age) for name, age in ages if abs(age) > STALE_DAYS]
-
-
-def julian_date(when: datetime) -> tuple[float, float]:
-    since = when - datetime(1970, 1, 1, tzinfo=timezone.utc)
-    return 2440587.5 + since.days, since.seconds / 86400 + since.microseconds / 86400e6
 
 
 def _problem(satellite: Satellite, start: datetime) -> str | None:

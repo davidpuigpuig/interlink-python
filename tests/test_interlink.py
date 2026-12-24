@@ -10,6 +10,7 @@ import pytest
 
 from interlink import celestrak
 from interlink.elements import ElementsError, from_record, parse_tle_text
+from interlink.ground import Pin, elevation_deg, pin_positions_km
 from interlink.large_routing import fastest_laser_route
 from interlink.routing import fastest_route
 from interlink.server import app
@@ -287,3 +288,72 @@ def test_a_route_never_uses_a_hidden_satellite():
     found = [fastest_route(normal, 0, last, 100, 0, hidden), fastest_laser_route(normal, 0, last, 100, 0, 1e6, hidden)]
     assert all(hop.receiver not in hidden for hops in found for hop in hops)
     assert abs(found[0][-1].end_s - found[1][-1].end_s) < 0.1
+
+
+# Pins on the ground
+
+BARCELONA, TOKYO = Pin("Barcelona", 41.39, 2.17), Pin("Tokyo", 35.68, 139.69)
+
+
+def test_elevation_from_the_ground():
+    [[pole], [equator]] = (pin_positions_km(Pin("", lat, 0), MAY_2019, np.array([0.0])) for lat in (90, 0))
+    assert elevation_deg(pole, pole * 1.2) == pytest.approx(90)
+    assert elevation_deg(pole, pole + np.array([1000.0, 0, 0])) == pytest.approx(0)
+    assert elevation_deg(equator, equator + np.array([0, 0, 500.0])) == pytest.approx(0)
+    assert elevation_deg(pole, -pole) == pytest.approx(-90)
+    [lifted] = pin_positions_km(BARCELONA, MAY_2019, np.array([0.0]))
+    assert elevation_deg(lifted, lifted * 1.2) == pytest.approx(89.81, abs=0.01)  # the vertical does not go through the centre
+
+
+def test_a_geostationary_satellite_stays_at_the_same_elevation():
+    simulation = run_preset("anik").with_pins([Pin("Ottawa", 45.42, -75.7), BARCELONA], 5)
+    count = len(simulation.satellites)
+    heights = simulation.quality_between(count, index(simulation, "Anik G1"))
+    assert np.ptp(heights) < 0.5 and heights.min() > 0
+    assert simulation.windows_between(0, count) == [(0.0, 86400.0)] and simulation.windows_between(0, count + 1) == []
+
+
+def test_a_path_goes_up_through_satellites_and_down():
+    normal = run_preset("iridium").with_pins([BARCELONA, TOKYO, Pin("Paris", 48.86, 2.35)], 10)
+    count = len(normal.satellites)
+    for route in (lambda hidden: fastest_route(normal, count, count + 1, 10, 0, hidden),
+                  lambda hidden: fastest_laser_route(normal, count, count + 1, 10, 0, 1e6, hidden)):
+        hops = route([])
+        assert len(hops) >= 2 and all(hop.receiver < count for hop in hops[:-1])
+        for hop in hops:
+            assert any(a <= hop.start_s and hop.end_s <= b for a, b in normal.windows_between(hop.sender, hop.receiver))
+        assert all(hop.receiver != hops[0].receiver for hop in route([hops[0].receiver]))
+
+
+def test_pins_can_change_and_are_checked():
+    first = run_preset("iridium")
+    changed = first.with_pins([TOKYO], 30).with_pins([BARCELONA], 10)
+    same = first.with_pins([BARCELONA], 10)
+    assert changed.pair_windows == same.pair_windows and np.array_equal(changed.positions_km, same.positions_km)
+    assert changed.with_pins([], 10).pair_windows == first.pair_windows
+    with pytest.raises(SimulationError, match="latitude"):
+        first.with_pins([Pin("X", 91, 0)], 10)
+    with pytest.raises(SimulationError, match="minimum elevation"):
+        first.with_pins([], 90)
+
+
+def test_pins_through_the_api():
+    client, records = app.test_client(), PRESETS["iridium"]["satellites"]
+    body = {"start": PRESETS["iridium"]["start"] + "+00:00", "hours": 6, "step_s": 60, "margin_km": 20}
+    pins = {"pins": [vars(BARCELONA), vars(TOKYO)], "min_elevation_deg": 10}
+    a, arrivals = len(records), []
+    for copies in (1, ALL_PAIRS_LIMIT // len(records) + 1):
+        base, count = f"/api/simulations/{client.post('/api/simulations', json=body | {'satellites': records * copies}).json['id']}", a * copies
+        found = client.post(f"{base}/pins", json=pins).json
+        assert (found["windows"] is None) == (copies > 1)
+        assert len(client.get(f"{base}/sight?a={count}").json["windows"]) == count + 2
+        assert client.get(f"{base}/pair?a={count}&b=0").status_code == 200
+        assert client.get(f"{base}/pair?a={count}&b={count + 1}").status_code == 400
+        ask = {"a": count, "b": count + 1, "transfer_s": 10, "ready_s": 0, "range_km": 5400}
+        arrivals.append(client.post(f"{base}/route", json=ask).json["hops"][-1]["end_s"])
+        header, first, *_ = csv.reader(client.post(f"{base}/steps.csv", json={"a": count, "b": 0}).text.splitlines())
+        row = dict(zip(header, first))
+        assert (row["satellite_1"], row["clearance_km"]) == ("Barcelona", "") and -90 <= float(row["elevation_deg"]) <= 90
+        assert "Barcelona" in client.post(f"{base}/windows.csv", json={"a": count}).text
+    assert arrivals[0] == pytest.approx(arrivals[1], abs=1e-3)
+    assert client.post(f"{base}/pins", json={"pins": [{"name": "X", "lat": 99, "lon": 0}], "min_elevation_deg": 10}).status_code == 400

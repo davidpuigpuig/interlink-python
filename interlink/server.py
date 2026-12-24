@@ -17,6 +17,7 @@ from . import celestrak
 from .earth import ROTATION_RAD_PER_S, sidereal_angle, sun_direction
 from .elements import ElementsError, from_record, parse_tle_text
 from .export import steps_csv
+from .ground import Pin
 from .large_routing import fastest_laser_route
 from .routing import fastest_route
 from .simulation import ALL_PAIRS_LIMIT, Simulation, SimulationError, simulate, simulate_large
@@ -54,10 +55,10 @@ def _number(source, key: str) -> float:
     return value
 
 
-def _satellite_index(simulation: Simulation, source, key: str) -> int:
+def _index(simulation: Simulation, source, key: str) -> int:
     index = _number(source, key)
-    if index not in range(len(simulation.satellites)):
-        abort(400, f"'{key}' is not a satellite in this simulation.")
+    if index not in range(len(simulation.positions_km)):
+        abort(400, f"'{key}' is not a satellite or a pin in this simulation.")
     return int(index)
 
 
@@ -70,9 +71,16 @@ def _hidden(simulation: Simulation, body: dict) -> set[int]:
 
 
 def _pair(simulation: Simulation, source) -> tuple[int, int]:
-    a, b = _satellite_index(simulation, source, "a"), _satellite_index(simulation, source, "b")
+    a, b = _index(simulation, source, "a"), _index(simulation, source, "b")
     if a == b:
-        abort(400, "Choose two different satellites.")
+        abort(400, "Choose two different ends.")
+    return a, b
+
+
+def _linked_pair(simulation: Simulation, source) -> tuple[int, int]:
+    a, b = _pair(simulation, source)
+    if simulation.is_pin(a) and simulation.is_pin(b):
+        abort(400, "Two pins have no link between them.")
     return a, b
 
 
@@ -156,24 +164,40 @@ def create_simulation():
     )
 
 
+@app.post("/api/simulations/<simulation_id>/pins")
+def set_pins(simulation_id: str):
+    simulation, body = _simulation(simulation_id), request.get_json()
+    chosen = body.get("pins")
+    if not isinstance(chosen, list) or not all(isinstance(each, dict) for each in chosen):
+        abort(400, "'pins' must be a list of points.")
+    pins = [Pin(str(each.get("name", "")), _number(each, "lat"), _number(each, "lon")) for each in chosen]
+    simulation = simulations[simulation_id] = simulation.with_pins(pins, _number(body, "min_elevation_deg"))
+    count = len(simulation.satellites)
+    return jsonify(
+        positions_km=_base64_floats(simulation.positions_km[count:]),
+        windows=None if simulation.pair_windows is None else [[i, j, spans] for (i, j), spans in simulation.pair_windows.items() if j >= count],
+    )
+
+
 @app.get("/api/simulations/<simulation_id>/positions")
 def positions(simulation_id: str):
-    return Response(_simulation(simulation_id).positions_km.astype("<f4").tobytes(), mimetype="application/octet-stream")
+    simulation = _simulation(simulation_id)
+    return Response(simulation.positions_km[:len(simulation.satellites)].astype("<f4").tobytes(), mimetype="application/octet-stream")
 
 
 @app.get("/api/simulations/<simulation_id>/sight")
 def sight(simulation_id: str):
     simulation = _simulation(simulation_id)
-    return jsonify(windows=simulation.windows_from(_satellite_index(simulation, request.args, "a")))
+    return jsonify(windows=simulation.windows_from(_index(simulation, request.args, "a")))
 
 
 @app.get("/api/simulations/<simulation_id>/pair")
 def pair(simulation_id: str):
     simulation = _simulation(simulation_id)
-    a, b = _pair(simulation, request.args)
+    a, b = _linked_pair(simulation, request.args)
     distance = np.linalg.norm(simulation.positions_km[a] - simulation.positions_km[b], axis=-1)
     return jsonify(
-        clearance_km=_base64_floats(simulation.clearance_between(a, b)),
+        quality=_base64_floats(simulation.quality_between(a, b)),
         distance_km=_base64_floats(distance),
     )
 
@@ -206,17 +230,17 @@ def windows_csv(simulation_id: str):
     writer.writerow(["satellite_1", "satellite_2", "start_utc", "end_utc", "duration_s"])
     start = simulation.start.astimezone(timezone.utc)
     if simulation.pair_windows is None:
-        a = _satellite_index(simulation, body, "a")
+        a = _index(simulation, body, "a")
         pairs = [((a, j), spans) for j, spans in enumerate(simulation.windows_from(a))]
     else:
         pairs = simulation.pair_windows.items()
-    hidden = _hidden(simulation, body)
+    hidden, names = _hidden(simulation, body), simulation.names
     for (i, j), spans in pairs:
         if i in hidden or j in hidden:
             continue
         for opens, closes in spans:
             writer.writerow([
-                simulation.satellites[i].name, simulation.satellites[j].name,
+                names[i], names[j],
                 *((start + timedelta(seconds=t)).strftime("%Y-%m-%dT%H:%M:%SZ") for t in (opens, closes)),
                 round(closes - opens, 1),
             ])
@@ -227,7 +251,7 @@ def windows_csv(simulation_id: str):
 def every_step_csv(simulation_id: str):
     simulation, body = _simulation(simulation_id), request.get_json()
     if "a" in body:
-        pairs = [_pair(simulation, body)]
+        pairs = [_linked_pair(simulation, body)]
     elif simulation.pair_windows is None:
         abort(400, "This simulation is too large to export every pair.")
     else:

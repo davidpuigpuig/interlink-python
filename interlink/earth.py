@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from math import asin, atan2, cos, radians, sin
 
-from .simulation import julian_date
+from .elements import julian_date
 
 ROTATION_RAD_PER_S = 7.292115855e-5
 

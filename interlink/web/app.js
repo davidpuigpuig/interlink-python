@@ -5,6 +5,7 @@ import { OrbitScene } from "./scene.js";
 import { Picker } from "./picker.js";
 import { GroupList } from "./group-list.js";
 import { catalogNumber, recordKey } from "./records.js";
+import { GroundList } from "./ground-list.js";
 import { GrowingList } from "./growing-list.js";
 import { ListWindow } from "./list-window.js";
 import { TimelineWindow } from "./timeline-window.js";
@@ -13,13 +14,14 @@ import { confirmRemoval } from "./confirm-removal.js";
 import { readSimulation, simulationText } from "./simulation-file.js";
 import { DateField } from "./date-field.js";
 import { SatelliteSelect } from "./satellite-select.js";
-import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawClearance, drawRows, rowsHit } from "./charts.js";
+import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawQuality, drawRows, rowsHit } from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
 const REPLAY_SECONDS = 6;
 const DEFAULT_RANGE_KM = 5400; // the longest link reported for Starlink
 const SHORT_ROUTE_S = 10; // hops of a shorter one are timed from the moment it is sent
 const LIGHT_KM_S = 299792.458;
+const EARTH_RADIUS_KM = 6371; // the mean one, for distances over the ground
 const STALE_MS = 14 * 86400e3;
 const PASSING_MS = 10_000;
 const RULER_HEIGHT = 24; // as in style.css
@@ -28,12 +30,14 @@ let allPairsLimit, picker, groupList;
 let listed = [];           // the working list of satellite records
 let selected = new Set();  // those of the list that are ticked: shown now if they were simulated, and part of the next run
 let sim = null;            // latest simulation. A large one has no windows of its own
-let simRecords = [];       // the record of each simulated satellite, by index
+let simRecords = [];       // the record of each simulated satellite, by index. Pins come after them
+let pins = [];             // points on the ground: {name, lat, lon}
 let unusable = [];         // records the latest simulation left out
-let sight = [];            // windows from satellite a to each satellite, by index
+let sight = [];            // windows from a to each satellite and pin, by index
+let farSight = [];         // the same from b, when both ends are pins
 let rowSatellites = [];    // satellites with a timeline row
-let pair = null;           // clearance and distance of the inspected pair
-let a = 0, b = 1, pairRequest = 0;
+let pair = null;           // quality and distance of the link between a and b. None between two pins
+let a = 0, b = 1, pairRequest = 0, pinRequest = 0; // a and b are indices of satellites or pins
 let route = null;          // hops of the path found, and when its message is sent and delivered
 let sentAt = 0, deliveredAt = 0;
 let rangeIsDefault = false; // the laser range was filled in by the page, not by the user
@@ -44,8 +48,10 @@ let noticeTimer = null;
 
 const scene = new OrbitScene($("stage"), $("labels"), (index, extend) => (extend ? choosePair(a, index) : choosePair(index, b)));
 
-/** Whether a simulated satellite is ticked. Hidden ones leave the view, the timeline, the routes and the files. */
-function isShown(index) { return selected.has(simRecords[index]); }
+const isPin = (index) => index >= simRecords.length;
+
+/** Whether a simulated satellite is ticked. Hidden ones leave the view, the timeline, the routes and the files. Pins always show. */
+function isShown(index) { return isPin(index) || selected.has(simRecords[index]); }
 const hiddenSatellites = () => simRecords.flatMap((record, i) => (selected.has(record) ? [] : [i]));
 
 const fromSelect = new SatelliteSelect($("sat-a"), $("sat-a-list"), isShown, (index) => choosePair(index, b));
@@ -109,6 +115,8 @@ const list = new GrowingList($("satellites"), (record) => {
 
 const listWindow = new ListWindow({ getList: () => ({ listed, selected }), onSelect: select, onRemove: removeFromList });
 
+const groundList = new GroundList({ getPins: () => pins, onChange: changePins, onPlacing: (onPlace) => scene.placePins(onPlace) });
+
 const timelineWindow = new TimelineWindow({
   isShown: (record) => selected.has(record), onSelect: select, onRemove: removeFromList, onSeek: seek, onPick: (index) => choosePair(a, index),
 });
@@ -154,8 +162,8 @@ let shownWindows = [];   // windows of the pairs where both are, in a normal sim
 /** Show the ticked satellites of the simulation and hide the rest. Moves the pair on when one of its two is hidden. */
 function applySelection() {
   if (sim) {
-    const shown = [...simRecords.keys()].filter(isShown);
-    shownCount = shown.length;
+    const shown = [...sim.satellites.keys()].filter(isShown);
+    shownCount = shown.length - pins.length;
     shownWindows = isLarge() ? [] : sim.windows.filter(([i, j]) => isShown(i) && isShown(j));
     scene.setShown(shown);
     $("inspector").hidden = $("timeline").hidden = shownCount < 2;
@@ -202,7 +210,7 @@ function download(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 60e3);
 }
 
-const SETTINGS = { hours: "hours", step_s: "step", margin_km: "margin", transfer_s: "transfer", range_km: "range" }; // name in the file -> input
+const SETTINGS = { hours: "hours", step_s: "step", margin_km: "margin", transfer_s: "transfer", range_km: "range", min_elevation_deg: "elevation" }; // name in the file -> input
 
 /** The number in a field, or null when it is empty. */
 const numberIn = (id) => ($(id).value === "" ? null : Number($(id).value));
@@ -210,7 +218,7 @@ const numberIn = (id) => ($(id).value === "" ? null : Number($(id).value));
 function saveSimulation() {
   const settings = Object.fromEntries(Object.entries(SETTINGS).map(([key, id]) => [key, numberIn(id)]));
   const start = startMinute();
-  const text = simulationText({ start: `${start}Z`, ...settings, satellites: listed, selected });
+  const text = simulationText({ start: `${start}Z`, ...settings, pins, satellites: listed, selected });
   download(new Blob([text], { type: "application/json" }), `simulation-${start.replace(":", "")}.json`);
 }
 
@@ -218,9 +226,11 @@ function saveSimulation() {
 function openSimulation(text) {
   const setup = readSimulation(text, allPairsLimit);
   startField.date = new Date(setup.start);
+  setup.min_elevation_deg ??= Number($("elevation").defaultValue);
   for (const [key, id] of Object.entries(SETTINGS)) $(id).value = setup[key] ?? "";
   rangeIsDefault = false;
   ({ satellites: listed, selected } = setup);
+  changePins(setup.pins);
   showList();
   runIfPossible();
 }
@@ -233,16 +243,21 @@ const isOpen = (spans) => spans.some(([from, to]) => from <= time && time <= to)
 
 async function run() {
   const satellites = listed.filter((record) => selected.has(record));
-  let result, data, spans, second = 1;
+  let result, ends, first = 0, second = 1;
   $("run").textContent = "Calculating";
   try {
     result = await api.runSimulation({
       satellites, start: `${startMinute()}+00:00`,
       hours: Number($("hours").value), step_s: Number($("step").value), margin_km: Number($("margin").value),
     }, (progress) => ($("run").textContent = `Calculating ${Math.round(100 * progress)}%`));
-    spans = await loadSight(result, 0);
-    if (result.windows === null) second = Math.max(1, spans.findIndex(([first]) => first?.[0] === 0)); // start with one in sight
-    data = await api.loadPair(result.id, 0, second);
+    const count = result.satellites.length;
+    result = await withPins(result, count);
+    if (pins.length) [first, second] = [count, count + 1];
+    if (pins.length === 1 || result.windows === null && !pins.length) { // start with one in sight
+      const spans = await loadSight(result, first);
+      second = Math.max(first === 0 ? 1 : 0, spans.findIndex(([window]) => window?.[0] === 0));
+    }
+    ends = await loadEnds(result, first, second);
   } finally {
     $("run").textContent = "Run simulation";
   }
@@ -251,10 +266,12 @@ async function run() {
   sim = result;
   simRecords = satellites.filter((_, i) => !leftOut.has(i));
   unusable = satellites.filter((_, i) => leftOut.has(i));
-  [a, b, pair, sight, time] = [0, second, data, spans, 0];
+  takeEnds(first, second, ends);
+  time = 0;
   if (modeChanged) showMode();
   $("rows").scrollTop = 0;
   scene.setSimulation(sim);
+  if (pins.length) $("link-mode").value = "from";
   for (const select of [fromSelect, toSelect]) select.setSatellites(sim.satellites);
   $("scrub").max = sim.duration;
   showPair();
@@ -283,13 +300,13 @@ function warnAboutDate() {
   const days = sim.stale.map(([, age]) => Math.abs(age)).sort((one, other) => one - other);
   const old = sim.stale.filter(([, age]) => Math.abs(age) * 86400e3 > STALE_MS), others = old.length - 1;
   let text = "";
-  if (days.length > sim.satellites.length / 2) text = `Approximate: orbit data is ${Math.round(days[days.length >> 1])} days from this date.`;
+  if (days.length > simRecords.length / 2) text = `Approximate: orbit data is ${Math.round(days[days.length >> 1])} days from this date.`;
   else if (old.length) text = `Approximate: the orbit data of ${old[0][0]}${others ? ` and ${others} more` : ""} is over ${STALE_MS / 86400e3} days from this date.`;
   $("date-warning-text").textContent = text;
   $("date-warning").hidden = !text;
 }
 
-/** Windows from satellite i to each satellite: already in a normal simulation, calculated on request in a large one. */
+/** Windows from i to each satellite and pin: already in a normal simulation, calculated on request in a large one. */
 async function loadSight(simulation, i) {
   if (simulation.windows === null) return api.loadSight(simulation.id, i);
   const spans = simulation.satellites.map(() => []);
@@ -300,6 +317,52 @@ async function loadSight(simulation, i) {
   return spans;
 }
 
+/** What the panels show about two ends, by index. Two pins have no link, so each brings what it sees. */
+async function loadEnds(simulation, i, j) {
+  const bothPins = simulation.satellites[i].pin && simulation.satellites[j].pin;
+  const [data, spans, farSpans] = await Promise.all([
+    bothPins ? null : api.loadPair(simulation.id, i, j), i === a && simulation === sim ? sight : loadSight(simulation, i), bothPins ? loadSight(simulation, j) : [],
+  ]);
+  return { data, spans, farSpans };
+}
+
+function takeEnds(i, j, { data, spans, farSpans }) {
+  pairRequest++; // an older request must not replace these
+  [a, b, pair, sight, farSight] = [i, j, data, spans, farSpans];
+}
+
+/** The simulation with the current pins after its satellites. */
+async function withPins(simulation, count) {
+  const minElevation = pins.length ? numberIn("elevation") ?? NaN : 0, found = await api.setPins(simulation.id, pins, minElevation);
+  const satellites = [...simulation.satellites.slice(0, count), ...pins.map((pin) => ({ name: pin.name, pin }))];
+  return { ...simulation, ...found, minElevation, satellites };
+}
+
+/** Replace the pins, which needs no new run. One just added becomes an end of the path: the first, or the second if that is a pin. */
+async function changePins(wanted, added) {
+  pins = wanted;
+  groundList.show();
+  if (!sim) { scene.setPins(pins); return; }
+  const request = ++pinRequest, { id } = sim;
+  await attempt(null, async () => {
+    const found = await withPins(sim, simRecords.length), indexOf = (pin) => found.satellites.findIndex((each) => each.pin === pin);
+    const kept = [a, b].map((i) => (isPin(i) ? indexOf(sim.satellites[i].pin) : i)); // -1 when it was removed
+    if (added) kept[isPin(a) ? 1 : 0] = indexOf(added);
+    const others = [...found.satellites.keys()].filter((i) => i >= simRecords.length || isShown(i)).reverse(); // pins first
+    const first = kept[0] >= 0 ? kept[0] : others.find((i) => i !== kept[1]) ?? 0;
+    const second = kept[1] >= 0 && kept[1] !== first ? kept[1] : others.find((i) => i !== first) ?? 1;
+    const ends = await loadEnds(found, first, second);
+    if (sim.id !== id || request !== pinRequest) return;
+    sim = found;
+    takeEnds(first, second, ends);
+    scene.setSimulation(sim, { keepView: true });
+    if (added) $("link-mode").value = "from"; // what the pins see, instead of every link
+    for (const select of [fromSelect, toSelect]) select.setSatellites(sim.satellites);
+    showPair();
+    applySelection();
+  });
+}
+
 /** A large simulation shows what one satellite sees, so the choices about all pairs go away. */
 function showMode() {
   const large = isLarge();
@@ -307,7 +370,7 @@ function showMode() {
   if (large && !$("range").value) { $("range").value = DEFAULT_RANGE_KM; rangeIsDefault = true; } // it needs one
   if (!large && rangeIsDefault) { $("range").value = ""; rangeIsDefault = false; }
   $("link-mode").value = large ? "from" : "all";
-  $("csv").textContent = large ? "Windows of the first satellite" : "All windows";
+  $("csv").textContent = large ? "Windows from the first" : "All windows";
 }
 
 async function choosePair(i, j) {
@@ -315,10 +378,10 @@ async function choosePair(i, j) {
   if (i === j) return;
   const wanted = sim.id, request = ++pairRequest;
   await attempt(null, async () => {
-    const [data, spans] = await Promise.all([api.loadPair(wanted, i, j), i === a ? sight : loadSight(sim, i)]);
+    const ends = await loadEnds(sim, i, j);
     if (sim.id !== wanted || request !== pairRequest) return; // a newer choice replaced this one
     if (isLarge() && i !== a) $("rows").scrollTop = 0; // the rows are in another order
-    [a, b, pair, sight] = [i, j, data, spans];
+    takeEnds(i, j, ends);
     showPair();
     if (!isShown(a) || !isShown(b)) applySelection(); // hidden while the data was on its way
   });
@@ -336,25 +399,31 @@ function showPair() {
   fromSelect.value = a;
   toSelect.value = b;
   chooseRows();
-  const spans = sight[b];
-  $("share").textContent = `${((100 * timeInSight(spans)) / sim.duration).toFixed(1)}%`;
+  const spans = sight[b], withPin = isPin(a) || isPin(b);
+  const labels = pair ? ["Distance", withPin ? "Elevation" : "Clearance", "In sight"] : ["Over the ground", "From sees", "To sees"];
+  ["distance", "quality", "share"].forEach((id, n) => ($(`${id}-label`).textContent = labels[n]));
+  $("chart").hidden = $("csv-pair").hidden = !pair;
+  if (pair) $("share").textContent = `${((100 * timeInSight(spans)) / sim.duration).toFixed(1)}%`;
+  else $("distance").textContent = km(overGround(sim.satellites[a].pin, sim.satellites[b].pin));
+  $("chart").setAttribute("aria-label", withPin ? "Elevation of the satellite over time" : "Clearance of the link above the Earth over time");
   $("windows").replaceChildren(...(spans.length ? spans.map(([from, to]) => {
     const item = document.createElement("li"), button = Object.assign(document.createElement("button"), { type: "button" });
     button.append(element("span", dayTime(from)), element("span", duration(to - from)));
     button.addEventListener("click", () => seek(from));
     item.append(button);
     return item;
-  }) : [element("p", "These two never see each other in this period.")]));
+  }) : [element("p", pair ? "These two never see each other in this period." : "Two pins on the ground are linked through satellites. Find path looks for the way.")]));
   if (timelineWindow.isOpen) timelineWindow.update(wholeTimeline());
   lastDetail = 0;
 }
 
-/** Every other shown satellite. In a large simulation, the route or the inspected one come first, then those longest in sight. */
+/** Every other shown satellite, and the pins it sees. In a large simulation or from a pin, where most rows are empty,
+ *  the route and the inspected one come first, then those longest in sight. */
 function chooseRows() {
-  rowSatellites = [...sim.satellites.keys()].filter((i) => i !== a && isShown(i));
+  rowSatellites = [...sim.satellites.keys()].filter((i) => i !== a && isShown(i) && !(isPin(a) && isPin(i)));
   $("rows-space").style.height = `${rowSatellites.length * ROW_HEIGHT}px`;
-  if (!isLarge()) return;
-  const first = [...new Set([...(route ?? []).map((hop) => hop.receiver), b])];
+  if (!isLarge() && !isPin(a)) return;
+  const first = [...new Set([...(route ?? []).map((hop) => hop.receiver), b])].filter((i) => rowSatellites.includes(i));
   const seconds = sight.map(timeInSight);
   const longest = rowSatellites.filter((i) => !first.includes(i)).sort((i, j) => seconds[j] - seconds[i]);
   rowSatellites = [...first, ...longest];
@@ -368,7 +437,15 @@ function wholeTimeline() {
   return { first: sim.satellites[a].name, rows: rows.sort((x, y) => y.seconds - x.seconds), duration: sim.duration, startMs: sim.startMs };
 }
 
+/** Great-circle distance between two pins, km. */
+function overGround(one, other) {
+  const radians = (degrees) => (degrees * Math.PI) / 180, half = (from, to) => Math.sin(radians(to - from) / 2) ** 2;
+  const h = half(one.lat, other.lat) + Math.cos(radians(one.lat)) * Math.cos(radians(other.lat)) * half(one.lon, other.lon);
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
 function directComparison(hops, ready) {
+  if (!pair) return "";
   if (hops.length === 1) return "The direct link is the fastest.";
   const transfer = Number($("transfer").value);
   const light = (seconds) => pair.distance[Math.min(Math.round(seconds / sim.step_s), sim.steps - 1)] / LIGHT_KM_S;
@@ -475,7 +552,9 @@ function setPlaying(value) {
 
 function linksToDraw() {
   const mode = $("link-mode").value;
-  if (mode === "from" && isLarge()) return inSight.filter((i) => i !== b).map((i) => ({ a, b: i, open: true }));
+  if (mode === "from" && (isLarge() || isPin(a))) {
+    return [...inSight.filter((i) => i !== b).map((i) => ({ a, b: i, open: true })), ...farInSight.map((i) => ({ a: b, b: i, open: true }))];
+  }
   if (mode === "from") {
     return sim.satellites.flatMap((_, i) => (i === a || i === b || !isShown(i) ? [] : [{ a, b: i, open: isOpen(sight[i]) }]));
   }
@@ -483,23 +562,40 @@ function linksToDraw() {
   return [];
 }
 
-let links = [], inSight = []; // inSight: shown satellites that a sees now
-function showDetails() {
-  inSight = sight.flatMap((spans, i) => (isOpen(spans) && isShown(i) ? [i] : []));
-  links = linksToDraw();
-  const open = isOpen(sight[b]), at = Math.min(Math.round(time / sim.step_s), sim.steps - 1);
-  $("status").textContent = open ? "In line of sight" : "Blocked by Earth";
-  $("status").className = open ? "open" : "blocked";
+/** Say how the link between a and b is at a step, or what each of two pins sees. */
+function showStatus(at) {
+  const open = isOpen(sight[b]);
+  $("status").className = !pair ? "" : open ? "open" : "blocked";
+  if (!pair) {
+    $("status").textContent = "Ground to ground";
+    [$("quality").textContent, $("share").textContent] = [inSight, farInSight].map((seen) => seen.length.toLocaleString("en"));
+    return;
+  }
   $("distance").textContent = km(pair.distance[at]);
-  $("clearance").textContent = km(pair.clearance[at]);
+  if (isPin(a) || isPin(b)) {
+    const elevation = pair.quality[at] + sim.minElevation;
+    $("status").textContent = open ? "In view" : elevation > 0 ? "Too low in the sky" : "Below the horizon";
+    $("quality").textContent = `${elevation.toFixed(1)}°`;
+    drawQuality($("chart"), pair.quality, time / sim.duration, { unit: "°", offset: sim.minElevation });
+  } else {
+    $("status").textContent = open ? "In line of sight" : "Blocked by Earth";
+    $("quality").textContent = km(pair.quality[at]);
+    drawQuality($("chart"), pair.quality, time / sim.duration, { unit: " km" });
+  }
+}
+
+let links = [], inSight = [], farInSight = []; // what a sees now and, if both ends are pins, what b sees
+function showDetails() {
+  [inSight, farInSight] = [sight, farSight].map((each) => each.flatMap((spans, i) => (isOpen(spans) && isShown(i) ? [i] : [])));
+  links = linksToDraw();
+  showStatus(Math.min(Math.round(time / sim.step_s), sim.steps - 1));
   $("clock").textContent = clockText();
   $("clock").dateTime = clockAt(time);
-  const [seen, total] = isLarge() ? [inSight.length, shownCount - 1] : [shownWindows.filter(([, , spans]) => isOpen(spans)).length, shownWindows.length];
+  const [seen, total] = isLarge() ? [inSight.filter((i) => !isPin(i)).length, shownCount - (isPin(a) ? 0 : 1)] : [shownWindows.filter(([, , spans]) => isOpen(spans)).length, shownWindows.length];
   $("open-links").textContent = `${seen.toLocaleString("en")} of ${total.toLocaleString("en")} in sight`;
   $("scrub").value = time;
   sight[b].forEach(([from, to], i) => $("windows").children[i].firstChild.classList.toggle("current", from <= time && time <= to));
   route?.forEach((hop, i) => $("route").children[i + 1].firstChild.classList.toggle("current", hop.start_s <= time && time < hop.end_s));
-  drawClearance($("chart"), pair.clearance, time / sim.duration);
   const inRoute = routeRows();
   const count = rowSatellites.length, height = Math.min(count * ROW_HEIGHT, $("rows").clientHeight - RULER_HEIGHT);
   const rowAt = (n) => {
@@ -544,8 +640,8 @@ function frame(now) {
   const active = routeActive();
   const bold = active
     ? route.map((hop) => ({ a: hop.sender, b: hop.receiver, color: hop.start_s <= time && time <= hop.end_s ? "route" : "routeIdle" }))
-    : isShown(a) && isShown(b) ? [{ a, b, color: isOpen(sight[b]) ? "open" : "blocked" }] : []; // a replacement is on its way
-  scene.draw(time, { a: isShown(a) ? a : null, b: isShown(b) ? b : null, links, bold, lit: isLarge() ? inSight : [], message: active ? messageAt(route) : null });
+    : pair && isShown(a) && isShown(b) ? [{ a, b, color: isOpen(sight[b]) ? "open" : "blocked" }] : []; // a replacement is on its way
+  scene.draw(time, { a: isShown(a) ? a : null, b: isShown(b) ? b : null, links, bold, lit: isLarge() || isPin(a) ? [...inSight, ...farInSight] : [], message: active ? messageAt(route) : null });
 }
 
 // ---------- video
@@ -595,6 +691,7 @@ $("simulation-file").addEventListener("change", () => attempt(null, async () => 
   $("simulation-file").value = "";
   openSimulation(text);
 }));
+$("elevation").addEventListener("change", () => changePins(pins));
 $("now").addEventListener("click", () => (startField.date = new Date()));
 $("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), run); });
 $("swap").addEventListener("click", () => choosePair(b, a));

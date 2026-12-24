@@ -5,6 +5,8 @@ Same rules as routing.py, plus the range. Contacts are found while searching ins
 A* on arrival time. A message advances at most one range per hop, plus the motion of the satellites, which gives a
 lower bound on the time left. Only satellites that can still arrive before the horizon are looked at, and the horizon
 grows until the target is reached.
+
+The range does not limit a link with the ground, which reaches as far as the horizon of the highest satellite.
 """
 
 from __future__ import annotations
@@ -15,9 +17,10 @@ from collections.abc import Collection
 
 import numpy as np
 
+from .ground import EQUATOR_KM, POLE_KM
 from .routing import LIGHT_KM_S, Hop
 from .simulation import CHUNK, Simulation
-from .visibility import clearance_km, windows
+from .visibility import windows
 
 HORIZON_GROWTH = 1.4
 SLACK_S = 1e-6
@@ -28,6 +31,12 @@ def _closing_per_step(positions: np.ndarray) -> float:
     """The most that the distance between two satellites can change in one step, km."""
     most = max(np.linalg.norm(np.diff(positions[i:i + CHUNK], axis=1), axis=-1).max() for i in range(0, len(positions), CHUNK))
     return 2 * float(most) * 1.01
+
+
+def _ground_reach(positions: np.ndarray) -> float:
+    """No satellite is seen from the ground at a longer distance, km."""
+    highest = max(np.linalg.norm(positions[i:i + CHUNK], axis=-1).max() for i in range(0, len(positions), CHUNK))
+    return float(np.sqrt(highest ** 2 - POLE_KM ** 2)) + EQUATOR_KM - POLE_KM
 
 
 def _altitudes_connect(positions: np.ndarray, source: int, target: int, range_km: float) -> bool:
@@ -46,23 +55,29 @@ def fastest_laser_route(
     simulation: Simulation, source: int, target: int, transfer_s: float, ready_s: float, range_km: float,
     hidden: Collection[int] = (),
 ) -> list[Hop] | None:
-    """Hops that deliver the data soonest, or None if it cannot arrive in the period. Hidden satellites take no part."""
+    """Hops that deliver the data soonest, or None if it cannot arrive in the period. Hidden satellites take no part,
+    nor do pins that are not an end."""
     if source == target:
         raise ValueError("Sender and receiver must be different satellites.")
     if transfer_s <= 0 or range_km <= 0:
         raise ValueError("Transfer time and laser range must be above zero.")
     positions, times = simulation.positions_km, simulation.times_s
-    if not _altitudes_connect(positions, source, target, range_km):
+    to_ground, from_ground = simulation.is_pin(target), simulation.is_pin(source)
+    if not (from_ground or to_ground or _altitudes_connect(positions, source, target, range_km)):
         return None
     count, step_s, last_step = len(positions), float(times[1]), len(times) - 1
     closing = _closing_per_step(positions)
+    ground_reach = _ground_reach(positions) if from_ground or to_ground else 0.0
     speed = range_km / (transfer_s + range_km / LIGHT_KM_S) + closing / step_s
 
     def step_at(time: float) -> int:
         return min(last_step, int(time // step_s))
 
     def time_left(places: np.ndarray, step: int) -> np.ndarray:
-        return np.maximum(0.0, np.linalg.norm(places - positions[target, step], axis=-1) - closing) / speed
+        apart = np.linalg.norm(places - positions[target, step], axis=-1)
+        if to_ground:  # the last hop goes down, however long it is
+            return transfer_s + np.maximum(0.0, apart - ground_reach - closing) / speed
+        return np.maximum(0.0, apart - closing) / speed
 
     def arrivals(node: int, others: np.ndarray | int, begin: np.ndarray | float) -> np.ndarray:
         return begin + transfer_s + simulation.distances_km(node, others, begin) / LIGHT_KM_S
@@ -75,8 +90,9 @@ def fastest_laser_route(
         rows = max(1, MAX_CELLS // (stop - first))
         for at in range(0, len(others), rows):
             places = positions[others[at:at + rows], first:stop]
-            here = np.broadcast_to(positions[node, first:stop], places.shape)
-            quality = np.minimum(range_km - np.linalg.norm(places - here, axis=-1), clearance_km(here, places, simulation.margin_km))
+            spare = range_km - np.linalg.norm(places - positions[node, first:stop], axis=-1)
+            spare[simulation.is_pin(node) | (others[at:at + rows] >= len(simulation.satellites))] = np.inf
+            quality = np.minimum(spare, simulation.link_quality(node, others[at:at + rows], slice(first, stop)))
             enough = math.ceil(at_once[at:at + rows].max() / step_s) - first
             works = quality > 0
             now = works[:, :enough + 1].all(axis=1) if enough < stop - first else np.zeros(len(places), dtype=bool)
@@ -101,7 +117,7 @@ def fastest_laser_route(
         arrival[source] = ready_s
         came_by: dict[int, Hop] = {}
         done = np.zeros(count, dtype=bool)
-        done[list(hidden)] = True
+        done[list(set(hidden) | simulation.other_pins(source, target))] = True
         queue = [(ready_s, source)]
         while queue:
             _, node = heapq.heappop(queue)
@@ -114,8 +130,9 @@ def fastest_laser_route(
             soonest, step = now + transfer_s, step_at(now)
             others = np.flatnonzero(~done & (arrival > soonest))
             places = positions[others, step]
-            limits = np.minimum(arrival[others], min(horizon, arrival[target]) - time_left(places, step) + SLACK_S)
-            reach = range_km + closing * ((limits - soonest) / step_s + 2)
+            left = np.where(others == target, 0.0, time_left(places, step))
+            limits = np.minimum(arrival[others], min(horizon, arrival[target]) - left + SLACK_S)
+            reach = np.where(simulation.is_pin(node) | (others >= len(simulation.satellites)), ground_reach, range_km) + closing * ((limits - soonest) / step_s + 2)
             near = (limits > soonest) & (((places - positions[node, step]) ** 2).sum(axis=1) <= np.maximum(reach, 0) ** 2)
             if not near.any():
                 continue
@@ -125,7 +142,8 @@ def fastest_laser_route(
             for other, begin, end in zip(others[useful].tolist(), starts[useful].tolist(), ends[useful].tolist()):
                 arrival[other] = end
                 came_by[other] = Hop(node, other, begin, end)
-                heapq.heappush(queue, (end + float(time_left(positions[other, step_at(end)], step_at(end))), other))
+                left = 0.0 if other == target else float(time_left(positions[other, step_at(end)], step_at(end)))
+                heapq.heappush(queue, (end + left, other))
         if target in came_by:
             hops = [came_by[target]]
             while hops[0].sender != source:

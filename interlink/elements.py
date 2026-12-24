@@ -36,6 +36,11 @@ class Satellite:
         return 2 * 3.141592653589793 / self.satrec.no_kozai
 
 
+def julian_date(when: datetime) -> tuple[float, float]:
+    since = when - datetime(1970, 1, 1, tzinfo=timezone.utc)
+    return 2440587.5 + since.days, since.seconds / 86400 + since.microseconds / 86400e6
+
+
 def _checksum(line: str) -> int:
     return sum(int(c) if c.isdigit() else c == "-" for c in line[:68]) % 10
 

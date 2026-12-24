@@ -70,6 +70,8 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 #calendar [type=range] { appearance: none; height: 100%; margin: 0; cursor: pointer; background: linear-gradient(var(--rule) 0 0) center / 100% 4px no-repeat; }
 #calendar [type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--text); } #calendar [type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--text); }
 #calendar .row input { width: 36px; padding: 6px 4px; text-align: center; font-size: 14px; }
+#pins li { display: flex; align-items: center; gap: 6px; padding-right: 4px; } #pins input { flex: 1; padding: 3px 6px; margin-left: -6px; background: none; } #pins input:hover { background: var(--field); }
+#pins span { flex: none; color: var(--muted); font-size: 12px; } #pin-hint { color: var(--muted); font-size: 13px; } #ground .inline input { width: 60px; margin-left: auto; } #add-pin { padding: 5px 10px; }
 #file-tools { margin: -6px -6px -4px; } #file-tools button { font-size: 13px; font-weight: 400; }
 #list-tools { display: grid; grid-template-columns: auto auto; justify-content: space-between; justify-items: start; gap: 0; margin: 0 -6px; }
 #large-note, #run-note, #list-count, #list-empty, #rows-count, #rows-empty { color: var(--muted); font-size: 13px; line-height: 1.35; }
@@ -169,13 +171,16 @@ dialog::backdrop { background: #03071499; }
 #guide ul { display: grid; gap: 10px; }
 #guide .arrows { width: 14px; height: 14px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 @container (max-width: 640px) {
+  #guide article .compare { grid-template-columns: 1fr; }
   #guide-body { flex-direction: column; }
   #guide-index { width: auto; padding: 14px 14px 10px; } #guide h2 { padding: 0; }
   #guide nav { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; } #guide nav button { flex: none; }
   #guide-page { padding: 14px 0 0 14px; min-height: 0; } #guide h3 { padding: 0; } #guide-text { margin-top: 8px; padding: 0 14px 14px 0; font-size: 15px; } #guide article > p:first-child { font-size: 16px; }
   #guide-close { top: 14px; right: 14px; }
 }
-#guide article > svg { width: 100%; border-radius: 8px; background: var(--space); font-size: 13px; } #guide text { fill: var(--muted); }
+#guide .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } #guide .compare section { gap: 10px; } #guide h4 { margin: 0; font-size: 16px; font-weight: 650; } #guide .compare p { color: #cbd4f2; font-size: 15px; line-height: 1.5; }
+#guide .compare .formula { color: var(--muted); font-size: 13px; line-height: 1.7; } #guide .margin { fill: none; stroke: var(--muted); stroke-dasharray: 3 4; } #guide .cone { fill: #3ddc9726; } #guide .angle { fill: none; stroke: var(--text); stroke-width: 1.5; } #guide .point { fill: var(--text); }
+#guide article svg:not(.arrows) { width: 100%; border-radius: 8px; background: var(--space); font-size: 13px; } #guide text { fill: var(--muted); }
 #guide svg :is(line, polyline) { fill: none; stroke-width: 2; stroke-linecap: round; } #guide .earth { fill: #1d3f86; } #guide .air { fill: #1d3f8659; } #guide .bar { fill: var(--rule); } #guide .window { fill: var(--open); }
 #guide .sat { fill: var(--text); } #guide .sat.a { fill: var(--sat-a); } #guide .sat.b { fill: var(--sat-b); } #guide .faint { opacity: .4; }
 #guide :is(line, polyline).open { stroke: var(--open); } #guide :is(line, polyline).blocked { stroke: var(--blocked); } #guide line.route { stroke: var(--route); } #guide text.open { fill: var(--open); } #guide text.blocked { fill: var(--blocked); } #guide text.route { fill: var(--route); }

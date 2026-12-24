@@ -68,6 +68,22 @@ function dynamicGeometry(vertices, colorName, colorSize) {
   return geometry;
 }
 
+// A map pin, with its tip in the middle of the square.
+const PIN_FRAGMENT = `
+varying vec3 vTint;
+void main() {
+  vec2 p = gl_PointCoord - 0.5;
+  float head = length(p - vec2(0.0, -0.30));
+  float body = p.y < -0.30 ? head - 0.16 : max(abs(p.x) - 0.16 * clamp(-p.y / 0.30, 0.0, 1.0), p.y);
+  float shape = min(head - 0.16, body), soft = 0.02;
+  float fill = 1.0 - smoothstep(-soft, soft, shape + 0.035), edge = 1.0 - smoothstep(-soft, soft, shape);
+  float hole = 1.0 - smoothstep(0.045, 0.075, head);
+  gl_FragColor = vec4(mix(vec3(0.01, 0.02, 0.06), vTint, fill * (1.0 - hole)), edge);
+  if (gl_FragColor.a < 0.01) discard;
+  #include <colorspace_fragment>
+}`;
+const PIN_HEIGHT = 1.002; // just off the ground, so that the globe does not hide it
+
 export class OrbitScene {
   /** onPick(index, extend) runs when the user clicks a satellite; extend is true with Shift. */
   constructor(container, labels, onPick) {
@@ -90,6 +106,7 @@ export class OrbitScene {
     this.#addSky();
     this.#addEarth();
     this.#addMessage();
+    this.setPins([]);
     this.#listenForPicks();
     this.insets = { left: 0, right: 0, bottom: 0 };
     new ResizeObserver(() => this.#resize()).observe(container);
@@ -149,6 +166,42 @@ export class OrbitScene {
     this.scene.add(this.message);
   }
 
+  /** Show these pins, [{name, lat, lon}], on the globe. With a simulation, setSimulation does it. */
+  setPins(pins) {
+    if (this.pinPoints) { this.scene.remove(this.pinPoints); this.pinPoints.geometry.dispose(); this.pinPoints.material.dispose(); }
+    this.pins = pins.map((pin) => {
+      const lat = THREE.MathUtils.degToRad(pin.lat), lon = THREE.MathUtils.degToRad(pin.lon);
+      const onEarth = toScene([Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)]).multiplyScalar(PIN_HEIGHT);
+      return { pin, onEarth, world: onEarth.clone() };
+    });
+    const geometry = dynamicGeometry(pins.length, "tint", 3);
+    geometry.setAttribute("size", new THREE.BufferAttribute(new Float32Array(pins.length).fill(56), 1));
+    this.pinPoints = new THREE.Points(geometry, new THREE.ShaderMaterial({
+      vertexShader: POINT_VERTEX, fragmentShader: PIN_FRAGMENT, transparent: true, depthWrite: false, depthTest: false, // the far side is left out by hand
+      uniforms: { ratio: { value: this.renderer.getPixelRatio() } },
+    }));
+    this.pinPoints.frustumCulled = false;
+    this.pinPoints.renderOrder = 5;
+    this.scene.add(this.pinPoints);
+  }
+
+  /** While set, a click on the globe runs onPlace({lat, lon}) instead of choosing a satellite. */
+  placePins(onPlace) {
+    this.onPlace = onPlace;
+    this.hovered = null;
+    this.canvas.style.cursor = onPlace ? "crosshair" : "grab";
+  }
+
+  /** The point of the globe under the pointer, or null. */
+  #groundAt(event) {
+    const box = this.canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2), this.camera);
+    const hit = ray.ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(), 1), new THREE.Vector3());
+    if (!hit) return null;
+    const { x, y, z } = this.earth.worldToLocal(hit);
+    return { lat: THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(y, -1, 1))), lon: THREE.MathUtils.radToDeg(Math.atan2(-z, x)) };
+  }
+
   #resize() {
     const { clientWidth: width, clientHeight: height } = this.container;
     this.renderer.setSize(width, height);
@@ -165,10 +218,16 @@ export class OrbitScene {
     });
     this.canvas.addEventListener("pointerup", (event) => {
       if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 4) return;
+      if (this.onPlace) {
+        const place = this.#groundAt(event);
+        if (place) this.onPlace(place);
+        return;
+      }
       const index = this.#satelliteAt(event);
       if (index !== null) this.onPick(index, event.shiftKey);
     });
     this.canvas.addEventListener("pointermove", (event) => {
+      if (this.onPlace) return;
       this.hovered = event.buttons ? null : this.#satelliteAt(event);
       this.canvas.style.cursor = this.hovered === null ? "grab" : "pointer";
     });
@@ -180,7 +239,7 @@ export class OrbitScene {
     const box = this.canvas.getBoundingClientRect();
     let best = null, bestDistance = 16;
     for (const i of this.shown) {
-      const point = this.#screenPosition(i);
+      const point = this.#screenPosition(this.current[i]);
       const distance = Math.hypot(point.x - event.clientX + box.left, point.y - event.clientY + box.top);
       if (point.visible && distance < bestDistance) [best, bestDistance] = [i, distance];
     }
@@ -195,8 +254,8 @@ export class OrbitScene {
     return out.set(mix(0), mix(2), -mix(1));
   }
 
-  #screenPosition(index) {
-    const world = this.current[index], eye = this.camera.position;
+  #screenPosition(world) {
+    const eye = this.camera.position;
     const ray = world.clone().sub(eye), length = ray.length();
     ray.divideScalar(length);
     const along = -eye.dot(ray), off2 = eye.lengthSq() - along * along;
@@ -205,13 +264,16 @@ export class OrbitScene {
     return { x: (p.x + 1) / 2 * this.canvas.clientWidth, y: (1 - p.y) / 2 * this.canvas.clientHeight, visible: !hidden && p.z < 1 };
   }
 
-  setSimulation(simulation) {
+  /** Pins come after the satellites in simulation.satellites, and have a `pin`. keepView leaves the camera where it is. */
+  setSimulation(simulation, { keepView = false } = {}) {
     for (const old of this.objects ?? []) { this.scene.remove(old); old.geometry.dispose(); old.material.dispose(); }
     this.simulation = simulation;
     const count = simulation.satellites.length;
     this.large = simulation.windows === null;
     this.shown = [...simulation.satellites.keys()];
-    this.current = Array.from({ length: count }, () => new THREE.Vector3());
+    this.setPins(simulation.satellites.flatMap(({ pin }) => (pin ? [pin] : [])));
+    this.satelliteCount = count - this.pins.length;
+    this.current = [...Array.from({ length: this.satelliteCount }, () => new THREE.Vector3()), ...this.pins.map(({ world }) => world)];
     this.hovered = null;
 
     const points = dynamicGeometry(count, "tint", 3);
@@ -229,15 +291,18 @@ export class OrbitScene {
     for (const object of this.objects) { object.frustumCulled = false; this.scene.add(object); }
     this.points.renderOrder = 3;
 
+    if (keepView) return;
     let farthest = 0;
-    for (let i = 0; i < count; i++) farthest = Math.max(farthest, this.#position(i, 0, this.current[i]).length());
+    for (let i = 0; i < this.satelliteCount; i++) farthest = Math.max(farthest, this.#position(i, 0, this.current[i]).length());
     // Start over the lit side, a little off the Sun so the day and night edge shows.
-    // A large simulation starts over its first satellite, to show what it sees.
-    const toward = this.large ? this.current[0] : toScene(simulation.earth.sun_start), angle = Math.atan2(toward.z, toward.x) + (this.large ? 0.3 : 0.7);
+    // With pins it starts over the first one, and a large simulation over its first satellite, to show what they see.
+    this.#turnEarth(0);
+    const start = this.pins[0]?.world ?? (this.large ? this.current[0] : null), toward = start ?? toScene(simulation.earth.sun_start);
+    const angle = Math.atan2(toward.z, toward.x) + (start ? 0.3 : 0.7);
     this.camera.position.set(Math.cos(angle), 0.45, Math.sin(angle)).setLength(Math.max(4.6, farthest * 3));
   }
 
-  /** Draw only these satellites, by index. */
+  /** Draw only these satellites and pins, by index. */
   setShown(indices) {
     this.shown = indices;
     this.hovered = null;
@@ -259,15 +324,22 @@ export class OrbitScene {
     position.normalize().lerp(target.normalize(), 0.05).setLength(distance);
   }
 
+  #turnEarth(time) {
+    const { earth } = this.simulation;
+    this.earth.rotation.y = earth.sidereal_angle + earth.rotation_rad_per_s * time;
+    for (const { onEarth, world } of this.pins) world.copy(onEarth).applyAxisAngle(this.earth.up, this.earth.rotation.y);
+  }
+
   /** links: [{a, b, open}], bold: [{a, b, color}], message: {from, to, progress} or nothing.
-   *  lit: satellites to mark as in sight. All are satellite indices; a or b is null when hidden. */
+   *  lit: satellites to mark as in sight. All are indices of satellites or pins; a or b is null when hidden. */
   draw(time, { a, b, links, bold, lit = [], message }) {
     this.controls.update();
     if (this.simulation) {
       const { earth, duration } = this.simulation;
-      this.earth.rotation.y = earth.sidereal_angle + earth.rotation_rad_per_s * time;
+      this.#turnEarth(time);
       this.sun.value.copy(toScene(earth.sun_start)).lerp(toScene(earth.sun_end), time / duration).normalize();
-      for (const i of this.shown) this.#position(i, time, this.current[i]);
+      this.shownSatellites = this.shown.filter((i) => i < this.satelliteCount);
+      for (const i of this.shownSatellites) this.#position(i, time, this.current[i]);
       this.#drawPoints(a, b, lit);
       this.#drawTrails(time, a, b, bold);
       this.#drawLinks(links, bold);
@@ -277,24 +349,38 @@ export class OrbitScene {
         if (this.following) this.#turnToMessage();
       }
     }
+    this.#drawPins(a, b);
     this.renderer.render(this.scene, this.camera);
-    if (this.simulation) this.#drawLabels(a, b, message ? bold : []);
+    this.#drawLabels(a, b, message ? bold : []);
   }
 
   #colorOf(i, a, b) { return i === a ? rgb.a : i === b ? rgb.b : rgb.other; }
+
+  #drawPins(a, b) {
+    const { position, tint } = this.pinPoints.geometry.attributes, first = this.simulation ? this.satelliteCount : 0;
+    let n = 0;
+    this.pins.forEach(({ world }, i) => {
+      if (!this.#screenPosition(world).visible) return;
+      const color = this.#colorOf(first + i, a, b);
+      position.setXYZ(n, world.x, world.y, world.z);
+      tint.setXYZ(n++, color.r, color.g, color.b);
+    });
+    this.pinPoints.geometry.setDrawRange(0, n);
+    position.needsUpdate = tint.needsUpdate = true;
+  }
 
   #drawPoints(a, b, lit) {
     const { position, tint, size } = this.points.geometry.attributes;
     const zoom = Math.min(1, Math.max(0.35, 5 / this.camera.position.length())); // from afar, thousands of points would merge
     const marked = new Set(lit);
-    this.shown.forEach((i, n) => {
+    this.shownSatellites.forEach((i, n) => {
       const p = this.current[i];
       position.setXYZ(n, p.x, p.y, p.z);
       const isLit = marked.has(i) && i !== b, color = isLit ? rgb.open : this.#colorOf(i, a, b);
       tint.setXYZ(n, color.r, color.g, color.b);
-      size.setX(n, i === a || i === b ? 30 : i === this.hovered ? 26 : isLit ? 11 * zoom : this.large ? 7 * zoom : 17);
+      size.setX(n, i === a || i === b ? 30 : i === this.hovered ? 26 : this.large ? (isLit ? 11 : 7) * zoom : 17);
     });
-    this.points.geometry.setDrawRange(0, this.shown.length);
+    this.points.geometry.setDrawRange(0, this.shownSatellites.length);
     position.needsUpdate = tint.needsUpdate = size.needsUpdate = true;
   }
 
@@ -303,7 +389,7 @@ export class OrbitScene {
     const from = new THREE.Vector3(), to = new THREE.Vector3();
     let v = 0;
     const { satellites } = this.simulation;
-    const trailed = this.large ? [...new Set([a, b, ...bold.flatMap((link) => [link.a, link.b])])].filter((i) => i !== null).slice(0, LARGE_TRAILS) : this.shown;
+    const trailed = this.large ? [...new Set([a, b, ...bold.flatMap((link) => [link.a, link.b])])].filter((i) => i !== null && i < this.satelliteCount).slice(0, LARGE_TRAILS) : this.shownSatellites;
     for (const i of trailed) {
       const period = satellites[i].period_s;
       const tint = this.#colorOf(i, a, b), strength = i === a || i === b ? 0.95 : 0.3;
@@ -346,16 +432,20 @@ export class OrbitScene {
   }
 
   #drawLabels(a, b, path) {
-    const showAll = this.shown.length <= 12, onPath = new Set(path.flatMap((hop) => [hop.a, hop.b]));
-    const wanted = showAll ? this.shown : [...new Set([a, b, ...onPath, this.hovered])].filter((i) => i !== null);
-    while (this.labels.children.length < wanted.length) this.labels.append(document.createElement("span"));
+    const labelled = this.pins.map(({ pin, world }, n) => ({ name: pin.name, world, i: this.simulation ? this.satelliteCount + n : null }));
+    if (this.simulation) {
+      const onPath = path.flatMap((hop) => [hop.a, hop.b]);
+      const chosen = this.shownSatellites.length <= 12 ? this.shownSatellites : [...new Set([a, b, ...onPath, this.hovered])].filter((i) => i !== null && i < this.satelliteCount);
+      labelled.push(...chosen.map((i) => ({ name: this.simulation.satellites[i].name, world: this.current[i], i })));
+    }
+    while (this.labels.children.length < labelled.length) this.labels.append(document.createElement("span"));
     [...this.labels.children].forEach((label, n) => {
-      const i = wanted[n], point = i === undefined ? null : this.#screenPosition(i);
+      const { name, world, i } = labelled[n] ?? {}, point = world && this.#screenPosition(world);
       label.hidden = !point?.visible;
       if (label.hidden) return;
-      label.textContent = this.simulation.satellites[i].name;
+      label.textContent = name;
       label.style.transform = `translate(${point.x + 11}px, ${point.y - 8}px)`;
-      label.style.color = i === a ? COLORS.a : i === b ? COLORS.b : "";
+      label.style.color = i === null ? "" : i === a ? COLORS.a : i === b ? COLORS.b : "";
     });
   }
 }

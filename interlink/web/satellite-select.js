@@ -1,4 +1,4 @@
-// A field to choose one satellite: it shows the current one, and typing filters the list that opens below.
+// A field to choose one satellite or pin: it shows the current one, and typing filters the list that opens below.
 
 import { GrowingList } from "./growing-list.js";
 const tidy = (text) => text.trim().toLowerCase().replace(/\s+/g, " "); // some names have double spaces
@@ -21,7 +21,7 @@ export class SatelliteSelect {
   }
 
   setSatellites(satellites) {
-    this.satellites = satellites.map(({ name, catalog_number: number }) => ({ name, number: String(number), search: tidy(name) }));
+    this.satellites = satellites.map(({ name, catalog_number: number, pin }) => ({ name, number: pin ? "Pin" : String(number), search: tidy(name), isPin: Boolean(pin) }));
   }
 
   set value(index) {
@@ -46,16 +46,16 @@ export class SatelliteSelect {
 
   #filter() {
     const text = tidy(this.input.value);
-    const byName = [], byNumber = [];
-    this.satellites.forEach(({ search, number }, i) => {
+    const pins = [], byName = [], byNumber = [];
+    this.satellites.forEach(({ search, number, isPin }, i) => {
       if (!this.isShown(i)) return;
-      if (search.includes(text)) byName.push(i);
+      if (search.includes(text)) (isPin ? pins : byName).push(i);
       else if (number.includes(text)) byNumber.push(i);
     });
-    this.matches = [...byName, ...byNumber];
+    this.matches = [...pins, ...byName, ...byNumber];
     this.options.show(this.matches);
     if (!this.matches.length) {
-      this.list.append(Object.assign(document.createElement("p"), { textContent: "No satellite matches this search." }));
+      this.list.append(Object.assign(document.createElement("p"), { textContent: "Nothing matches this search." }));
       this.input.removeAttribute("aria-activedescendant");
       return;
     }

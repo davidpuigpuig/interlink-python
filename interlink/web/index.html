@@ -10,7 +10,7 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<main id="stage" aria-label="3D view of the Earth and satellites">
+<main id="stage" aria-label="3D view of the Earth, the satellites and the pins">
   <div id="labels" aria-hidden="true"></div>
   <div id="messages">
     <div id="date-warning" class="message" hidden><p id="date-warning-text" role="status"></p><button type="button" id="date-warning-close" class="remove" title="Close" aria-label="Close this message">×</button></div>
@@ -47,6 +47,13 @@
     </div>
   </section>
 
+  <section id="ground">
+    <div class="row between"><h2>Ground</h2><button type="button" id="add-pin">Add a pin</button></div>
+    <p id="pin-hint" role="status" hidden>Click on the globe. Drag to turn it.</p>
+    <ul id="pins"></ul>
+    <label class="inline" id="elevation-field" title="How high above the horizon a satellite must be to link with a pin" hidden>Min elevation, degrees <input type="number" id="elevation" min="0" max="89" step="any" value="10"></label>
+  </section>
+
   <section class="grid">
     <div class="wide">
       <label for="start">Start, UTC</label>
@@ -77,6 +84,7 @@
       <nav aria-label="Topics">
         <button type="button" data-topic="select">Choosing satellites</button>
         <button type="button" data-topic="sight">Line of sight</button>
+        <button type="button" data-topic="ground">Pins on the ground</button>
         <button type="button" data-topic="window">Visibility window</button>
         <button type="button" data-topic="margin">Margin</button>
         <button type="button" data-topic="time">Hours and step</button>
@@ -97,23 +105,76 @@
           <p>With 150 or fewer, every satellite is compared with every other. With more, you see what one of them sees: the one in <strong>From</strong>.</p>
         </article>
         <article id="guide-sight">
-          <p>Two satellites are in line of sight when a straight line between them does not touch the Earth. Radio and laser links need that clear line.</p>
-          <svg viewBox="0 0 420 265" role="img" aria-label="Satellite A sees B, because the line between them passes above the Earth. It does not see C, because the Earth is in the way.">
-            <circle class="earth" cx="210" cy="150" r="95"/>
-            <line class="open" x1="106" y1="68.7" x2="255.1" y2="26"/>
-            <line class="blocked" x1="106" y1="68.7" x2="137.2" y2="89"/>
-            <line class="blocked faint" x1="137.2" y1="89" x2="326.5" y2="212"/>
-            <circle class="sat a" cx="106" cy="68.7" r="6"/>
-            <circle class="sat" cx="255.1" cy="26" r="6"/>
-            <circle class="sat" cx="326.5" cy="212" r="6"/>
-            <text x="92" y="72.7" text-anchor="end">A</text>
-            <text x="269.1" y="30">B</text>
-            <text x="340.5" y="216">C</text>
-            <text x="150" y="18" class="open" text-anchor="middle">In line of sight</text>
-            <text x="330" y="244" class="blocked" text-anchor="middle">Blocked by Earth</text>
-            <text x="180" y="185" text-anchor="middle">Earth</text>
-          </svg>
-          <p>Satellites never stop moving, so a pair that is blocked now may see each other a few minutes later.</p>
+          <p>The question is always the same: does the straight line between two points hit the Earth? Radio and laser links need that line to be clear.</p>
+          <div class="compare">
+            <section>
+              <h4>Satellite to satellite</h4>
+              <svg viewBox="0 0 300 260" role="img" aria-label="The line from satellite A to B passes above the Earth and its margin, so they are in sight. The line from A to C crosses the Earth, so it is blocked.">
+                <circle class="margin" cx="150" cy="160" r="88"/>
+                <circle class="earth" cx="150" cy="160" r="75"/>
+                <line class="blocked" x1="45" y1="75" x2="96.3" y2="107.6"/>
+                <line class="blocked faint" x1="96.3" y1="107.6" x2="265" y2="215"/>
+                <line class="open" x1="45" y1="75" x2="255" y2="60"/>
+                <line class="measure" x1="150" y1="160" x2="143.5" y2="68"/>
+                <circle class="point" cx="150" cy="160" r="2.5"/>
+                <circle class="point" cx="143.5" cy="68" r="3.5"/>
+                <circle class="sat a" cx="45" cy="75" r="6"/>
+                <circle class="sat" cx="255" cy="60" r="6"/>
+                <circle class="sat" cx="265" cy="215" r="6"/>
+                <text x="31" y="79" text-anchor="end">A</text>
+                <text x="269" y="64">B</text>
+                <text x="279" y="219">C</text>
+                <text x="143" y="57" text-anchor="middle">P</text>
+                <text x="153" y="110">d</text>
+                <text x="200" y="44" class="open" text-anchor="middle">In line of sight</text>
+                <text x="262" y="240" class="blocked" text-anchor="middle">Blocked</text>
+                <text x="243" y="150">Margin</text>
+                <text x="150" y="205" text-anchor="middle">Earth</text>
+              </svg>
+              <p>The line can hit the Earth anywhere along the way. So we look for <strong>P</strong>, its closest point to the centre of the Earth, and measure the distance <strong>d</strong>.</p>
+              <p>They see each other when <strong>d</strong> is more than the radius of the Earth plus the margin.</p>
+              <p class="formula">t = −A·(B−A) / |B−A|², from 0 to 1<br>P = A + t (B−A)<br>d = |P|</p>
+            </section>
+            <section>
+              <h4>Ground to satellite</h4>
+              <svg viewBox="0 0 300 260" role="img" aria-label="A pin on the ground with its horizon. A satellite inside the cone above the minimum elevation is in view. One just above the horizon is too low, and one below it is blocked by the Earth.">
+                <path class="cone" d="M150 160L267.8 105A130 130 0 0 0 32.2 105Z"/>
+                <circle class="earth" cx="150" cy="330" r="170"/>
+                <line class="axis" x1="10" y1="160" x2="290" y2="160"/>
+                <line class="guide" x1="150" y1="160" x2="150" y2="24"/>
+                <line class="blocked" x1="150" y1="160" x2="28" y2="134"/>
+                <line class="blocked faint" x1="150" y1="160" x2="275" y2="195"/>
+                <line class="open" x1="150" y1="160" x2="219" y2="62"/>
+                <path class="angle" d="M190 160A40 40 0 0 0 173 127.3"/>
+                <circle class="sat a" cx="150" cy="160" r="5"/>
+                <circle class="sat" cx="219" cy="62" r="6"/>
+                <circle class="sat" cx="28" cy="134" r="6"/>
+                <circle class="sat" cx="275" cy="195" r="6"/>
+                <text x="140" y="179" text-anchor="end">G</text>
+                <text x="232" y="68">S</text>
+                <text x="194" y="142">e</text>
+                <text x="219" y="42" class="open" text-anchor="middle">In view</text>
+                <text x="28" y="122" class="blocked" text-anchor="middle">Too low</text>
+                <text x="292" y="217" class="blocked" text-anchor="end">Below</text>
+                <text x="290" y="153" text-anchor="end">Horizon</text>
+                <text x="150" y="230" text-anchor="middle">Earth</text>
+              </svg>
+              <p>Here the line starts on the Earth, so it can only hit it right away, at the pin. It is enough to look at the angle <strong>e</strong> above the horizon, called elevation.</p>
+              <p>The pin sees the satellite when <strong>e</strong> is more than the minimum elevation.</p>
+              <p class="formula">sin e = U·(S−G) / |S−G|<br>U is the vertical at the pin, one unit long</p>
+            </section>
+          </div>
+          <p>With no margin and a minimum elevation of 0, both are the same test: a line from the ground clears the Earth exactly when the satellite is above the horizon. The margin and the minimum elevation play the same part. They keep links away from the thick air near the ground and, for a pin, from buildings and mountains.</p>
+          <p>Satellites never stop moving, so a link that is blocked now may open a few minutes later.</p>
+        </article>
+        <article id="guide-ground">
+          <p>A pin is a place on the ground that sends or receives messages. Press <strong>Add a pin</strong> in the Ground panel and click on the globe. Click on its name to change it.</p>
+          <ul>
+            <li>The first pin goes to <strong>From</strong> and the second to <strong>To</strong>. Either end of a path can be a pin or a satellite.</li>
+            <li>Pins turn with the Earth, so the satellites they see change all the time.</li>
+            <li>You can add, rename and remove pins without running the simulation again.</li>
+          </ul>
+          <p><strong>Min elevation</strong> is how high above the horizon a satellite must be to link with a pin: 0 is the horizon and 90 is straight up. A higher number leaves fewer satellites in view, for less time. It starts at 10 degrees. Starlink dishes had a limit of 25 until 2026, when lower angles were <a href="https://driveteslacanada.ca/news/spacex-approval-connect-starlink-satellites-closer-horizon/" target="_blank" rel="noopener">approved for its lower satellites</a>.</p>
         </article>
         <article id="guide-window">
           <p>A visibility window is a stretch of time in which two satellites see each other without a break. It opens when the line between them clears the Earth, and closes when the Earth gets in the way again.</p>
@@ -198,6 +259,7 @@
         </article>
         <article id="guide-hops">
           <p>When two satellites cannot see each other, a message can go through others. Each jump is a hop. <strong>Find path</strong> looks for the path that arrives first, starting at the moment shown in the timeline.</p>
+          <p>Between two pins, the message goes up from the first, passes through one or more satellites and comes down to the second. It never touches the ground on the way.</p>
           <svg viewBox="0 0 420 250" role="img" aria-label="A cannot see B, so the message goes from A to a third satellite and from there to B.">
             <circle class="earth" cx="210" cy="150" r="95"/>
             <line class="route" x1="81.9" y1="118.1" x2="210" y2="18"/>
@@ -215,7 +277,7 @@
             <text x="210" y="170" text-anchor="middle">Earth</text>
           </svg>
           <p><strong>Seconds per hop</strong> is how long a satellite takes to send the message. The time light needs to cover the distance is added to it, about 0.02 s for 5,400 km. The two satellites must see each other all that time. If no link is open, the message waits in the satellite that has it.</p>
-          <p><strong>Max laser range</strong> is the longest distance a hop can cover. It limits the hops, not the visibility windows. Empty means no limit, so only the Earth stops a hop: for Starlink, at about 5,300 km.</p>
+          <p><strong>Max laser range</strong> is the longest distance a hop can cover. It limits the hops between satellites, not the visibility windows or the links with a pin. Empty means no limit, so only the Earth stops a hop: for Starlink, at about 5,300 km.</p>
           <p>With more than 150 satellites it needs a number, which keeps the search fast. It starts at 5,400 km, the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for Starlink</a>. Satellites far apart in height need more: from Starlink to GPS there are at least 19,000 km.</p>
         </article>
       </div>
@@ -237,19 +299,19 @@
         <input id="sat-b" role="combobox" aria-expanded="false" aria-controls="sat-b-list" aria-autocomplete="list" autocomplete="off" spellcheck="false">
         <ul id="sat-b-list" class="options" role="listbox" aria-label="To" hidden></ul>
       </div>
-      <button type="button" id="swap" class="quiet" aria-label="Swap the two satellites">Swap</button>
+      <button type="button" id="swap" class="quiet" aria-label="Swap the two ends">Swap</button>
     </div>
     <p id="status"></p>
     <dl>
-      <div><dt>Distance</dt><dd id="distance"></dd></div>
-      <div><dt>Clearance</dt><dd id="clearance"></dd></div>
-      <div><dt>In sight</dt><dd id="share"></dd></div>
+      <div><dt id="distance-label"></dt><dd id="distance"></dd></div>
+      <div><dt id="quality-label"></dt><dd id="quality"></dd></div>
+      <div><dt id="share-label"></dt><dd id="share"></dd></div>
     </dl>
     <canvas id="chart" height="110" role="img" aria-label="Clearance of the link above the Earth over time"></canvas>
   </section>
   <section id="pathfinder">
     <h2>Pathfinder</h2>
-    <p>Send a message between these two, passing it on through other satellites.</p>
+    <p>Send a message between these two, passing it on through satellites.</p>
     <label class="inline">Seconds per hop <input type="number" id="transfer" min="0" step="any" value="100"></label>
     <label class="inline">Max laser range, km <input type="number" id="range" min="1" step="any" placeholder="No limit"></label>
     <button type="button" id="find-route">Find path</button>
@@ -277,7 +339,7 @@
     </select></label>
     <time id="clock"></time>
     <label class="inline push">Links <select id="link-mode">
-      <option value="pair">This pair</option><option value="from">First satellite</option><option value="all" id="all-links" selected>All in sight</option>
+      <option value="pair">This pair</option><option value="from">From the first</option><option value="all" id="all-links" selected>All in sight</option>
     </select></label>
     <button type="button" id="record" class="quiet">Record video</button>
     <button type="button" id="expand-rows" class="expand" title="Open the large timeline" aria-label="Open the large timeline"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button>

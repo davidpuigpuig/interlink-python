@@ -24,7 +24,7 @@ def fastest_route(simulation: Simulation, source: int, target: int, transfer_s: 
     """Hops that deliver the data soonest, or None if it cannot arrive in the period.
 
     A hop takes transfer_s plus the time light needs for the distance, inside one uninterrupted window.
-    A satellite can hold the data while it waits. Hidden satellites take no part.
+    A satellite can hold the data while it waits. Hidden satellites take no part, nor do pins that are not an end.
     """
     if source == target:
         raise ValueError("Sender and receiver must be different satellites.")
@@ -32,7 +32,7 @@ def fastest_route(simulation: Simulation, source: int, target: int, transfer_s: 
         raise ValueError("Transfer time must be above zero.")
     arrival = {source: ready_s}
     came_by: dict[int, Hop] = {}
-    done = set(hidden)
+    done = set(hidden) | simulation.other_pins(source, target)
     queue = [(ready_s, source)]
     while queue:
         now, node = heapq.heappop(queue)
@@ -41,7 +41,7 @@ def fastest_route(simulation: Simulation, source: int, target: int, transfer_s: 
         if node in done:
             continue
         done.add(node)
-        for other in range(len(simulation.satellites)):
+        for other in range(len(simulation.positions_km)):
             if other in done:
                 continue
             for opens, closes in simulation.windows_between(node, other):
