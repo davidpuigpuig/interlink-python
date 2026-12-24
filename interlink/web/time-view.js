@@ -12,6 +12,7 @@ export class TimeView {
 
   get span() { return this.to - this.from; }
   get isWhole() { return this.span >= this.duration; }
+  get isZoomingOut() { return this.glide !== null && this.glide.toSpan > this.glide.span; }
   has(time) { return this.from <= time && time <= this.to; }
 
   /** Start again with a simulation of this length, all in view. */

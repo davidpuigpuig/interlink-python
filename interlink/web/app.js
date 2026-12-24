@@ -29,7 +29,7 @@ const SHORT_ROUTE_S = 10; // hops of a shorter one are timed from the moment it 
 const LIGHT_KM_S = 299792.458;
 const IS_STARLINK = /^STARLINK\b/i;
 const EARTH_RADIUS_KM = 6371; // the mean one, for distances over the ground
-const FOLLOW_SECONDS = 1; // zoomed in, the time bar follows the time unless it would cross it faster than this
+const FOLLOW_SECONDS = 1; // zoomed in, the time bar follows the time. If it would cross it faster than this, it zooms out
 const STALE_MS = 14 * 86400e3;
 const DETAILS_MS = 80; // between two updates of the figures and the links
 const PASSING_MS = 10_000;
@@ -887,8 +887,9 @@ function seek(seconds) {
 
 const isOnPath = () => route !== null && sentAt <= time && time < deliveredAt;
 
-/** Let the time run. It slows down on the path, also when a single frame would jump over it. */
+/** Let the time run. It slows down on the path, also when a single frame would jump over it. Past the path, the time bar goes back to all of the simulation. */
 function advance(elapsed) {
+  if (view.isOnPath && time >= deliveredAt) { view.showAll(); return; }
   const before = time, next = time + elapsed * speed();
   if (route && !slowed && !keepsSpeed && time < deliveredAt && next >= sentAt && pace.some(({ rate }) => rate < speed())) {
     time = Math.max(time, sentAt);
@@ -903,14 +904,22 @@ function advance(elapsed) {
   } else {
     time = Math.min(next, sim.duration);
   }
+  if (view.has(before) && !view.has(time)) { // keep the time in view
+    if (view.span / speed() > FOLLOW_SECONDS) view.moveTo(time);
+    else { time = before; if (slowed) view.showPath(sentAt, deliveredAt); else view.showAll(); }
+  }
   if (time >= sim.duration) setPlaying(false);
-  if (view.has(before) && !view.has(time) && view.span / speed() > FOLLOW_SECONDS) view.moveTo(time);
 }
 
 function setPlaying(value) {
   playing = value;
   if (playing && time >= sim.duration) seek(0);
   $("play").textContent = playing ? "Pause" : "Play";
+}
+
+function togglePlaying() {
+  setPlaying(!playing);
+  if (playing) view.reveal(time);
 }
 
 function linksToDraw() {
@@ -993,7 +1002,7 @@ function frame(now) {
   if (!sim) { scene.draw(0, { links: [], bold: [] }); return; }
   view.move(now);
   if (!isOnPath()) { keepsSpeed = false; speedUp(); }
-  const isWaiting = progress !== "" || (scene.isGliding && route !== null); // the message leaves when the view is there
+  const isWaiting = progress !== "" || (scene.isGliding && route !== null) || view.isZoomingOut; // the message leaves when the view is there, and the time bar zooms out with the time still
   if (playing && !isHeld && !isWaiting) advance(elapsed);
   const isDue = now - lastDetail > DETAILS_MS || lastDetail === 0;
   if (isDue && shownCount >= 2) showDetails();
@@ -1082,7 +1091,7 @@ $("speed").addEventListener("change", () => {
 $("csv").addEventListener("click", () => attempt($("csv"), async () => download(await api.windowsBlob(sim.id, a, hiddenSatellites()), "interlink-windows.csv")));
 $("csv-pair").addEventListener("click", () => attempt($("csv-pair"), () => downloadSteps([a, b], "interlink-pair-steps.csv")));
 $("csv-all").addEventListener("click", () => attempt($("csv-all"), () => downloadSteps(null, "interlink-all-steps.csv")));
-$("play").addEventListener("click", () => setPlaying(!playing));
+$("play").addEventListener("click", togglePlaying);
 $("link-mode").addEventListener("change", () => (lastDetail = 0));
 $("record").addEventListener("click", () => attempt(null, async () => toggleRecording()));
 $("chart").addEventListener("click", (event) => seek((event.offsetX / $("chart").clientWidth) * sim.duration));
@@ -1094,7 +1103,7 @@ $("gantt").addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (!sim || event.target.closest("input, select, textarea, button, dialog")) return;
-  if (event.key === " ") { event.preventDefault(); setPlaying(!playing); }
+  if (event.key === " ") { event.preventDefault(); togglePlaying(); }
   const step = Math.min(sim.step_s, view.span / 50);
   if (event.key === "ArrowRight") seek(time + step);
   if (event.key === "ArrowLeft") seek(time - step);
