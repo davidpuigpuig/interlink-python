@@ -46,7 +46,7 @@ Untick a satellite to take it out of the 3D view, the timeline, the paths and th
 
 - SGP4 with the deep-space model, run from each satellite's own element epoch (`sgp4` library).
 - Two satellites are in sight when the segment between them stays above a sphere of 6378 km plus the margin (20 km, as in the thesis). `interlink/visibility.py` explains the difference from Eq. 8 of Awad et al. (2012).
-- Relay routes use Dijkstra on arrival time. Each hop needs one uninterrupted window, and light travel time is neglected.
+- Relay routes use Dijkstra on arrival time. A hop takes the sending time plus the time light needs for the distance, inside one uninterrupted window.
 - A window or gap shorter than the time step can be missed. Lower the step for short contacts.
 - Positions degrade with the age of the elements. The page warns beyond 14 days.
 

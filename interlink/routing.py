@@ -9,6 +9,9 @@ from dataclasses import dataclass
 from .simulation import Simulation
 
 
+LIGHT_KM_S = 299792.458
+
+
 @dataclass(frozen=True)
 class Hop:
     sender: int
@@ -20,8 +23,8 @@ class Hop:
 def fastest_route(simulation: Simulation, source: int, target: int, transfer_s: float, ready_s: float = 0.0, hidden: Collection[int] = ()) -> list[Hop] | None:
     """Hops that deliver the data soonest, or None if it cannot arrive in the period.
 
-    Each hop needs one uninterrupted window of at least transfer_s. A satellite
-    can hold the data while it waits. Hidden satellites take no part. Light travel time is neglected.
+    A hop takes transfer_s plus the time light needs for the distance, inside one uninterrupted window.
+    A satellite can hold the data while it waits. Hidden satellites take no part.
     """
     if source == target:
         raise ValueError("Sender and receiver must be different satellites.")
@@ -43,10 +46,13 @@ def fastest_route(simulation: Simulation, source: int, target: int, transfer_s: 
                 continue
             for opens, closes in simulation.windows_between(node, other):
                 begin = max(now, opens)
-                if begin + transfer_s <= closes:
-                    if begin + transfer_s < arrival.get(other, float("inf")):
-                        arrival[other] = begin + transfer_s
-                        came_by[other] = Hop(node, other, begin, begin + transfer_s)
+                if begin + transfer_s > closes:
+                    continue
+                end = begin + transfer_s + float(simulation.distances_km(node, other, begin)) / LIGHT_KM_S
+                if end <= closes:
+                    if end < arrival.get(other, float("inf")):
+                        arrival[other] = end
+                        came_by[other] = Hop(node, other, begin, end)
                         heapq.heappush(queue, (arrival[other], other))
                     break
     if target not in came_by:

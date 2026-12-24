@@ -14,7 +14,9 @@ import { SatelliteSelect } from "./satellite-select.js";
 import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawClearance, drawRows, rowsHit } from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
-const MIN_REPLAY_SECONDS = 6;
+const REPLAY_SECONDS = 6;
+const SHORT_ROUTE_S = 10; // hops of a shorter one are timed from the moment it is sent
+const LIGHT_KM_S = 299792.458;
 const STALE_MS = 14 * 86400e3;
 const PASSING_MS = 10_000;
 const RULER_HEIGHT = 24; // as in style.css
@@ -31,6 +33,7 @@ let pair = null;           // clearance and distance of the inspected pair
 let a = 0, b = 1, pairRequest = 0;
 let route = null;          // hops of the path found, and when its message is sent and delivered
 let sentAt = 0, deliveredAt = 0;
+let speedBefore = null;    // while a short route plays at its own speed, the one to go back to
 let time = 0, playing = false, lastFrame = null, lastDetail = 0;
 let recorder = null;
 let noticeTimer = null;
@@ -73,8 +76,10 @@ const km = (value) => `${Math.round(value).toLocaleString("en")} km`;
 const clockAt = (seconds) => new Date(sim.startMs + seconds * 1000).toISOString();
 const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 const dayTime = (seconds) => dayFormat.format(sim.startMs + seconds * 1000);
-const clockText = () => `${clockAt(time).slice(0, 19).replace("T", " ")} UTC`;
+const clockText = () => `${clockAt(time).slice(0, speed() < 1 ? 23 : 19).replace("T", " ")} UTC`;
 function duration(seconds) {
+  if (seconds < 1) return `${(seconds * 1000).toFixed(seconds > 0 && seconds < 0.01 ? 1 : 0)} ms`;
+  if (seconds < SHORT_ROUTE_S) return `${seconds.toFixed(1)} s`;
   if (seconds < 60) return `${Math.round(seconds)} s`;
   const minutes = Math.round(seconds / 60);
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
@@ -292,6 +297,7 @@ async function choosePair(i, j) {
 
 function clearRoute() {
   route = null;
+  withdrawRouteSpeed();
   $("route").replaceChildren();
   $("route-span").hidden = true;
 }
@@ -336,14 +342,42 @@ function wholeTimeline() {
 function directComparison(hops, ready) {
   if (hops.length === 1) return "The direct link is the fastest.";
   const transfer = Number($("transfer").value);
-  const direct = sight[b].map(([from, to]) => [Math.max(from, ready) + transfer, to]).find(([end, to]) => end <= to);
+  const light = (seconds) => pair.distance[Math.min(Math.round(seconds / sim.step_s), sim.steps - 1)] / LIGHT_KM_S;
+  const direct = sight[b].map(([from, to]) => [Math.max(from, ready), to]).map(([start, to]) => [start + transfer + light(start), to]).find(([end, to]) => end <= to);
   return direct ? `Waiting for a direct link would take ${duration(direct[0] - ready)}.` : "There is no direct link in this period.";
+}
+
+const speed = () => Number($("speed").value);
+const atRouteSpeed = () => $("speed").selectedOptions[0] === $("route-speed");
+
+/** Offer a speed made for this route, so that it lasts a few seconds however short it is. */
+function offerRouteSpeed(total) {
+  const own = total / REPLAY_SECONDS;
+  $("route-speed").value = own;
+  $("route-speed").textContent = own < 1 ? "Slow motion" : "This path";
+  $("route-speed").hidden = false;
+}
+
+function takeRouteSpeed() {
+  if ($("route-speed").hidden || atRouteSpeed()) return;
+  speedBefore = $("speed").value;
+  $("route-speed").selected = true;
+}
+
+function leaveRouteSpeed() {
+  if (atRouteSpeed()) $("speed").value = speedBefore;
+}
+
+function withdrawRouteSpeed() {
+  leaveRouteSpeed();
+  $("route-speed").hidden = true;
 }
 
 /** Replay the message from the start, at the fastest speed that still lasts a few seconds. */
 function playMessage(start, total) {
-  const speeds = [...$("speed").options].map((option) => Number(option.value));
-  $("speed").value = speeds.findLast((speed) => total / speed >= MIN_REPLAY_SECONDS) ?? speeds[0];
+  const speeds = [...$("speed").options].filter((option) => option !== $("route-speed")).map((option) => Number(option.value));
+  if (total / speeds[1] < REPLAY_SECONDS) { offerRouteSpeed(total); takeRouteSpeed(); } // real time would be too slow or too fast
+  else $("speed").value = speeds.findLast((each) => total / each >= REPLAY_SECONDS);
   $("link-mode").value = "pair";
   seek(start);
   setPlaying(true);
@@ -362,6 +396,7 @@ async function showRoute() {
   if (sim.id !== id || a !== from || b !== to) return;
   if (hops?.some((hop) => !isShown(hop.receiver))) return; // hidden during the search
   route = hops;
+  withdrawRouteSpeed();
   chooseRows();
   if (isLarge()) $("rows").scrollTop = 0;
   $("route-span").hidden = !hops;
@@ -380,8 +415,8 @@ async function showRoute() {
   playMessage(ready, total);
   $("route").replaceChildren(summary, ...hops.map((hop) => {
     const item = document.createElement("li"), button = Object.assign(document.createElement("button"), { type: "button" });
-    button.append(element("span", `${sim.satellites[hop.sender].name} to ${sim.satellites[hop.receiver].name}`), element("span", clockAt(hop.start_s).slice(11, 19)));
-    button.addEventListener("click", () => seek(hop.start_s));
+    button.append(element("span", `${sim.satellites[hop.sender].name} to ${sim.satellites[hop.receiver].name}`), element("span", total < SHORT_ROUTE_S ? `+${duration(hop.start_s - ready)}` : clockAt(hop.start_s).slice(11, 19)));
+    button.addEventListener("click", () => { seek(hop.start_s); takeRouteSpeed(); });
     item.append(button);
     return item;
   }));
@@ -461,7 +496,13 @@ function frame(now) {
   lastFrame = now;
   if (!sim) { scene.draw(0, { links: [], bold: [] }); return; }
   if (playing) {
-    time = Math.min(time + elapsed * Number($("speed").value), sim.duration);
+    const before = time;
+    time = Math.min(time + elapsed * speed(), sim.duration);
+    if (atRouteSpeed() && before < deliveredAt && time >= deliveredAt) { // at this speed, nothing would seem to move from here on
+      seek(deliveredAt);
+      setPlaying(false);
+      leaveRouteSpeed();
+    }
     if (time >= sim.duration) setPlaying(false);
   }
   if (now - lastDetail > 80 || lastDetail === 0) {

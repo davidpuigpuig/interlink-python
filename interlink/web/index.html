@@ -200,7 +200,7 @@
             <text x="298" y="54" class="route" text-anchor="middle">Hop 2</text>
             <text x="210" y="170" text-anchor="middle">Earth</text>
           </svg>
-          <p><strong>Seconds per hop</strong> is how long two satellites must see each other to pass the message on. If no link is open, the message waits in the satellite that has it.</p>
+          <p><strong>Seconds per hop</strong> is how long a satellite takes to send the message. The time light needs to cover the distance is added to it, about 0.02 s for 5,400 km. The two satellites must see each other all that time. If no link is open, the message waits in the satellite that has it.</p>
           <p><strong>Laser range</strong> is the longest distance a hop can cover. It appears with more than 150 satellites.</p>
         </article>
       </div>
@@ -240,7 +240,7 @@
       <p>A hop cannot be longer than this. 5,400 km is the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for Starlink</a>.</p>
     </div>
     <div class="row">
-      <label class="inline">Seconds per hop <input type="number" id="transfer" min="1" step="any" value="100"></label>
+      <label class="inline">Seconds per hop <input type="number" id="transfer" min="0" step="any" value="100"></label>
       <button type="button" id="find-route">Find path</button>
     </div>
     <ol id="route"></ol>
@@ -262,10 +262,10 @@
   <div class="row controls">
     <button type="button" id="play" class="primary">Play</button>
     <label class="inline">Speed <select id="speed">
-      <option value="1">Real time</option><option value="20">20 s/s</option><option value="60">1 min/s</option><option value="300" selected>5 min/s</option><option value="900">15 min/s</option><option value="3600">1 h/s</option>
+      <option id="route-speed" hidden></option><option value="1">Real time</option><option value="20">20 s/s</option><option value="60">1 min/s</option><option value="300" selected>5 min/s</option><option value="900">15 min/s</option><option value="3600">1 h/s</option>
     </select></label>
     <time id="clock"></time>
-    <label class="inline push">Show links <select id="link-mode">
+    <label class="inline push">Links <select id="link-mode">
       <option value="pair">This pair</option><option value="from">From the first satellite</option><option value="all" id="all-links" selected>All in sight</option>
     </select></label>
     <button type="button" id="record" class="quiet">Record video</button>

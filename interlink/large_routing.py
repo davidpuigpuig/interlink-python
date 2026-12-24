@@ -15,7 +15,7 @@ from collections.abc import Collection
 
 import numpy as np
 
-from .routing import Hop
+from .routing import LIGHT_KM_S, Hop
 from .simulation import CHUNK, Simulation
 from .visibility import clearance_km, windows
 
@@ -56,7 +56,7 @@ def fastest_laser_route(
         return None
     count, step_s, last_step = len(positions), float(times[1]), len(times) - 1
     closing = _closing_per_step(positions)
-    speed = range_km / transfer_s + closing / step_s
+    speed = range_km / (transfer_s + range_km / LIGHT_KM_S) + closing / step_s
 
     def step_at(time: float) -> int:
         return min(last_step, int(time // step_s))
@@ -64,25 +64,34 @@ def fastest_laser_route(
     def time_left(places: np.ndarray, step: int) -> np.ndarray:
         return np.maximum(0.0, np.linalg.norm(places - positions[target, step], axis=-1) - closing) / speed
 
-    def contacts(node: int, others: np.ndarray, ready: float, latest: float) -> np.ndarray:
-        """Start of the first contact with each satellite that carries the whole message, or infinity."""
+    def arrivals(node: int, others: np.ndarray | int, begin: np.ndarray | float) -> np.ndarray:
+        return begin + transfer_s + simulation.distances_km(node, others, begin) / LIGHT_KM_S
+
+    def contacts(node: int, others: np.ndarray, ready: float, latest: float) -> tuple[np.ndarray, np.ndarray]:
+        """Start and end of the first contact with each satellite that carries the whole message, or infinity."""
         first, stop = step_at(ready), min(last_step, math.ceil(latest / step_s) + 1) + 1
-        starts = np.full(len(others), np.inf)
+        starts, ends = np.full(len(others), np.inf), np.full(len(others), np.inf)
+        at_once = arrivals(node, others, np.full(len(others), ready))  # if the link is open already
         rows = max(1, MAX_CELLS // (stop - first))
         for at in range(0, len(others), rows):
             places = positions[others[at:at + rows], first:stop]
             here = np.broadcast_to(positions[node, first:stop], places.shape)
             quality = np.minimum(range_km - np.linalg.norm(places - here, axis=-1), clearance_km(here, places, simulation.margin_km))
-            enough = math.ceil((ready + transfer_s) / step_s) - first
+            enough = math.ceil(at_once[at:at + rows].max() / step_s) - first
             works = quality > 0
             now = works[:, :enough + 1].all(axis=1) if enough < stop - first else np.zeros(len(places), dtype=bool)
             starts[at:at + rows][now] = ready
+            ends[at:at + rows][now] = at_once[at:at + rows][now]
             for row in np.flatnonzero(~now & works.any(axis=1)):
                 for opens, closes in windows(times[first:stop], quality[row]):
-                    if max(ready, opens) + transfer_s <= closes:
-                        starts[at + row] = max(ready, opens)
+                    begin = max(ready, opens)
+                    if begin + transfer_s > closes:
+                        continue
+                    end = float(arrivals(node, int(others[at + row]), begin))
+                    if end <= closes:
+                        starts[at + row], ends[at + row] = begin, end
                         break
-        return starts
+        return starts, ends
 
     last_s = float(times[-1])
     span = max(2 * transfer_s, float(time_left(positions[source, step_at(ready_s)], step_at(ready_s))) + transfer_s)
@@ -111,9 +120,9 @@ def fastest_laser_route(
             if not near.any():
                 continue
             others, limits = others[near], limits[near]
-            starts = contacts(node, others, now, float(limits.max()))
-            for other, begin in zip(others[starts + transfer_s < limits].tolist(), starts[starts + transfer_s < limits].tolist()):
-                end = begin + transfer_s
+            starts, ends = contacts(node, others, now, float(limits.max()))
+            useful = ends < limits
+            for other, begin, end in zip(others[useful].tolist(), starts[useful].tolist(), ends[useful].tolist()):
                 arrival[other] = end
                 came_by[other] = Hop(node, other, begin, end)
                 heapq.heappush(queue, (end + float(time_left(positions[other, step_at(end)], step_at(end))), other))

@@ -169,7 +169,7 @@ def test_api_round_trip():
     assert created.status_code == 200 and created.json["steps"] == 121
     base = f"/api/simulations/{created.json['id']}"
     assert client.get(f"{base}/pair?a=0&b=1").status_code == 200
-    assert client.post(f"{base}/route", json={"a": 0, "b": 1, "transfer_s": 100, "ready_s": 0}).json["hops"][0]["end_s"] == 100
+    assert client.post(f"{base}/route", json={"a": 0, "b": 1, "transfer_s": 100, "ready_s": 0}).json["hops"][0]["end_s"] == pytest.approx(100, abs=0.3)
     assert client.post(f"{base}/windows.csv", json={}).text.count("\n") == 7
     assert "Anik G1" not in client.post(f"{base}/windows.csv", json={"hidden": [0]}).text
     assert client.post(f"{base}/windows.csv", json={"hidden": [99]}).status_code == 400
@@ -225,6 +225,21 @@ def test_large_route_arrives_when_the_normal_one_does():
             during = (large.times_s >= hop.start_s) & (large.times_s <= hop.end_s)
             gap = large.positions_km[hop.sender] - large.positions_km[hop.receiver]
             assert (np.linalg.norm(gap, axis=-1)[during] <= 5400).all()
+
+
+def test_hops_last_the_transfer_plus_the_time_light_takes():
+    normal = run_preset("iridium")
+    checked, count = 0, len(normal.satellites)
+    for target in range(1, count):
+        routes = [fastest_route(normal, 0, target, 0.01, 1000), fastest_laser_route(normal, 0, target, 0.01, 1000, 1e6)]
+        assert (routes[0] is None) == (routes[1] is None)
+        if routes[0]:
+            assert routes[0][-1].end_s == pytest.approx(routes[1][-1].end_s, abs=1e-6)
+        for hop in [hop for hops in routes for hop in hops or []]:
+            checked += 1
+            light = float(normal.distances_km(hop.sender, hop.receiver, hop.start_s)) / 299792.458
+            assert hop.end_s - hop.start_s == pytest.approx(0.01 + light, abs=1e-9)
+    assert checked > count
 
 
 def test_a_route_never_uses_a_hidden_satellite():

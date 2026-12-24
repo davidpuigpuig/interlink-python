@@ -39,6 +39,14 @@ class Simulation:
     def clearance_between(self, a: int, b: int) -> np.ndarray:
         return clearance_km(self.positions_km[a], self.positions_km[b], self.margin_km)
 
+    def distances_km(self, a: int, others: np.ndarray | int, seconds: np.ndarray | float) -> np.ndarray:
+        """Distance from satellite a to others, each at its own time of the simulation, on straight lines between steps."""
+        steps = np.asarray(seconds) / self.times_s[1]
+        k = np.minimum(len(self.times_s) - 2, np.floor(steps)).astype(int)
+        gaps = [self.positions_km[a, at].astype(float) - self.positions_km[others, at] for at in (k, k + 1)]
+        part = (steps - k)[..., None]
+        return np.linalg.norm(gaps[0] * (1 - part) + gaps[1] * part, axis=-1)
+
     def windows_from(self, a: int) -> list[list[Window]]:
         """Windows from satellite a to each satellite, by index. Its own entry is empty."""
         found = []
