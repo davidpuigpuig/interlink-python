@@ -7,6 +7,7 @@ import { catalogNumber, recordKey } from "./records.js";
 import { GrowingList } from "./growing-list.js";
 import { ListWindow } from "./list-window.js";
 import { TimelineWindow } from "./timeline-window.js";
+import { setUpGuide } from "./guide.js";
 import { confirmRemoval } from "./confirm-removal.js";
 import { readSimulation, simulationText } from "./simulation-file.js";
 import { SatelliteSelect } from "./satellite-select.js";
@@ -317,13 +318,11 @@ function showPair() {
 function chooseRows() {
   rowSatellites = [...sim.satellites.keys()].filter((i) => i !== a && isShown(i));
   $("rows-space").style.height = `${rowSatellites.length * ROW_HEIGHT}px`;
-  $("rows-note").hidden = !isLarge();
   if (!isLarge()) return;
   const first = [...new Set([...(route ?? []).map((hop) => hop.receiver), b])];
   const seconds = sight.map(timeInSight);
   const longest = rowSatellites.filter((i) => !first.includes(i)).sort((i, j) => seconds[j] - seconds[i]);
   rowSatellites = [...first, ...longest];
-  $("rows-note").textContent = `Rows: ${route ? "the path" : sim.satellites[b].name}, then the others by time in sight of ${sim.satellites[a].name}.`;
 }
 
 /** The large timeline: every simulated satellite still in the list, also those not ticked, longest in sight first. */
@@ -501,6 +500,7 @@ function toggleRecording() {
 
 // ---------- wiring
 
+setUpGuide();
 $("notice-close").addEventListener("click", () => notify(""));
 $("rows").style.setProperty("--names", `${LABEL_WIDTH}px`);
 $("rows").style.setProperty("--edge", `${EDGE}px`);

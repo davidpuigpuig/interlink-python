@@ -11,7 +11,7 @@ html, body { height: 100%; margin: 0; }
 body {
   background: var(--space); color: var(--text); font: 400 14px/1.4 Archivo, sans-serif; font-variant-numeric: tabular-nums;
   display: grid; gap: 10px; padding: 10px; overflow: hidden;
-  grid: "setup stage inspector" minmax(0, 1fr) "setup timeline inspector" auto "setup timeline code" 18px / 270px minmax(0, 1fr) 300px;
+  grid: "setup stage inspector" minmax(0, 1fr) "setup timeline inspector" auto / 270px minmax(0, 1fr) 300px;
 }
 #stage { position: fixed; inset: 0; overflow: hidden; }
 #stage canvas { display: block; touch-action: none; }
@@ -22,7 +22,7 @@ section { display: flex; flex-direction: column; gap: 7px; }
 .panel section { flex: none; }
 .panel section.grow { flex: 1 1 0; min-height: 150px; }
 h1 { font-size: 28px; font-stretch: 100%; font-weight: 750; line-height: 1; margin: 0; white-space: nowrap; }
-header p { margin-top: 5px; color: var(--muted); font-size: 15px; font-stretch: 125%; }
+header p { color: var(--muted); font-size: 15px; font-stretch: 125%; }
 h2 { font-size: 15px; font-weight: 650; margin: 0; }
 p, dl, dd, ul, ol { margin: 0; padding: 0; } ul, ol { list-style: none; }
 label { color: var(--muted); font-size: 13px; }
@@ -49,7 +49,7 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 .remove { background: none; color: var(--muted); font-size: 18px; font-weight: 400; line-height: 1; padding: 3px 7px; } .remove:hover { color: var(--blocked); }
 #file-tools { margin: -6px -6px -4px; } #file-tools button { font-size: 13px; font-weight: 400; }
 #list-tools { display: grid; grid-template-columns: auto auto; justify-content: space-between; justify-items: start; gap: 0; margin: 0 -6px; }
-#large-note, #rows-note, #run-note, #list-count, #list-empty, #rows-count, #rows-empty { color: var(--muted); font-size: 13px; line-height: 1.35; }
+#large-note, #run-note, #list-count, #list-empty, #rows-count, #rows-empty { color: var(--muted); font-size: 13px; line-height: 1.35; }
 #list-empty-note { color: var(--muted); }
 .pair { display: grid; gap: 10px; } .pair #swap { justify-self: start; margin: -4px -6px; }
 .end { position: relative; } .end label { display: flex; align-items: center; margin-bottom: 4px; color: var(--text); font-size: 19px; line-height: 1.2; font-weight: 700; font-stretch: 112%; }
@@ -70,9 +70,11 @@ dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: spa
 #range-row p { margin-top: 4px; } #pathfinder #range { width: 76px; }
 #pathfinder input { background: var(--space); width: 56px; padding-inline: 6px 2px; } #find-route { margin-left: auto; }
 #route:not(:empty) { max-height: 190px; overflow-y: auto; margin: 0 -6px; } #route li p { padding: 4px 6px; } #route strong { color: var(--route); }
-#code { grid-area: code; justify-self: end; z-index: 1; text-shadow: 0 0 4px var(--space); }
+/* The link sits in the corner of the right panel, or alone in that corner while the panel is hidden. */
+.github { color: #fff; line-height: 0; } .github svg { width: 26px; height: 26px; fill: currentColor; }
+#code { grid-area: inspector; place-self: end; margin: 14px; z-index: 1; } body:has(#inspector:not([hidden])) #code { display: none; }
 a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
-#downloads { display: flex; flex-wrap: wrap; gap: 2px 14px; } #downloads h3 { width: 100%; margin: 0; font-size: 13px; font-weight: 650; }
+#downloads .github { position: absolute; right: 0; bottom: 0; } #downloads { position: relative; padding-right: 34px; display: flex; flex-wrap: wrap; gap: 2px 14px; } #downloads h3 { width: 100%; margin: 0; font-size: 13px; font-weight: 650; }
 #downloads button { font-size: 13px; font-weight: 400; padding: 0; }
 #clock, #open-links { white-space: nowrap; }
 #clock { font-size: 16px; font-weight: 650; }
@@ -124,17 +126,36 @@ dialog::backdrop { background: #03071499; }
 #big-names { position: relative; flex: none; width: var(--names); overflow: hidden; }
 #big-names label { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 4px; border-radius: 5px; color: var(--text); cursor: pointer; } #big-names label:hover { background: var(--field); }
 #big-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #big-names span:last-child { flex: none; margin-left: auto; color: var(--muted); font-size: 12px; } #big-names label:has(input:not(:checked)) { color: var(--muted); }
+/* The guide covers the 3D view and leaves the panels in sight. Its tab sticks out of the left panel, beside the title. */
+#open-guide { grid-area: stage; place-self: start; z-index: 1; margin: 14px 0 0 -10px; display: flex; align-items: center; gap: 6px; padding: 8px 12px 8px 10px; border-radius: 0 8px 8px 0; background: var(--rule); }
+#open-guide svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+#guide { grid-area: stage; z-index: 2; padding: 0; background: var(--solid-panel); container-type: inline-size; } body:has(#inspector[hidden]) #guide { grid-column-end: -1; }
+#guide .picker { grid-template-rows: auto minmax(0, 1fr); } #guide nav button { justify-content: flex-start; margin-bottom: 2px; }
+#guide-text { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; font-size: 15px; line-height: 1.5; }
+#guide article { display: flex; flex-direction: column; gap: 14px; max-width: 560px; padding: 2px 8px 8px 0; } #guide h3 { margin: 0; color: var(--text); font-size: 19px; font-weight: 700; font-stretch: 112%; line-height: 1.2; display: block; }
+#guide ul { display: grid; grid-template-columns: none; gap: 8px; flex: none; overflow: visible; }
+#guide .arrows { width: 14px; height: 14px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+@container (max-width: 600px) {
+  #guide .picker { grid: auto auto minmax(0, 1fr) / minmax(0, 1fr); gap: 12px; padding: 14px; }
+  #guide nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; } #guide nav button { width: auto; flex: none; margin: 0; white-space: nowrap; background: var(--field); } #guide nav button[aria-pressed=true] { background: var(--rule); }
+}
+#guide article > svg { width: 100%; border-radius: 8px; background: var(--space); font-size: 13px; } #guide text { fill: var(--muted); }
+#guide svg :is(line, polyline) { fill: none; stroke-width: 2; stroke-linecap: round; } #guide .earth { fill: #1d3f86; } #guide .air { fill: #1d3f8659; } #guide .bar { fill: var(--rule); } #guide .window { fill: var(--open); }
+#guide .sat { fill: var(--text); } #guide .sat.a { fill: var(--sat-a); } #guide .sat.b { fill: var(--sat-b); } #guide .faint { opacity: .4; }
+#guide :is(line, polyline).open { stroke: var(--open); } #guide :is(line, polyline).blocked { stroke: var(--blocked); } #guide line.route { stroke: var(--route); } #guide text.open { fill: var(--open); } #guide text.blocked { fill: var(--blocked); } #guide text.route { fill: var(--route); }
+#guide line.axis { stroke: var(--muted); stroke-width: 1; } #guide line.guide { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 4; } #guide line.measure { stroke: var(--text); stroke-width: 1.5; } #guide .note { font-size: 11px; }
 #confirm-removal { width: min(420px, 90vw); height: fit-content; border-radius: 14px; } #confirm-removal form { display: grid; gap: 12px; padding: 20px; }
 #confirm-removal h2 { font-size: 19px; font-weight: 700; } #confirm-removal p { color: var(--muted); } #confirm-yes { background: #a3253a; color: #fff; }
 
 @media (max-width: 1000px) {
   body { display: flex; flex-direction: column; height: auto; overflow: visible; }
   #stage { position: sticky; top: 0; height: 48vh; margin: -10px -10px 0; flex: none; z-index: 2; background: var(--space); }
-  #timeline { order: 1; } #inspector { order: 2; } #setup { order: 3; } #code { order: 4; align-self: flex-end; padding: 4px; }
+  #timeline { order: 1; } #inspector { order: 2; } #setup { order: 3; } #code { order: 4; align-self: flex-end; margin: 4px; }
   #satellites, #windows { max-height: 260px; } .panel section.grow { flex: none; }
   #welcome { left: 50%; width: 90%; }
   dialog, #timeline-window { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
   #big-rows { --names: 160px; } #big-names span:last-child { display: none; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
+  #guide { position: fixed; inset: 0; border-radius: 0; z-index: 4; } #open-guide { position: fixed; top: calc(48vh - 48px); left: 0; margin: 0; z-index: 3; }
   .picker nav, .picker nav div { display: flex; gap: 4px; } .picker nav { overflow-x: auto; } .picker h3 { display: none; } .picker nav button { width: auto; white-space: nowrap; background: var(--field); }
 }
