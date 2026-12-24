@@ -19,7 +19,7 @@ Only this computer can reach it.
 
 ## Use
 
-1. Press Add satellites and choose from live CelesTrak groups, your own TLE text or a file. You can mix several sources. The list on the left keeps them.
+1. Click a live CelesTrak group in the left panel to bring in all of it, or press Add satellites to choose from the groups, your own TLE text or a file. You can mix several sources. The list on the left keeps them.
 2. Set the start, duration, time step and margin, then run the simulation.
 3. Click a satellite to make it the first of the pair. Shift-click to make it the second.
 4. Click any window, chart or timeline row to jump to that moment. Space plays and pauses, arrow keys step.

@@ -3,6 +3,7 @@
 import * as api from "./api.js";
 import { OrbitScene } from "./scene.js";
 import { Picker } from "./picker.js";
+import { GroupList } from "./group-list.js";
 import { catalogNumber, recordKey } from "./records.js";
 import { GrowingList } from "./growing-list.js";
 import { ListWindow } from "./list-window.js";
@@ -22,7 +23,7 @@ const STALE_MS = 14 * 86400e3;
 const PASSING_MS = 10_000;
 const RULER_HEIGHT = 24; // as in style.css
 
-let allPairsLimit, picker;
+let allPairsLimit, picker, groupList;
 let listed = [];           // the working list of satellite records
 let selected = new Set();  // those of the list that are ticked: shown now if they were simulated, and part of the next run
 let sim = null;            // latest simulation. A large one has no windows of its own
@@ -114,7 +115,7 @@ const timelineWindow = new TimelineWindow({
 /** Redraw the list after its records or their ticks changed, and apply them to the simulation on screen. */
 function showList(options) {
   list.show(listed, options);
-  $("list-empty-note").hidden = listed.length > 0;
+  groupList.show(!listed.length);
   $("list-tools").hidden = $("expand-list").hidden = !listed.length;
   $("welcome").hidden = listed.length > 0;
   applySelection();
@@ -174,7 +175,7 @@ function applySelection() {
 
 function setStart(date) { $("start").value = date.toISOString().slice(0, 16); }
 
-/** Add chosen satellites, selected, and run at once when the selection allows it. */
+/** Add satellites, selected. */
 function addToList(records) {
   const known = new Set(listed.map(recordKey)), added = records.filter((record) => !known.has(recordKey(record)));
   const oldElements = added.every((record) => record.line1 && Math.abs(Date.now() - Date.parse(record.epoch)) > STALE_MS);
@@ -183,7 +184,6 @@ function addToList(records) {
   listed = [...listed, ...added];
   added.forEach((record) => selected.add(record));
   showList();
-  runIfPossible();
 }
 
 function runIfPossible() {
@@ -605,7 +605,8 @@ attempt(null, async () => {
   const sources = await api.loadSources();
   allPairsLimit = sources.all_pairs_limit;
   $("large-note").textContent = `Over ${allPairsLimit}, you see what one satellite sees: the first of the pair. With ${allPairsLimit} or fewer, all are compared with each other.`;
-  picker = new Picker({ groups: sources.groups, loadGroup: api.loadGroup, parseTle: api.parseTle, onAdd: addToList });
+  picker = new Picker({ groups: sources.groups, loadGroup: api.loadGroup, parseTle: api.parseTle, onAdd: (records) => { addToList(records); runIfPossible(); } });
+  groupList = new GroupList({ groups: sources.groups, loadGroup: api.loadGroup, onLoad: addToList });
   setStart(new Date());
   showList();
 });

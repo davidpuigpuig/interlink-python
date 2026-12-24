@@ -29,7 +29,12 @@
     <div class="row"><h2>Satellites</h2><span id="count" class="push"></span><button type="button" id="expand-list" class="expand" title="Open the full list" aria-label="Open the full list" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button></div>
     <p id="large-note" hidden></p>
     <button type="button" id="add">Add satellites</button>
-    <p id="list-empty-note">Your list is empty.</p>
+    <div id="groups" hidden>
+      <h3>Live from CelesTrak</h3>
+      <div id="group-buttons"></div>
+      <p id="group-message" role="status"></p>
+      <button type="button" id="group-retry" hidden>Try again</button>
+    </div>
     <ul id="satellites"></ul>
     <div class="row" id="list-tools" hidden>
       <button type="button" id="select-all" class="quiet">Select all</button>
@@ -73,7 +78,7 @@
       <h3 id="guide-topic"></h3>
       <div id="guide-text">
         <article id="guide-select">
-          <p>Your list is in the Satellites panel. <strong>Add satellites</strong> brings in the current ones from CelesTrak, a public catalogue, or orbits that you paste.</p>
+          <p>Your list is in the Satellites panel. While it is empty, one click on a group brings in all its satellites from CelesTrak, a public catalogue. <strong>Add satellites</strong> lets you choose which ones, or paste your own orbits.</p>
           <ul>
             <li><strong>Ticked</strong> satellites are shown and take part in everything.</li>
             <li><strong>Unticked</strong> ones stay in the list but disappear from the 3D view, the timeline, the paths and the files. Tick them to bring them back.</li>
