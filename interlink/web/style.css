@@ -126,12 +126,9 @@ dialog::backdrop { background: #03071499; }
 #big-names { position: relative; flex: none; width: var(--names); overflow: hidden; }
 #big-names label { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 4px; border-radius: 5px; color: var(--text); cursor: pointer; } #big-names label:hover { background: var(--field); }
 #big-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #big-names span:last-child { flex: none; margin-left: auto; color: var(--muted); font-size: 12px; } #big-names label:has(input:not(:checked)) { color: var(--muted); }
-/* The guide covers the 3D view and leaves the panels in sight. Its tab hangs from the left panel like a label, with its eyelet, beside the title. */
-#open-guide {
-  grid-area: stage; place-self: start; z-index: 1; margin: 14px 0 0 -10px; writing-mode: vertical-rl; padding: 24px 7px 12px; line-height: 1.2; letter-spacing: .02em;
-  border-radius: 0 9px 9px 0; background: radial-gradient(circle at 50% 13px, var(--space) 3.5px, transparent 4px), var(--rule); transition: padding .15s;
-}
-#open-guide:hover { padding-right: 11px; }
+/* The guide covers the 3D view and leaves the panels in sight. Its tab sticks out of the left panel, beside the title. */
+#open-guide { grid-area: stage; place-self: start; z-index: 1; margin: 12px 0 0 -10px; padding: 7px 8px 7px 7px; line-height: 0; border-radius: 0 8px 8px 0; background: var(--rule); }
+#open-guide svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 #guide { grid-area: stage; z-index: 2; position: relative; padding: 0; overflow: hidden; background: var(--solid-panel); container-type: inline-size; } body:has(#inspector[hidden]) #guide { grid-column-end: -1; }
 #guide-body { flex: 1; min-height: 0; display: flex; }
 #guide-index { flex: none; width: 200px; padding: 20px 12px; background: #0a1228; overflow-y: auto; } #guide :is(h2, h3) { margin: 0; font-size: 22px; line-height: 34px; font-weight: 700; font-stretch: 112%; } #guide h2 { padding-left: 10px; white-space: nowrap; }
@@ -167,6 +164,6 @@ dialog::backdrop { background: #03071499; }
   dialog, #timeline-window { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
   #big-rows { --names: 160px; } #big-names span:last-child { display: none; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
-  #guide { position: fixed; inset: 0; border-radius: 0; z-index: 4; } #open-guide { position: fixed; top: calc(48vh - 100px); left: 0; margin: 0; z-index: 3; }
+  #guide { position: fixed; inset: 0; border-radius: 0; z-index: 4; } #open-guide { position: fixed; top: calc(48vh - 58px); left: 0; margin: 0; padding: 12px 13px; z-index: 3; }
   .picker nav, .picker nav div { display: flex; gap: 4px; } .picker nav { overflow-x: auto; } .picker h3 { display: none; } .picker nav button { width: auto; white-space: nowrap; background: var(--field); }
 }
