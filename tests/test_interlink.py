@@ -13,7 +13,7 @@ from interlink.elements import ElementsError, from_record, parse_tle_text
 from interlink.large_routing import fastest_laser_route
 from interlink.routing import fastest_route
 from interlink.server import app
-from interlink.simulation import ALL_PAIRS_LIMIT, Simulation, SimulationError, simulate, simulate_large
+from interlink.simulation import ALL_PAIRS_LIMIT, Excluded, Simulation, SimulationError, simulate, simulate_large
 from interlink.visibility import EARTH_RADIUS_KM, clearance_km, windows
 
 PRESETS = {p["id"]: p for p in json.loads((Path(__file__).with_name("presets.json")).read_text())}
@@ -209,6 +209,26 @@ def test_large_simulation_names_what_it_leaves_out():
     assert len(created["satellites"]) == ALL_PAIRS_LIMIT
     [left_out] = created["excluded"]
     assert left_out["index"] == 0 and left_out["reason"].startswith("Broken")
+
+
+# A real Starlink on its way down. SGP4 brings it to the ground in about 12 days, and at 60 days puts it at 33,800 km.
+FALLING = """OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT
+STARLINK-5463,2023-021AX,2026-12-23T06:00:02.000160,15.92700026,.00033671,69.9934,141.8245,279.2796,348.1997,0,U,55673,999,592,.31004726E-2,.1060889E-1,.50489509E-3"""
+
+
+def test_a_satellite_that_would_have_come_down_is_left_out():
+    falling = from_record(celestrak.records_from_csv(FALLING)[0])
+    satellites = [falling] + [from_record(r) for r in PRESETS["anik"]["satellites"]]
+    run = lambda days, how=simulate: how(satellites, falling.epoch + timedelta(days=days), 1, 60, 20)  # noqa: E731
+    assert run(3).excluded == ()
+    for days in (15, 60, 400):
+        simulation = run(days)
+        [left_out] = simulation.excluded
+        assert left_out == Excluded(0, "STARLINK-5463 (it would have come down by this date)", True)
+        assert simulation.satellites == satellites[1:] and len(simulation.positions_km) == len(satellites) - 1
+    assert run(60, simulate_large).excluded == run(60).excluded
+    with pytest.raises(SimulationError, match="still be in orbit"):
+        simulate([falling, falling], falling.epoch + timedelta(days=60), 1, 60, 20)
 
 
 def test_large_route_arrives_when_the_normal_one_does():

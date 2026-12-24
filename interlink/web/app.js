@@ -261,11 +261,21 @@ async function run() {
   applySelection();
   setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   warnAboutDate();
-  if (unusable.length) {
-    const [{ name }] = unusable, others = unusable.length - 1;
-    notify(`${name} ${others ? `and ${others} more are` : "is"} left out, because ${others ? "their" : "its"} position cannot be worked out from ${others ? "their" : "its"} orbit data. The rest are not affected.`,
-      { passing: true, detail: sim.excluded.map(({ reason }) => reason).join("\n") });
-  }
+  tellLeftOut(satellites);
+}
+
+/** Name the satellites that have no real position in this simulation, and say why. */
+function tellLeftOut(requested) {
+  if (!sim.excluded.length) return;
+  const tell = (isDecayed, one, several) => {
+    const names = sim.excluded.filter(({ decayed }) => decayed === isDecayed).map(({ index }) => requested[index].name);
+    if (!names.length) return "";
+    const text = names.length > 4 ? `${names.slice(0, 3).join(", ")} and ${(names.length - 3).toLocaleString("en")} more` : names.join(", ");
+    return `Left out because ${names.length > 1 ? several : one}: ${text}. `;
+  };
+  const text = tell(true, "it would have come down by this date", "they would have come down by this date")
+    + tell(false, "its position cannot be calculated", "their positions cannot be calculated");
+  notify(text.trim(), { passing: true, detail: sim.excluded.map(({ reason }) => reason).join("\n") });
 }
 
 /** Say how far the start is from the orbit data, which gets worse by the day. Stays until it is closed. */
