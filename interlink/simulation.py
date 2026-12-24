@@ -16,7 +16,7 @@ MAX_STEPS = 10_001
 MAX_SAMPLES = 400_000  # satellites x steps, keeps the page responsive
 MAX_LARGE_SAMPLES = 10_000_000  # 120 MB of positions
 CHUNK = 1000  # satellites per step of a large calculation, to limit memory
-STALE_DAYS = 14
+STALE_DAYS = 3
 
 
 class SimulationError(ValueError):

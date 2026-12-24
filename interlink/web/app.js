@@ -260,14 +260,23 @@ async function run() {
   showPair();
   applySelection();
   setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  warnAboutDate();
   if (unusable.length) {
     const [{ name }] = unusable, others = unusable.length - 1;
     notify(`${name} ${others ? `and ${others} more are` : "is"} left out, because ${others ? "their" : "its"} position cannot be worked out from ${others ? "their" : "its"} orbit data. The rest are not affected.`,
       { passing: true, detail: sim.excluded.map(({ reason }) => reason).join("\n") });
-  } else if (sim.stale.length) {
-    const [name, days] = sim.stale[0], others = sim.stale.length - 1;
-    notify(`Positions may be far off: the elements of ${name}${others ? ` and ${others} more` : ""} are ${Math.round(Math.abs(days))} days from the start time.`);
   }
+}
+
+/** Say how far the start is from the orbit data, which gets worse by the day. Stays until it is closed. */
+function warnAboutDate() {
+  const days = sim.stale.map(([, age]) => Math.abs(age)).sort((one, other) => one - other);
+  const old = sim.stale.filter(([, age]) => Math.abs(age) * 86400e3 > STALE_MS), others = old.length - 1;
+  let text = "";
+  if (days.length > sim.satellites.length / 2) text = `Approximate: orbit data is ${Math.round(days[days.length >> 1])} days from this date.`;
+  else if (old.length) text = `Approximate: the orbit data of ${old[0][0]}${others ? ` and ${others} more` : ""} is over ${STALE_MS / 86400e3} days from this date.`;
+  $("date-warning-text").textContent = text;
+  $("date-warning").hidden = !text;
 }
 
 /** Windows from satellite i to each satellite: already in a normal simulation, calculated on request in a large one. */
@@ -553,6 +562,7 @@ function toggleRecording() {
 // ---------- wiring
 
 setUpGuide();
+$("date-warning-close").addEventListener("click", () => ($("date-warning").hidden = true));
 $("notice-close").addEventListener("click", () => notify(""));
 $("rows").style.setProperty("--names", `${LABEL_WIDTH}px`);
 $("rows").style.setProperty("--edge", `${EDGE}px`);

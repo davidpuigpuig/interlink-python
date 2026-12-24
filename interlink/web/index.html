@@ -12,7 +12,10 @@
 <body>
 <main id="stage" aria-label="3D view of the Earth and satellites">
   <div id="labels" aria-hidden="true"></div>
-  <div id="notice" hidden><p id="notice-text" role="status"></p><button type="button" id="notice-close" class="remove" title="Close" aria-label="Close this message">×</button></div>
+  <div id="messages">
+    <div id="date-warning" class="message" hidden><p id="date-warning-text" role="status"></p><button type="button" id="date-warning-close" class="remove" title="Close" aria-label="Close this message">×</button></div>
+    <div id="notice" class="message" hidden><p id="notice-text" role="status"></p><button type="button" id="notice-close" class="remove" title="Close" aria-label="Close this message">×</button></div>
+  </div>
   <div id="welcome">
     <p>Choose some satellites and see when they can see each other.</p>
     <button type="button" id="welcome-add" class="primary">Add satellites</button>
@@ -361,10 +364,14 @@
 </dialog>
 
 <div id="calendar" popover role="dialog" aria-label="Start date and time">
-  <div class="row"><strong class="month" aria-live="polite"></strong><button type="button" class="previous push" aria-label="Previous month"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button><button type="button" class="next" aria-label="Next month"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></div>
+  <div class="row between"><div class="stepper"><button type="button" data-months="-1" aria-label="Previous month"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button><strong class="month" aria-live="polite"></strong><button type="button" data-months="1" aria-label="Next month"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></div><div class="stepper"><button type="button" data-months="-12" aria-label="Previous year"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button><strong class="year" aria-live="polite"></strong><button type="button" data-months="12" aria-label="Next year"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></div></div>
   <div class="weekdays" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
   <div class="days"></div>
   <div class="row"><span>Time, UTC</span><input type="text" inputmode="numeric" maxlength="2" class="hour" aria-label="Hour"><span aria-hidden="true">:</span><input type="text" inputmode="numeric" maxlength="2" class="minute" aria-label="Minute"><button type="button" class="done primary push">Done</button></div>
+  <div class="sliders" hidden>
+    <label>Hour <input type="range" min="0" max="23" class="hour-slider"></label>
+    <label>Minute <input type="range" min="0" max="59" class="minute-slider"></label>
+  </div>
 </div>
 <dialog id="confirm-removal" aria-labelledby="confirm-title" aria-describedby="confirm-text">
   <form method="dialog">

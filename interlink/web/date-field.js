@@ -1,7 +1,7 @@
 // A date and time in UTC, typed as 2026-12-24 11:25 or chosen in a calendar that opens beside the field.
 
 const DAY_MS = 86400e3;
-const MONTH = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
+const MONTH = new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" });
 const FULL_DAY = new Intl.DateTimeFormat("en", { dateStyle: "full", timeZone: "UTC" });
 const two = (value) => String(value).padStart(2, "0");
 
@@ -27,11 +27,11 @@ export function addMonths(date, months) {
 }
 
 export class DateField {
-  /** The calendar is a popover that holds .month, .days, .hour, .minute and the .previous, .next and .done buttons. */
+  /** The calendar is a popover that holds .month, .year, .days, .hour, .minute, their .sliders, .done and [data-months] buttons. */
   constructor(input, calendar) {
     Object.assign(this, { input, calendar, focused: null }); // focused: the day that the arrow keys move
     const part = (name) => calendar.querySelector(`.${name}`);
-    [this.month, this.days, this.hour, this.minute] = ["month", "days", "hour", "minute"].map(part);
+    [this.month, this.year, this.days, this.sliders] = ["month", "year", "days", "sliders"].map(part);
     this.days.append(...Array.from({ length: 42 }, () => Object.assign(document.createElement("button"), { type: "button" })));
     input.addEventListener("input", () => input.removeAttribute("aria-invalid"));
     input.addEventListener("change", () => { if (parseUtc(input.value)) this.date = this.date; else input.setAttribute("aria-invalid", "true"); });
@@ -41,16 +41,20 @@ export class DateField {
       calendar.showPopover();
     });
     calendar.addEventListener("beforetoggle", (event) => { if (event.newState === "open") this.#open(); });
-    part("previous").addEventListener("click", () => this.#look(addMonths(this.focused, -1)));
-    part("next").addEventListener("click", () => this.#look(addMonths(this.focused, 1)));
+    for (const button of calendar.querySelectorAll("[data-months]")) {
+      button.addEventListener("click", () => this.#look(addMonths(this.focused, Number(button.dataset.months))));
+    }
     part("done").addEventListener("click", () => calendar.hidePopover());
     this.days.addEventListener("click", (event) => {
       const day = event.target.closest("button");
       if (day) this.#pick(new Date(Number(day.dataset.time)));
     });
     this.days.addEventListener("keydown", (event) => this.#onDayKey(event));
-    this.#timePart(this.hour, 24, 3600e3);
-    this.#timePart(this.minute, 60, 60e3);
+    this.timeParts = [
+      { input: part("hour"), slider: part("hour-slider"), count: 24, unitMs: 3600e3, read: (date) => date.getUTCHours() },
+      { input: part("minute"), slider: part("minute-slider"), count: 60, unitMs: 60e3, read: (date) => date.getUTCMinutes() },
+    ];
+    this.timeParts.forEach((each) => this.#setUpTime(each));
   }
 
   /** Throws when the text is not a date, with a message for the user. */
@@ -69,6 +73,7 @@ export class DateField {
   #open() {
     if (!parseUtc(this.input.value)) this.date = new Date();
     this.#look(this.date);
+    this.sliders.hidden = true;
     const { bottom, left } = this.input.getBoundingClientRect(), { top } = this.input.labels[0].getBoundingClientRect();
     const above = top > innerHeight - bottom;
     Object.assign(this.calendar.style, {
@@ -87,6 +92,7 @@ export class DateField {
     first.setUTCDate(1);
     const start = first.getTime() - ((first.getUTCDay() + 6) % 7) * DAY_MS; // weeks start on Monday
     this.month.textContent = MONTH.format(day);
+    this.year.textContent = day.getUTCFullYear();
     [...this.days.children].forEach((button, i) => { // the same buttons are kept, so that a click is not lost on the way
       const date = new Date(start + i * DAY_MS), name = formatUtc(date).slice(0, 10), isFocused = date.getTime() === day.getTime();
       Object.assign(button, { textContent: date.getUTCDate(), tabIndex: isFocused ? 0 : -1, autofocus: isFocused });
@@ -96,8 +102,10 @@ export class DateField {
       button.classList.toggle("outside", date.getUTCMonth() !== day.getUTCMonth());
       button.classList.toggle("today", name === today);
     });
-    this.hour.value = two(chosen.getUTCHours());
-    this.minute.value = two(chosen.getUTCMinutes());
+    for (const { input, slider, read } of this.timeParts) {
+      input.value = two(read(chosen));
+      slider.value = read(chosen);
+    }
   }
 
   #pick(date) {
@@ -117,15 +125,16 @@ export class DateField {
     this.#focusDay();
   }
 
-  /** The hours or the minutes: typed, or moved with the up and down keys. */
-  #timePart(input, count, unitMs) {
+  /** The hours or the minutes: typed, moved with the up and down keys, or with a slider that appears on a click. */
+  #setUpTime({ input, slider, count, unitMs, read }) {
     const set = (value) => {
-      const date = this.date, now = unitMs === 60e3 ? date.getUTCMinutes() : date.getUTCHours();
-      this.date = new Date(date.getTime() + (value - now) * unitMs);
-      this.focused = new Date(this.focused.getTime() + (value - now) * unitMs);
-      this.#look(this.focused);
+      const change = (value - read(this.date)) * unitMs;
+      this.date = new Date(this.date.getTime() + change);
+      this.#look(new Date(this.focused.getTime() + change));
     };
-    input.addEventListener("focus", () => input.select());
+    if (matchMedia("(pointer: coarse)").matches) input.inputMode = "none"; // the sliders are enough, without a keyboard over them
+    input.addEventListener("focus", () => { this.sliders.hidden = false; input.select(); });
+    slider.addEventListener("input", () => set(Number(slider.value)));
     input.addEventListener("change", () => {
       if (/^\d{1,2}$/.test(input.value) && Number(input.value) < count) set(Number(input.value));
       else this.#look(this.focused); // back to the last valid time
