@@ -31,7 +31,7 @@ Up to 150 satellites, every pair is calculated. Above 150, all satellites move i
 
 ## Hiding satellites
 
-Untick a satellite to take it out of the 3D view, the timeline, the paths and the CSV files, without running again. Tick it to bring it back. The expand button opens the whole list, to search, filter, hide or remove many at once.
+Untick a satellite to take it out of the 3D view, the timeline, the paths and the CSV files, without running again. Tick it to bring it back. The expand button of the list opens it whole, to search, filter, hide or remove many at once. The expand button of the timeline opens a large timeline with every satellite, longest in sight first, to pick the few you want to follow.
 
 ## Saved simulations
 

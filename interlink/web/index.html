@@ -106,10 +106,10 @@
       <option value="pair">This pair</option><option value="from">From the first satellite</option><option value="all" id="all-links" selected>All in sight</option>
     </select></label>
     <button type="button" id="record" class="quiet">Record video</button>
-    <button type="button" id="expand-rows" class="expand" title="Open the full list" aria-label="Open the full list"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button>
+    <button type="button" id="expand-rows" class="expand" title="Open the large timeline" aria-label="Open the large timeline"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button>
   </div>
   <div id="rows">
-    <div id="ruler"><span id="open-links"></span><input type="range" id="scrub" min="0" step="any" value="0" aria-label="Simulation time"><span id="route-span" aria-hidden="true" hidden></span></div>
+    <div id="ruler"><span id="open-links"></span><input type="range" id="scrub" class="scrub" min="0" step="any" value="0" aria-label="Simulation time"><span id="route-span" aria-hidden="true" hidden></span></div>
     <div id="rows-space"><canvas id="gantt" role="img" aria-label="Visibility windows between the first satellite and every other"></canvas></div>
   </div>
   <p id="rows-note" hidden></p>
@@ -165,6 +165,26 @@
       <ul id="list-items"></ul>
     </section>
     <footer class="row"><p>Hidden satellites leave the 3D view, the timeline, the paths and the CSV files.</p><span id="list-count" class="push"></span></footer>
+  </div>
+</dialog>
+
+<dialog id="timeline-window" aria-labelledby="timeline-title">
+  <div class="picker single">
+    <div class="row between"><h2 id="timeline-title"></h2><button type="button" id="timeline-close" class="quiet">Close</button></div>
+    <section>
+      <div class="row">
+        <button type="button" id="rows-all">Select all</button>
+        <button type="button" id="rows-none">None</button>
+        <button type="button" id="rows-remove" class="quiet">Remove selected</button>
+        <span id="rows-count" class="push"></span>
+      </div>
+      <p id="rows-empty" hidden>No other satellite is left in this simulation.</p>
+      <div id="big-rows">
+        <div id="big-ruler"><time id="big-clock"></time><canvas id="big-ticks" aria-hidden="true"></canvas><input type="range" id="big-scrub" class="scrub" min="0" step="any" value="0" aria-label="Simulation time"></div>
+        <div id="big-space"><div id="big-view"><div id="big-names"></div><canvas id="big-bars" role="img" aria-label="Visibility windows between the first satellite and every other"></canvas></div></div>
+      </div>
+    </section>
+    <footer><p>Longest in sight first. Satellites you untick are hidden everywhere else, but stay here so you can bring them back.</p></footer>
   </div>
 </dialog>
 

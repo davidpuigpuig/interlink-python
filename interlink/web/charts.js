@@ -6,6 +6,8 @@ const MUTED = "#a6b3dc", RULE = "#2b3b6b", TEXT = "#edf1ff";
 export const ROW_HEIGHT = 16;
 export const LABEL_WIDTH = 140;
 export const EDGE = 8; // space after the bars, half the slider handle, so the handle can sit on both ends
+const TICK_MINUTES = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 7200, 14400];
+const TICK_SPACE = 80; // pixels
 
 function prepare(canvas, height) {
   const width = canvas.clientWidth, ratio = devicePixelRatio;
@@ -50,34 +52,46 @@ export function drawClearance(canvas, clearance, progress) {
   context.fillRect(progress * width - 1, 0, 2, height);
 }
 
-/** Draws the rows in view: height pixels, starting scroll pixels below the first. rowAt(i) returns {name, spans, selected, inRoute}. */
-export function drawRows(canvas, { count, rowAt, height, scroll }, duration, progress) {
+/** Draws the rows in view: height pixels, starting scroll pixels below the first. rowAt(i) returns {name, spans, selected, inRoute, faded}.
+ *  Without a labelWidth, the names are left to the page. */
+export function drawRows(canvas, { count, rowAt, height, scroll, rowHeight = ROW_HEIGHT, labelWidth = LABEL_WIDTH }, duration, progress) {
   canvas.style.height = `${height}px`;
-  canvas.style.height = `${height}px`;
-  const { context, width } = prepare(canvas, height), plot = width - LABEL_WIDTH - EDGE;
-  for (let i = Math.floor(scroll / ROW_HEIGHT); i < count && i * ROW_HEIGHT < scroll + height; i++) {
-    const { name, spans, selected, inRoute } = rowAt(i), top = i * ROW_HEIGHT - scroll;
-    context.fillStyle = inRoute ? COLORS.route : selected ? TEXT : MUTED;
-    context.fillText(name, 0, top + ROW_HEIGHT / 2, LABEL_WIDTH - 8);
-    context.fillStyle = RULE;
-    context.fillRect(LABEL_WIDTH, top + 4, plot, ROW_HEIGHT - 8);
-    if (inRoute) {
-      context.globalAlpha = 0.2; context.fillStyle = COLORS.route; context.fillRect(0, top, width, ROW_HEIGHT);
-      context.globalAlpha = 1;
+  const { context, width } = prepare(canvas, height), plot = width - labelWidth - EDGE;
+  for (let i = Math.floor(scroll / rowHeight); i < count && i * rowHeight < scroll + height; i++) {
+    const { name, spans, selected, inRoute, faded } = rowAt(i), top = i * rowHeight - scroll, gap = rowHeight / (selected ? 8 : 4);
+    if (labelWidth) {
+      context.fillStyle = inRoute ? COLORS.route : selected ? TEXT : MUTED;
+      context.fillText(name, 0, top + rowHeight / 2, labelWidth - 8);
     }
+    context.globalAlpha = faded ? 0.4 : 1;
+    context.fillStyle = RULE;
+    context.fillRect(labelWidth, top + rowHeight / 4, plot, rowHeight / 2);
+    if (inRoute) { context.globalAlpha = 0.2; context.fillStyle = COLORS.route; context.fillRect(0, top, width, rowHeight); }
     context.fillStyle = COLORS.open;
-    context.globalAlpha = selected ? 1 : 0.6;
+    context.globalAlpha = selected ? 1 : faded ? 0.2 : 0.6;
     for (const [from, to] of spans) {
-      context.fillRect(LABEL_WIDTH + (from / duration) * plot, top + (selected ? 2 : 4), Math.max(1, ((to - from) / duration) * plot), ROW_HEIGHT - (selected ? 4 : 8));
+      context.fillRect(labelWidth + (from / duration) * plot, top + gap, Math.max(1, ((to - from) / duration) * plot), rowHeight - 2 * gap);
     }
     context.globalAlpha = 1;
   }
   context.fillStyle = TEXT;
-  context.fillRect(LABEL_WIDTH + progress * plot - 1, 0, 2, height);
+  context.fillRect(labelWidth + progress * plot - 1, 0, 2, height);
+}
+
+/** Draws UTC times over a plot as wide as the bars of drawRows, at round intervals. Midnight shows the day. */
+export function drawTicks(canvas, startMs, duration) {
+  const { context, width } = prepare(canvas, canvas.clientHeight), plot = width - EDGE;
+  const step = TICK_MINUTES.map((minutes) => minutes * 60).find((seconds) => (seconds / duration) * plot >= TICK_SPACE) ?? duration;
+  context.fillStyle = MUTED;
+  for (let at = Math.ceil(startMs / 1000 / step) * step - startMs / 1000; at <= duration; at += step) {
+    const [, day, month, , clock] = new Date(startMs + at * 1000).toUTCString().split(" "), x = (at / duration) * plot;
+    const text = clock.startsWith("00:00") ? `${Number(day)} ${month}` : clock.slice(0, 5), half = context.measureText(text).width / 2;
+    if (x >= half && x + half <= width) context.fillText(text, x - half, canvas.clientHeight / 2);
+  }
 }
 
 /** Where a click on the rows canvas landed: row index and progress from 0 to 1, or null progress on a name. */
-export function rowsHit(canvas, event, scroll) {
-  const box = canvas.getBoundingClientRect(), x = event.clientX - box.left - LABEL_WIDTH;
-  return { row: Math.floor((event.clientY - box.top + scroll) / ROW_HEIGHT), progress: x < 0 ? null : Math.min(1, x / (box.width - LABEL_WIDTH - EDGE)) };
+export function rowsHit(canvas, event, { scroll, rowHeight = ROW_HEIGHT, labelWidth = LABEL_WIDTH }) {
+  const box = canvas.getBoundingClientRect(), x = event.clientX - box.left - labelWidth;
+  return { row: Math.floor((event.clientY - box.top + scroll) / rowHeight), progress: x < 0 ? null : Math.min(1, x / (box.width - labelWidth - EDGE)) };
 }

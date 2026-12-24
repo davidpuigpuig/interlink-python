@@ -6,6 +6,7 @@ import { Picker } from "./picker.js";
 import { catalogNumber, recordKey } from "./records.js";
 import { GrowingList } from "./growing-list.js";
 import { ListWindow } from "./list-window.js";
+import { TimelineWindow } from "./timeline-window.js";
 import { confirmRemoval } from "./confirm-removal.js";
 import { readSimulation, simulationText } from "./simulation-file.js";
 import { SatelliteSelect } from "./satellite-select.js";
@@ -59,6 +60,7 @@ const km = (value) => `${Math.round(value).toLocaleString("en")} km`;
 const clockAt = (seconds) => new Date(sim.startMs + seconds * 1000).toISOString();
 const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 const dayTime = (seconds) => dayFormat.format(sim.startMs + seconds * 1000);
+const clockText = () => `${clockAt(time).slice(0, 19).replace("T", " ")} UTC`;
 function duration(seconds) {
   if (seconds < 60) return `${Math.round(seconds)} s`;
   const minutes = Math.round(seconds / 60);
@@ -84,6 +86,10 @@ const list = new GrowingList($("satellites"), (record) => {
 });
 
 const listWindow = new ListWindow({ getList: () => ({ listed, selected }), onSelect: select, onRemove: removeFromList });
+
+const timelineWindow = new TimelineWindow({
+  isShown: (record) => selected.has(record), onSelect: select, onRemove: removeFromList, onSeek: seek, onPick: (index) => choosePair(a, index),
+});
 
 /** Redraw the list after its records or their ticks changed, and apply them to the simulation on screen. */
 function showList(options) {
@@ -142,6 +148,7 @@ function applySelection() {
     if (routeBroken && shownCount >= 2) notify("The path used a satellite that is now hidden. Find it again to go around it.");
   }
   showCount();
+  if (timelineWindow.isOpen) timelineWindow.update(wholeTimeline());
 }
 
 function setStart(date) { $("start").value = date.toISOString().slice(0, 16); }
@@ -193,6 +200,7 @@ function openSimulation(text) {
 // ---------- running and inspecting
 
 const isLarge = () => sim.windows === null;
+const timeInSight = (spans) => spans.reduce((sum, [from, to]) => sum + to - from, 0);
 const isOpen = (spans) => spans.some(([from, to]) => from <= time && time <= to);
 
 async function run() {
@@ -278,8 +286,7 @@ function showPair() {
   toSelect.value = b;
   chooseRows();
   const spans = sight[b];
-  const total = spans.reduce((sum, [from, to]) => sum + to - from, 0);
-  $("share").textContent = `${((100 * total) / sim.duration).toFixed(1)}%`;
+  $("share").textContent = `${((100 * timeInSight(spans)) / sim.duration).toFixed(1)}%`;
   $("windows").replaceChildren(...(spans.length ? spans.map(([from, to]) => {
     const item = document.createElement("li"), button = Object.assign(document.createElement("button"), { type: "button" });
     button.append(element("span", dayTime(from)), element("span", duration(to - from)));
@@ -287,6 +294,7 @@ function showPair() {
     item.append(button);
     return item;
   }) : [element("p", "These two never see each other in this period.")]));
+  if (timelineWindow.isOpen) timelineWindow.update(wholeTimeline());
   lastDetail = 0;
 }
 
@@ -297,10 +305,18 @@ function chooseRows() {
   $("rows-note").hidden = !isLarge();
   if (!isLarge()) return;
   const first = [...new Set([...(route ?? []).map((hop) => hop.receiver), b])];
-  const seconds = sight.map((spans) => spans.reduce((sum, [from, to]) => sum + to - from, 0));
+  const seconds = sight.map(timeInSight);
   const longest = rowSatellites.filter((i) => !first.includes(i)).sort((i, j) => seconds[j] - seconds[i]);
   rowSatellites = [...first, ...longest];
   $("rows-note").textContent = `Rows: ${route ? "the path" : sim.satellites[b].name}, then the others by time in sight of ${sim.satellites[a].name}.`;
+}
+
+/** The large timeline: every simulated satellite still in the list, also those not ticked, longest in sight first. */
+function wholeTimeline() {
+  const kept = new Set(listed);
+  const rows = simRecords.flatMap((record, index) => (index === a || !kept.has(record) ? []
+    : [{ index, record, name: sim.satellites[index].name, spans: sight[index], seconds: timeInSight(sight[index]) }]));
+  return { first: sim.satellites[a].name, rows: rows.sort((x, y) => y.seconds - x.seconds), duration: sim.duration, startMs: sim.startMs };
 }
 
 function directComparison(hops, ready) {
@@ -397,7 +413,7 @@ function showDetails() {
   $("status").className = open ? "open" : "blocked";
   $("distance").textContent = km(pair.distance[at]);
   $("clearance").textContent = km(pair.clearance[at]);
-  $("clock").textContent = `${clockAt(time).slice(0, 19).replace("T", " ")} UTC`;
+  $("clock").textContent = clockText();
   $("clock").dateTime = clockAt(time);
   const [seen, total] = isLarge() ? [inSight.length, shownCount - 1] : [shownWindows.filter(([, , spans]) => isOpen(spans)).length, shownWindows.length];
   $("open-links").textContent = `${seen.toLocaleString("en")} of ${total.toLocaleString("en")} in sight`;
@@ -405,7 +421,7 @@ function showDetails() {
   sight[b].forEach(([from, to], i) => $("windows").children[i].firstChild.classList.toggle("current", from <= time && time <= to));
   route?.forEach((hop, i) => $("route").children[i + 1].firstChild.classList.toggle("current", hop.start_s <= time && time < hop.end_s));
   drawClearance($("chart"), pair.clearance, time / sim.duration);
-  const inRoute = new Set(routeActive() ? route.map((hop) => hop.receiver) : []); // the sender is the pair's first satellite, which has no row
+  const inRoute = routeRows();
   const count = rowSatellites.length, height = Math.min(count * ROW_HEIGHT, $("rows").clientHeight - RULER_HEIGHT);
   const rowAt = (n) => {
     const i = rowSatellites[n];
@@ -415,6 +431,9 @@ function showDetails() {
 }
 
 const routeActive = () => route !== null && sentAt <= time && time <= deliveredAt;
+
+/** Satellites that pass the message on. The sender is the pair's first satellite, which has no row. */
+const routeRows = () => new Set(routeActive() ? route.map((hop) => hop.receiver) : []);
 
 /** Where the message is now: on its way between two satellites, or held by one of them. */
 function messageAt(hops) {
@@ -431,8 +450,12 @@ function frame(now) {
     time = Math.min(time + elapsed * Number($("speed").value), sim.duration);
     if (time >= sim.duration) setPlaying(false);
   }
+  if (now - lastDetail > 80 || lastDetail === 0) {
+    if (shownCount >= 2) showDetails();
+    if (timelineWindow.isOpen) timelineWindow.draw(time, clockText(), b, routeRows());
+    lastDetail = now;
+  }
   if (shownCount < 2) { scene.draw(time, { a: null, b: null, links: [], bold: [] }); return; }
-  if (now - lastDetail > 80 || lastDetail === 0) { showDetails(); lastDetail = now; }
   const active = routeActive();
   const bold = active
     ? route.map((hop) => ({ a: hop.sender, b: hop.receiver, color: hop.start_s <= time && time <= hop.end_s ? "route" : "routeIdle" }))
@@ -468,7 +491,8 @@ $("rows").style.setProperty("--edge", `${EDGE}px`);
 new ResizeObserver(fitScene).observe($("timeline"));
 addEventListener("resize", fitScene);
 for (const id of ["add", "welcome-add"]) $(id).addEventListener("click", () => picker.open(new Set(listed.map(recordKey))));
-for (const id of ["expand-list", "expand-rows"]) $(id).addEventListener("click", () => listWindow.open());
+$("expand-list").addEventListener("click", () => listWindow.open());
+$("expand-rows").addEventListener("click", () => { timelineWindow.open(wholeTimeline()); lastDetail = 0; });
 $("rows").addEventListener("scroll", () => (lastDetail = 0));
 $("select-all").addEventListener("click", () => select(listed, true));
 $("select-none").addEventListener("click", () => select(listed, false));
@@ -495,7 +519,7 @@ $("link-mode").addEventListener("change", () => (lastDetail = 0));
 $("record").addEventListener("click", () => attempt(null, async () => toggleRecording()));
 $("chart").addEventListener("click", (event) => seek((event.offsetX / $("chart").clientWidth) * sim.duration));
 $("gantt").addEventListener("click", (event) => {
-  const { row, progress } = rowsHit($("gantt"), event, $("rows").scrollTop);
+  const { row, progress } = rowsHit($("gantt"), event, { scroll: $("rows").scrollTop });
   const other = rowSatellites[row];
   if (progress !== null) seek(progress * sim.duration);
   if (other !== undefined && other !== b) choosePair(a, other);
