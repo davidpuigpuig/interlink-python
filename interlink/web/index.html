@@ -505,14 +505,10 @@
 </dialog>
 
 <div id="calendar" popover role="dialog" aria-label="Start date and time">
-  <div class="row between"><div class="stepper"><button type="button" data-months="-1" aria-label="Previous month"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button><strong class="month" aria-live="polite"></strong><button type="button" data-months="1" aria-label="Next month"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></div><div class="stepper"><button type="button" data-months="-12" aria-label="Previous year"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button><strong class="year" aria-live="polite"></strong><button type="button" data-months="12" aria-label="Next year"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></div></div>
+  <div class="row"><button type="button" class="month" aria-label="Month"></button><button type="button" class="year" aria-label="Year"></button></div>
   <div class="weekdays" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
   <div class="days"></div>
-  <div class="row"><span>Time, UTC</span><input type="text" inputmode="numeric" maxlength="2" class="hour" aria-label="Hour"><span aria-hidden="true">:</span><input type="text" inputmode="numeric" maxlength="2" class="minute" aria-label="Minute"><button type="button" class="done primary push">Done</button></div>
-  <div class="sliders" hidden>
-    <label>Hour <input type="range" min="0" max="23" class="hour-slider"></label>
-    <label>Minute <input type="range" min="0" max="59" class="minute-slider"></label>
-  </div>
+  <div class="row"><span>Time, UTC</span><button type="button" class="hour" aria-label="Hour"></button><span aria-hidden="true">:</span><button type="button" class="minute" aria-label="Minute"></button><button type="button" class="done primary push">Done</button></div>
 </div>
 <dialog id="confirm-removal" aria-labelledby="confirm-title" aria-describedby="confirm-text">
   <form method="dialog">
