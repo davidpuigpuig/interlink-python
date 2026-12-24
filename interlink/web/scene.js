@@ -78,28 +78,55 @@ function dynamicGeometry(vertices, colorName, colorSize) {
   return geometry;
 }
 
-// A map pin, with its tip in the middle of the square.
+// A map pin with its tip in the middle of the square: half a circle whose sides curve down to the tip, all in one line.
+const PIN_SIZE = 64; // of the square. All in pixels
+const PIN = { radius: 7.9, centre: -15.2, tip: -0.7, roundness: 0.7 }; // up is negative, as in a canvas
+function pinTexture(ratio) {
+  const canvas = document.createElement("canvas"), context = canvas.getContext("2d"), { radius, centre, tip, roundness } = PIN;
+  canvas.width = canvas.height = PIN_SIZE * ratio;
+  context.setTransform(ratio, 0, 0, ratio, canvas.width / 2, canvas.height / 2);
+  const shape = new Path2D();
+  shape.arc(0, centre, radius, Math.PI, 0);
+  shape.bezierCurveTo(radius, centre * 0.58, radius * 0.34, tip + centre * 0.3, 0, tip);
+  shape.bezierCurveTo(-radius * 0.34, tip + centre * 0.3, -radius, centre * 0.58, -radius, centre);
+  Object.assign(context, { fillStyle: "#fff", strokeStyle: "#fff", lineJoin: "round", lineWidth: 2 * roundness, shadowColor: "#000a", shadowBlur: 5 * ratio, shadowOffsetY: ratio });
+  for (const shadow of ["#000a", "transparent"]) {
+    context.shadowColor = shadow;
+    context.fill(shape);
+    context.stroke(shape);
+  }
+  return new THREE.CanvasTexture(canvas);
+}
 const PIN_FRAGMENT = `
-varying vec3 vTint;
+varying vec3 vTint; uniform sampler2D shape;
 void main() {
-  vec2 p = gl_PointCoord - 0.5;
-  float head = length(p - vec2(0.0, -0.30));
-  float body = p.y < -0.30 ? head - 0.16 : max(abs(p.x) - 0.16 * clamp(-p.y / 0.30, 0.0, 1.0), p.y);
-  float shape = min(head - 0.16, body), soft = 0.02;
-  float fill = 1.0 - smoothstep(-soft, soft, shape + 0.035), edge = 1.0 - smoothstep(-soft, soft, shape);
-  float hole = 1.0 - smoothstep(0.045, 0.075, head);
-  gl_FragColor = vec4(mix(vec3(0.01, 0.02, 0.06), vTint, fill * (1.0 - hole)), edge);
+  vec4 pin = texture2D(shape, vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y));
+  gl_FragColor = vec4(pin.rgb * vTint, pin.a);
   if (gl_FragColor.a < 0.01) discard;
   #include <colorspace_fragment>
 }`;
-// A ground station: a small diamond, hollow while it is only planned.
-const STATION_FRAGMENT = `
-varying vec3 vTint; uniform float reveal;
+// A ground station: a small diamond, hollow while it is only planned. It lies on the ground, so it gets narrower towards the edge of the
+// globe, and from above it always has the same size on the screen. Here it is a square with a corner to the north.
+const STATION_SIZE = 13; // from corner to corner, in pixels
+const STATION_VERTEX = `
+attribute vec3 place; attribute float planned; varying vec2 vPoint; varying float vPlanned; uniform float viewHeight;
 void main() {
-  vec2 p = abs(gl_PointCoord - 0.5);
-  float d = p.x + p.y;
-  if (d > 0.48 || (vTint.b < 0.0 && d < 0.27)) discard;
-  gl_FragColor = vec4(abs(vTint), reveal);
+  vPoint = position.xy; vPlanned = planned;
+  vec3 up = normalize(place), east = normalize(cross(vec3(0.0, 1.0, 0.0), up)), north = cross(up, east);
+  float pixel = 2.0 * (projectionMatrix * modelViewMatrix * vec4(place, 1.0)).w / (projectionMatrix[1][1] * viewHeight);
+  vec3 offset = (east * (vPoint.x + vPoint.y) + north * (vPoint.y - vPoint.x)) * pixel * ${(STATION_SIZE / 4).toFixed(2)};
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(place + offset, 1.0);
+}`;
+const STATION_FRAGMENT = `
+varying vec2 vPoint; varying float vPlanned; uniform vec3 color; uniform float reveal;
+const float CORNER = 0.4, LINE = 0.42;
+void main() {
+  vec2 q = abs(vPoint) - 1.0 + CORNER;
+  float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - CORNER, soft = fwidth(edge) * 0.7;
+  float ink = 1.0 - smoothstep(-soft, soft, edge);
+  if (vPlanned > 0.5) ink *= smoothstep(-soft, soft, edge + LINE);
+  gl_FragColor = vec4(color, ink * reveal);
+  if (gl_FragColor.a < 0.01) discard;
   #include <colorspace_fragment>
 }`;
 const HOME = new THREE.Vector3(2.6, 1.7, 3.2); // where the camera starts
@@ -133,10 +160,12 @@ export class OrbitScene {
     this.controls.enablePan = false;
     this.controls.minDistance = 1.3;
     this.controls.maxDistance = 60;
+    this.viewHeight = { value: 1 }; // in pixels
     this.reveal = { value: 0 }; // how much is seen of what is simulated
     this.#addSky();
     this.#addEarth();
     this.#addMessage();
+    this.pinShape = pinTexture(this.renderer.getPixelRatio());
     this.setPins([]);
     this.stations = [];
     this.#listenForPicks();
@@ -242,10 +271,10 @@ export class OrbitScene {
       return { pin, onEarth, world: onEarth.clone() };
     });
     const geometry = dynamicGeometry(pins.length, "tint", 3);
-    geometry.setAttribute("size", new THREE.BufferAttribute(new Float32Array(pins.length).fill(56), 1));
+    geometry.setAttribute("size", new THREE.BufferAttribute(new Float32Array(pins.length).fill(PIN_SIZE), 1));
     this.pinPoints = new THREE.Points(geometry, new THREE.ShaderMaterial({
       vertexShader: POINT_VERTEX, fragmentShader: PIN_FRAGMENT, transparent: true, depthWrite: false, depthTest: false, // the far side is left out by hand
-      uniforms: { ratio: { value: this.renderer.getPixelRatio() } },
+      uniforms: { ratio: { value: this.renderer.getPixelRatio() }, shape: { value: this.pinShape } },
     }));
     this.pinPoints.frustumCulled = false;
     this.pinPoints.renderOrder = 5;
@@ -255,20 +284,20 @@ export class OrbitScene {
   /** Ground stations, [{name, lat, lon, planned}]. In every index they come after the pins. */
   setStations(stations) {
     this.stations = stations.map((station) => ({ station, onEarth: onGlobe(station), world: new THREE.Vector3() }));
-    const geometry = dynamicGeometry(stations.length, "tint", 3), { position, tint } = geometry.attributes;
-    this.stations.forEach(({ station, onEarth }, i) => {
-      position.setXYZ(i, ...onEarth);
-      tint.setXYZ(i, rgb.cable.r, rgb.cable.g, station.planned ? -rgb.cable.b : rgb.cable.b); // a negative blue marks the hollow ones
-    });
-    geometry.setAttribute("size", new THREE.BufferAttribute(new Float32Array(stations.length).fill(10), 1));
-    this.stationPoints = new THREE.Points(geometry, new THREE.ShaderMaterial({
-      vertexShader: POINT_VERTEX, fragmentShader: STATION_FRAGMENT, transparent: true, uniforms: { ratio: { value: this.renderer.getPixelRatio() }, reveal: this.reveal },
+    const geometry = new THREE.InstancedBufferGeometry(), perStation = (values, size) => new THREE.InstancedBufferAttribute(new Float32Array(values), size);
+    geometry.setAttribute("position", new THREE.PlaneGeometry(2.4, 2.4).attributes.position).setIndex([0, 2, 1, 2, 3, 1]); // with room for a soft edge
+    geometry.setAttribute("place", perStation(this.stations.flatMap(({ onEarth }) => onEarth.toArray()), 3));
+    geometry.setAttribute("planned", perStation(stations.map(({ planned }) => Number(planned)), 1));
+    this.stationMarks = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+      vertexShader: STATION_VERTEX, fragmentShader: STATION_FRAGMENT, transparent: true, depthWrite: false,
+      uniforms: { color: { value: rgb.cable }, viewHeight: this.viewHeight, reveal: this.reveal },
     }));
-    this.stationPoints.visible = false;
-    this.earth.add(this.stationPoints);
+    this.stationMarks.frustumCulled = false;
+    this.stationMarks.visible = false;
+    this.earth.add(this.stationMarks);
   }
 
-  showStations(areShown) { this.stationPoints.visible = areShown; }
+  showStations(areShown) { this.stationMarks.visible = areShown; }
 
   /** Turn the view to a place on the ground. */
   turnTo(place) {
@@ -297,6 +326,7 @@ export class OrbitScene {
   #resize() {
     const { clientWidth: width, clientHeight: height } = this.container;
     this.renderer.setSize(width, height);
+    this.viewHeight.value = height;
     this.camera.aspect = width / height;
     this.#place();
   }
@@ -341,7 +371,7 @@ export class OrbitScene {
     if (!this.simulation) return null;
     const box = this.canvas.getBoundingClientRect();
     let best = null, bestDistance = 16;
-    const stations = this.stationPoints.visible ? this.stations.keys().map((n) => this.#firstStation + n) : [];
+    const stations = this.stationMarks.visible ? this.stations.keys().map((n) => this.#firstStation + n) : [];
     for (const i of [...this.shown, ...stations]) {
       const point = this.#screenPosition(this.current[i]);
       const distance = Math.hypot(point.x - event.clientX + box.left, point.y - event.clientY + box.top);
