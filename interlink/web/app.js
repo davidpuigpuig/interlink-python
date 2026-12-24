@@ -170,7 +170,7 @@ function applySelection() {
     shownWindows = isLarge() ? [] : sim.windows.filter(([i, j]) => isShown(i) && isShown(j));
     scene.setShown(shown);
     showStations();
-    showDestination();
+    showDishes();
     $("inspector").hidden = $("timeline").hidden = shownCount < 2;
     const routeBroken = [...(route ?? []), ...(unusedRoute ?? [])].some((hop) => !isShown(hop.sender) || !isShown(hop.receiver));
     if (routeBroken) clearRoute();
@@ -190,15 +190,30 @@ function applySelection() {
 const hasStarlink = () => simRecords.some(({ name }) => IS_STARLINK.test(name));
 
 /** Its stations serve only Starlink, so a path by cable needs every satellite shown to be one. */
-const canCompare = () => isPin(a) && isPin(b) && hasStarlink() && simRecords.every((record) => IS_STARLINK.test(record.name) || !selected.has(record));
+const canUseCable = () => hasStarlink() && simRecords.every((record) => IS_STARLINK.test(record.name) || !selected.has(record));
 
 function showStations() {
   $("stations-field").hidden = !hasStarlink();
   scene.showStations(hasStarlink() && $("stations").checked);
 }
 
-/** Where the message ends only matters when a path can end by cable. */
-const showDestination = () => ($("destination-field").hidden = !canCompare());
+/** Whether an end of the path is a pin without a dish, only linked by cable. */
+const isOnlyInternet = (i) => canUseCable() && isPin(i) && !sim.satellites[i].pin.dish;
+
+/** Under each end that is a pin: whether it has a dish. It only matters when a path can go by cable. */
+function showDishes() {
+  [a, b].forEach((i, n) => {
+    const field = $(`dish-${"ab"[n]}`);
+    field.hidden = !(canUseCable() && isPin(i));
+    if (field.hidden) return;
+    const { pin } = sim.satellites[i];
+    for (const button of field.children) {
+      const dish = button.value === "dish";
+      button.setAttribute("aria-pressed", dish === pin.dish);
+      button.onclick = () => { if (dish !== pin.dish) { pin.dish = dish; clearRoute(); showDishes(); } };
+    }
+  });
+}
 
 const startField = new DateField($("start"), $("calendar"));
 const startMinute = () => startField.date.toISOString().slice(0, 16);
@@ -237,7 +252,7 @@ const transferS = () => Number($("transfer").value) / 1000;
 const numberIn = (id) => ($(id).value === "" ? null : Number($(id).value));
 
 function saveSimulation() {
-  const settings = { ...Object.fromEntries(Object.entries(SETTINGS).map(([key, id]) => [key, numberIn(id)])), transfer_s: transferS(), destination: $("destination").value };
+  const settings = { ...Object.fromEntries(Object.entries(SETTINGS).map(([key, id]) => [key, numberIn(id)])), transfer_s: transferS() };
   const start = startMinute();
   const text = simulationText({ start: `${start}Z`, ...settings, pins, satellites: listed, selected });
   download(new Blob([text], { type: "application/json" }), `simulation-${start.replace(":", "")}.json`);
@@ -247,7 +262,6 @@ function saveSimulation() {
 function openSimulation(text) {
   const setup = readSimulation(text, allPairsLimit);
   startField.date = new Date(setup.start);
-  $("destination").value = setup.destination;
   setup.min_elevation_deg ??= Number($("elevation").defaultValue);
   for (const [key, id] of Object.entries(SETTINGS)) $(id).value = setup[key] ?? "";
   $("transfer").value = Number((setup.transfer_s * 1000).toPrecision(12));
@@ -419,7 +433,7 @@ function clearRoute() {
 
 function showPair() {
   clearRoute();
-  showDestination();
+  showDishes();
   fromSelect.value = a;
   toSelect.value = b;
   chooseRows();
@@ -517,20 +531,22 @@ function playMessage() {
 
 const nameOf = (i) => (i < sim.satellites.length ? sim.satellites[i] : stations[i - sim.satellites.length]).name;
 
-/** Search the paths and show them: through satellites and, for Starlink between two pins, also down to a cable as soon as possible.
- *  Without a dish at the destination, the path through satellites ends by cable too, from the station that makes it fastest. */
+/** Search the paths and show them: through satellites and, for Starlink to a pin, also down to a cable as soon as possible.
+ *  An end without a dish goes by cable to or from a station, the one that makes the path fastest. */
 async function findPaths() {
-  const [from, to, id, ready, range, compares] = [a, b, sim.id, time, numberIn("range"), canCompare()], byInternet = compares && $("destination").value === "internet";
+  const [from, to, id, ready, range, compares] = [a, b, sim.id, time, numberIn("range"), canUseCable() && isPin(b)];
+  const cableFrom = isOnlyInternet(a), cableTo = isOnlyInternet(b) ? "any" : null;
   const ask = [id, from, to, transferS(), ready, range], hidden = hiddenSatellites();
   $("find-route").textContent = "Searching";
   let space, ground = null;
   try {
-    space = await (byInternet ? api.findCableRoute(...ask, false, hidden) : api.findRoute(...ask, hidden));
-    if (compares) ground = await api.findCableRoute(...ask, true, hidden);
+    space = await (cableFrom || cableTo ? api.findCableRoute(...ask, { cableFrom, cableTo }, hidden) : api.findRoute(...ask, hidden));
+    if (compares) ground = await api.findCableRoute(...ask, { cableFrom, cableTo: "first" }, hidden);
   } finally {
     $("find-route").textContent = "Find path";
   }
   if (sim.id !== id || a !== from || b !== to) return;
+  if (isOnlyInternet(a) !== cableFrom || isOnlyInternet(b) !== Boolean(cableTo)) return; // changed during the search
   if ([space, ground].some((hops) => hops?.some((hop) => !isShown(hop.receiver)))) return; // hidden during the search
   clearRoute();
   if (!space && !ground) {
@@ -539,6 +555,12 @@ async function findPaths() {
   }
   if (space && ground) compareRoutes({ space, ground }, ready);
   else showRoute(space ?? ground, null, ready);
+}
+
+function againstDirect(direct, best, noSatellites) {
+  if (direct === null) return "";
+  if (!noSatellites) return `With no satellites, a cable all the way would take about ${duration(direct)}.`;
+  return `The direct cable would be ${duration(Math.abs(direct - best))} ${direct < best ? "faster" : "slower"} than ${direct < best ? "both" : "the best of them"}.`;
 }
 
 /** Two buttons with the time of each way. Pressing one shows its path. */
@@ -552,8 +574,11 @@ function compareRoutes(found, ready) {
     $(`route-${way}`).lastElementChild.textContent = duration(total[way]);
     $(`route-${way}`).onclick = () => choose(way);
   }
-  const gap = total.ground - total.space, cableOnly = (overGround(sim.satellites[a].pin, sim.satellites[b].pin) * cable.detour) / cable.km_s;
-  $("route-note").textContent = `${gap === 0 ? "Both arrive at the same time" : `${gap > 0 ? "Staying in space" : "Going down"} is ${duration(Math.abs(gap))} faster`}. With no satellites, a cable all the way would take about ${duration(cableOnly)}.`;
+  const gap = total.ground - total.space, direct = isPin(a) ? (overGround(sim.satellites[a].pin, sim.satellites[b].pin) * cable.detour) / cable.km_s : null;
+  const noSatellites = isOnlyInternet(a) && isOnlyInternet(b); // the message could really go that way, so it gets a line of its own
+  $("route-direct").hidden = !noSatellites;
+  if (noSatellites) $("route-direct").lastElementChild.textContent = duration(direct);
+  $("route-note").textContent = `${gap === 0 ? "Both arrive at the same time" : `${gap > 0 ? "Staying in space" : "Going down"} is ${duration(Math.abs(gap))} faster`}. ${againstDirect(direct, Math.min(total.space, total.ground), noSatellites)}`;
   $("route-choice").hidden = $("route-note").hidden = false;
   choose(gap >= 0 ? "space" : "ground");
 }
@@ -566,12 +591,12 @@ function showRoute(hops, unused, ready) {
   if (isLarge()) $("rows").scrollTop = 0;
   $("replay-route").hidden = $("route-span").hidden = false;
   [sentAt, deliveredAt] = [ready, hops.at(-1).end_s];
-  const total = deliveredAt - sentAt, cableKm = hops.at(-1).cable_km, links = hops.length - (cableKm ? 1 : 0);
+  const total = deliveredAt - sentAt, cables = hops.filter((hop) => hop.cable_km), cableKm = cables.reduce((sum, hop) => sum + hop.cable_km, 0), links = hops.length - cables.length;
   $("route-span").style.setProperty("--from", sentAt / sim.duration);
   $("route-span").style.setProperty("--length", total / sim.duration);
   const summary = element("li", "");
   const text = document.createElement("p");
-  text.append(element("strong", `Arrives in ${duration(total)}`), ` with ${links} ${links === 1 ? "hop" : "hops"}${cableKm ? ` and about ${km(cableKm)} of cable` : ""}. ${numberIn("range") === null ? directComparison(hops, ready) : ""}`);
+  text.append(element("strong", `Arrives in ${duration(total)}`), ` with ${links} ${links === 1 ? "hop" : "hops"}${cableKm ? ` and about ${km(cableKm)} of cable` : ""}. ${numberIn("range") === null && !cableKm ? directComparison(hops, ready) : ""}`);
   summary.append(text);
   playMessage();
   $("route").replaceChildren(summary, ...hops.map((hop) => {
@@ -755,7 +780,6 @@ $("setup").addEventListener("submit", (event) => { event.preventDefault(); attem
 $("swap").addEventListener("click", () => choosePair(b, a));
 $("find-route").addEventListener("click", () => attempt($("find-route"), findPaths));
 $("stations").addEventListener("change", showStations);
-$("destination").addEventListener("change", clearRoute);
 $("range").addEventListener("input", () => (rangeIsDefault = false));
 $("replay-route").addEventListener("click", playMessage);
 $("speed").addEventListener("change", () => { if (atRouteSpeed() && !(sentAt <= time && time < deliveredAt)) seek(sentAt); }); // elsewhere, nothing would seem to move

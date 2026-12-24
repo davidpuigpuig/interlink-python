@@ -7,7 +7,7 @@ const ENDS = 2; // the first time, the globe takes one pin for each end of a pat
 const degrees = (value, positive, negative) => `${Math.abs(value).toFixed(2)}° ${value < 0 ? negative : positive}`;
 
 export class GroundList {
-  /** getPins() returns the pins, [{name, lat, lon}]. onChange(pins, added) receives the new ones, and the pin just added if any.
+  /** getPins() returns the pins, [{name, lat, lon, dish}]. onChange(pins, added) receives the new ones, and the pin just added if any.
    *  onPlacing(onPlace) tells the globe to run onPlace({lat, lon}) on a click, or null to stop. onCity(pin) runs after choosing a city. */
   constructor({ getPins, onChange, onPlacing, onCity }) {
     Object.assign(this, { getPins, onChange, onPlacing, isPlacing: false });
@@ -30,7 +30,7 @@ export class GroundList {
     let number = 1;
     const numbered = () => (name && number === 1 ? name : `${base} ${number}`);
     while (names.has(numbered())) number++;
-    const pin = { name: numbered(), lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)) };
+    const pin = { name: numbered(), lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)), dish: true };
     if (pins.length + 1 >= ENDS) this.#setPlacing(false);
     this.onChange([...pins, pin], pin);
   }

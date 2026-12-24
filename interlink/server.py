@@ -233,14 +233,15 @@ def route(simulation_id: str):
 
 @app.post("/api/simulations/<simulation_id>/cable-route")
 def cable_route(simulation_id: str):
-    """From pin to pin through Starlink's ground stations. Their indices come after the pins."""
+    """A path that starts or ends by cable, through Starlink's ground stations. Their indices come after the pins."""
     simulation, body = _simulation(simulation_id), request.get_json()
     a, b = _pair(simulation, body)
-    if not (simulation.is_pin(a) and simulation.is_pin(b)):
-        abort(400, "A path by cable needs two different pins.")
-    if not isinstance(body.get("at_first_station"), bool):
-        abort(400, "at_first_station must be true or false.")
-    return _hops(fastest_cable_route(simulation, working_stations(), a, b, *_route_settings(body), body["at_first_station"], _hidden(simulation, body)))
+    cable_from, cable_to = body.get("cable_from"), body.get("cable_to")
+    if not isinstance(cable_from, bool) or cable_to not in ("first", "any", None):
+        abort(400, "cable_from must be true or false, and cable_to 'first', 'any' or null.")
+    if (cable_from and not simulation.is_pin(a)) or (cable_to and not simulation.is_pin(b)):
+        abort(400, "Only a pin can be linked by cable.")
+    return _hops(fastest_cable_route(simulation, working_stations(), a, b, *_route_settings(body), cable_from, cable_to, _hidden(simulation, body)))
 
 
 @app.post("/api/simulations/<simulation_id>/windows.csv")

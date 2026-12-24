@@ -373,7 +373,7 @@ def test_a_path_goes_down_to_a_cable_as_soon_as_a_satellite_sees_a_station():
     count, stations = len(normal.satellites), working_stations()
     whole = normal.with_pins([BARCELONA, TOKYO, *stations], 10)
     for ready in range(0, 20000, 2500):
-        hops = fastest_cable_route(normal, stations, count, count + 1, 0.001, ready, None, True)
+        hops = fastest_cable_route(normal, stations, count, count + 1, 0.001, ready, None, False, "first")
         *passes, down, by_cable = hops
         assert (hops[0].sender, by_cable.receiver, by_cable.sender) == (count, count + 1, down.receiver)
         assert by_cable.end_s - by_cable.start_s == pytest.approx(by_cable.cable_km / CABLE_KM_S)
@@ -383,7 +383,7 @@ def test_a_path_goes_down_to_a_cable_as_soon_as_a_satellite_sees_a_station():
         for hop in passes[1:]:  # by laser only from a satellite that sees no station
             assert not any(a <= hop.start_s <= b for i in range(len(stations)) for a, b in whole.windows_between(hop.sender, count + 2 + i))
     hidden = [hops[0].receiver]
-    assert all(hop.receiver not in hidden for hop in fastest_cable_route(normal, stations, count, count + 1, 0.001, ready, None, True, hidden) or [])
+    assert all(hop.receiver not in hidden for hop in fastest_cable_route(normal, stations, count, count + 1, 0.001, ready, None, False, "first", hidden) or [])
 
 
 def test_any_station_gives_the_fastest_path_to_a_place_without_a_dish():
@@ -396,9 +396,28 @@ def test_any_station_gives_the_fastest_path_to_a_place_without_a_dish():
             for i, station in enumerate(stations)
             if (hops := fastest_route(whole, count, count + 2 + i, 0.001, ready))
         )
-        hops = fastest_cable_route(normal, stations, count, count + 1, 0.001, ready, None, False)
+        hops = fastest_cable_route(normal, stations, count, count + 1, 0.001, ready, None, False, "any")
         assert hops[-1].end_s == pytest.approx(by_hand, abs=1e-4)
-        assert hops[-1].end_s <= fastest_cable_route(normal, stations, count, count + 1, 0.001, ready, None, True)[-1].end_s
+        assert hops[-1].end_s <= fastest_cable_route(normal, stations, count, count + 1, 0.001, ready, None, False, "first")[-1].end_s
+
+
+@pytest.mark.parametrize("target", ["dish", "internet", "satellite"])
+def test_a_place_without_a_dish_starts_from_the_best_station(target):
+    normal = run_preset("iridium").with_pins([BARCELONA, TOKYO], 10)
+    count, near = len(normal.satellites), [each for each in working_stations() if over_ground_km(each, BARCELONA) < 3000 or over_ground_km(each, TOKYO) < 1500]
+    whole = normal.with_pins([BARCELONA, TOKYO, *near], 10)
+    cable_s = lambda station, end: CABLE_DETOUR * over_ground_km(station, end) / CABLE_KM_S
+    end = 5 if target == "satellite" else count + 1
+    ways_down = [(count + 2 + i, cable_s(each, TOKYO)) for i, each in enumerate(near)] if target == "internet" else [(end, 0)]
+    by_hand = min(  # every pair of stations, each with its own search
+        hops[-1].end_s + down
+        for i, each in enumerate(near) for goal, down in ways_down
+        if goal != count + 2 + i and (hops := fastest_route(whole, count + 2 + i, goal, 0.001, 3000 + cable_s(each, BARCELONA)))
+    )
+    hops = fastest_cable_route(normal, near, count, end, 0.001, 3000, None, True, "any" if target == "internet" else None)
+    assert hops[-1].end_s == pytest.approx(by_hand, abs=1e-4)
+    assert (hops[0].sender, hops[-1].receiver) == (count, end)
+    assert hops[0].cable_km > 0 and all(one.receiver == two.sender and one.end_s <= two.start_s for one, two in zip(hops, hops[1:]))
 
 
 def test_cable_route_through_the_api():
@@ -406,8 +425,9 @@ def test_cable_route_through_the_api():
     body = {"satellites": records, "start": PRESETS["iridium"]["start"] + "+00:00", "hours": 3, "step_s": 60, "margin_km": 20}
     base, count = f"/api/simulations/{client.post('/api/simulations', json=body).json['id']}", len(records)
     client.post(f"{base}/pins", json={"pins": [vars(BARCELONA), vars(TOKYO)], "min_elevation_deg": 10})
-    ask = {"a": count, "b": count + 1, "transfer_s": 0.001, "ready_s": 0, "range_km": None, "at_first_station": True}
+    ask = {"a": count, "b": count + 1, "transfer_s": 0.001, "ready_s": 0, "range_km": None, "cable_from": False, "cable_to": "first"}
     assert client.post(f"{base}/cable-route", json=ask).json["hops"][-1]["cable_km"] > 0
-    assert client.post(f"{base}/cable-route", json=ask | {"a": 0}).status_code == 400
-    assert client.post(f"{base}/cable-route", json=ask | {"at_first_station": None}).status_code == 400
+    assert client.post(f"{base}/cable-route", json=ask | {"cable_from": True, "cable_to": None, "b": 0}).json["hops"][0]["cable_km"] > 0
+    assert client.post(f"{base}/cable-route", json=ask | {"cable_to": "any", "b": 0}).status_code == 400
+    assert client.post(f"{base}/cable-route", json=ask | {"cable_from": None}).status_code == 400
     assert client.get("/api/sources").json["cable"] == {"km_s": CABLE_KM_S, "detour": CABLE_DETOUR}

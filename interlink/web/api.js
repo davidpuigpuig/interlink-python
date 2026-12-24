@@ -62,10 +62,12 @@ export async function loadPair(id, a, b) {
 export const findRoute = async (id, a, b, transfer, ready, rangeKm, hidden) =>
   (await post(`api/simulations/${id}/route`, { a, b, transfer_s: transfer, ready_s: ready, range_km: rangeKm, hidden })).hops;
 
-/** From pin to pin, ending by cable from a ground station: the first in sight, or the one that makes the path fastest. Only for Starlink. The working stations come after the pins in the hops,
- *  and the last hop has `cable_km`. */
-export const findCableRoute = async (id, a, b, transfer, ready, rangeKm, atFirstStation, hidden) =>
-  (await post(`api/simulations/${id}/cable-route`, { a, b, transfer_s: transfer, ready_s: ready, range_km: rangeKm, at_first_station: atFirstStation, hidden })).hops;
+/** A path that starts or ends by cable, through a ground station. Only for Starlink. ways: {cableFrom, cableTo}. cableFrom tells whether
+ *  a, a pin, starts by cable. cableTo tells how the message comes down to end by cable at b, a pin: at the "first" station in sight, at "any",
+ *  the one that makes the path fastest, or null to go straight to b. The working stations come after the pins in the hops,
+ *  and the hops by cable have `cable_km`. */
+export const findCableRoute = async (id, a, b, transfer, ready, rangeKm, { cableFrom, cableTo }, hidden) =>
+  (await post(`api/simulations/${id}/cable-route`, { a, b, transfer_s: transfer, ready_s: ready, range_km: rangeKm, cable_from: cableFrom, cable_to: cableTo, hidden })).hops;
 
 /** Windows of every pair or, in a large simulation, from satellite a to the others. */
 export const windowsBlob = (id, a, hidden) => file(`api/simulations/${id}/windows.csv`, "blob", { a, hidden });

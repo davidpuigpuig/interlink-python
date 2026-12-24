@@ -288,7 +288,7 @@
           <p>With more than 150 satellites it needs a number, which keeps the search fast. It starts at 5,400 km, the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for Starlink</a>. Satellites far apart in height need more: from Starlink to GPS there are at least 19,000 km.</p>
         </article>
         <article id="guide-cable">
-          <p>With Starlink and a pin at each end, <strong>Find path</strong> looks for two paths and compares when they arrive. Click on either one to see it on the globe.</p>
+          <p>With Starlink and a pin as the destination, <strong>Find path</strong> looks for two paths and compares when they arrive. Click on either one to see it on the globe.</p>
           <div class="compare">
             <section>
               <h4>Stay in space</h4>
@@ -325,12 +325,20 @@
             </section>
           </div>
           <p>The cable time is an estimate. Light in glass fibre travels at <a href="https://ar5iv.labs.arxiv.org/html/1811.10737" target="_blank" rel="noopener">about 204,000 km/s</a>, a third slower than in space. Real cables are not straight and their routes are not in one public map, so we take 1.4 times the shortest distance over the ground. Delays in the equipment along the cable are not counted.</p>
-          <p><strong>Destination has</strong> tells where the message ends:</p>
+          <p>With Starlink, each pin in <strong>From</strong> and <strong>To</strong> can be one of two things. The choice belongs to the pin, so it goes with it when you swap them.</p>
           <ul>
-            <li><strong>Starlink dish</strong>: another Starlink user. Staying in space, the last satellite sends the message straight to that dish.</li>
-            <li><strong>Only internet</strong>: any other place, such as the data centre of a website. Both paths end at a station and a stretch of cable. Staying in space, the message comes down at the station that makes the whole path fastest, often one near the destination.</li>
+            <li><strong>Starlink dish</strong>: a Starlink user, linked straight to the satellites.</li>
+            <li><strong>Only internet</strong>: any other place, such as the data centre of a website. It has no link with the satellites, so the message goes by cable between that place and a station.</li>
           </ul>
-          <p>Staying in space usually wins, and by more the farther you go. Both paths have to climb to a satellite first, so between nearby cities they almost tie. With only internet at the destination, they can even be the same path. There, a cable all the way with no satellite would be faster than either. The page shows that time too.</p>
+          <p>That gives four cases:</p>
+          <ul>
+            <li><strong>Dish to internet</strong>: you open a website.</li>
+            <li><strong>Internet to dish</strong>: the website answers you.</li>
+            <li><strong>Dish to dish</strong>: two Starlink users.</li>
+            <li><strong>Internet to internet</strong>: satellites as a shortcut between two places that already have a cable. The page also shows the time of the direct cable, which is the one to beat.</li>
+          </ul>
+          <p>A place with only internet uses the station that makes the whole path fastest, which is not always the nearest one.</p>
+          <p>Staying in space usually wins, and by more the farther you go. Both paths have to climb to a satellite first, so between nearby cities they almost tie, or are even the same path. There, a cable all the way with no satellite is faster than either.</p>
           <p><strong>Starlink stations</strong> are the small diamonds on the globe: solid when working, hollow when only planned. Paths use only the working ones. The list is unofficial. SpaceX does not publish one, so <a href="https://huggingface.co/datasets/juliensimon/starlink-ground-stations" target="_blank" rel="noopener">volunteers compile it</a> from licence filings and sightings, and some stations may be missing, closed or slightly out of place. This copy is from June 2026.</p>
         </article>
       </div>
@@ -344,12 +352,18 @@
     <div class="pair">
       <div class="end">
         <label for="sat-a"><span class="key a"></span>From</label>
-        <input id="sat-a" role="combobox" aria-expanded="false" aria-controls="sat-a-list" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+        <div class="end-box">
+          <input id="sat-a" role="combobox" aria-expanded="false" aria-controls="sat-a-list" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+          <div id="dish-a" class="dish" role="group" aria-label="From: how it is linked" hidden><button type="button" value="dish">Starlink dish</button><button type="button" value="internet">Only internet</button></div>
+        </div>
         <ul id="sat-a-list" class="options" role="listbox" aria-label="From" hidden></ul>
       </div>
       <div class="end">
         <label for="sat-b"><span class="key b"></span>To</label>
-        <input id="sat-b" role="combobox" aria-expanded="false" aria-controls="sat-b-list" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+        <div class="end-box">
+          <input id="sat-b" role="combobox" aria-expanded="false" aria-controls="sat-b-list" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+          <div id="dish-b" class="dish" role="group" aria-label="To: how it is linked" hidden><button type="button" value="dish">Starlink dish</button><button type="button" value="internet">Only internet</button></div>
+        </div>
         <ul id="sat-b-list" class="options" role="listbox" aria-label="To" hidden></ul>
       </div>
       <button type="button" id="swap" class="quiet" aria-label="Swap the two ends">Swap</button>
@@ -367,12 +381,12 @@
     <p>Send a message between these two, passing it on through satellites.</p>
     <label class="inline" title="Time to pass the message on, besides the time light needs">Delay per hop, ms <input type="number" id="transfer" min="0" step="any" value="1"></label>
     <label class="inline">Max laser range, km <input type="number" id="range" min="1" step="any" placeholder="No limit"></label>
-    <label class="inline" id="destination-field" hidden>Destination has <select id="destination"><option value="dish">Starlink dish</option><option value="internet">Only internet</option></select></label>
     <button type="button" id="find-route">Find path</button>
     <button type="button" id="replay-route" hidden>Replay path</button>
     <div id="route-choice" role="group" aria-label="Way" hidden>
       <button type="button" id="route-space"><span>Stay in space</span><strong></strong></button>
       <button type="button" id="route-ground"><span>Down to cable</span><strong></strong></button>
+      <p id="route-direct" hidden><span>Direct cable, no satellites</span><strong></strong></p>
     </div>
     <p id="route-note" hidden></p>
     <ol id="route"></ol>

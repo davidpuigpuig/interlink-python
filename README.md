@@ -41,9 +41,9 @@ Add a pin, then click on the globe or type the name of a city. Pins can be renam
 
 With Starlink satellites loaded, the globe shows the known Starlink ground stations: solid when working, hollow when planned. The list is unofficial, compiled by volunteers, and dates from June 2026.
 
-Between two pins, Find path then compares two paths. **Stay in space** goes by laser from satellite to satellite and comes down at the destination. **Down to cable** leaves space at the first satellite that sees a working station and goes on by cable.
+In From and To, each pin has a **Starlink dish** or **Only internet**, such as a data centre. A place with only internet goes by cable to or from the station that makes the whole path fastest.
 
-**Destination has** sets where the message ends: at a Starlink dish, or at a place with only internet, such as a data centre. In the second case, Stay in space also ends by cable, from the station that makes the whole path fastest.
+When the destination is a pin, Find path compares two paths. **Stay in space** goes by laser for as long as it helps. **Down to cable** leaves space at the first satellite that sees a working station and goes on by cable. Between two places with only internet, the time of the direct cable is shown too.
 
 Cable times are an estimate: 1.4 times the distance over the ground, at 204,000 km/s. Both constants are in `interlink/cable_routing.py`.
 
