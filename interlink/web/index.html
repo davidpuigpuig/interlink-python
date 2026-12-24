@@ -266,7 +266,7 @@
           <p>A shorter step finds shorter windows, but takes longer to calculate. Six hours is almost four laps of the Earth for Starlink. Satellites that are higher take longer, up to a day for one lap, so give them more hours.</p>
         </article>
         <article id="guide-hops">
-          <p>When two satellites cannot see each other, a message can go through others. Each jump is a hop. <strong>Find path</strong> looks for the path that arrives first, starting at the moment shown in the timeline.</p>
+          <p>When two satellites cannot see each other, a message can go through others. Each jump is a hop. <strong>Find path</strong> looks for the path that arrives first, starting at the moment shown in the timeline. Click on the time it gives to play the path again.</p>
           <p>Between two pins, the message goes up from the first, passes through one or more satellites and comes down to the second. Other pins do not pass it on.</p>
           <p>The page shows the links that are possible, not each operator's real network. Any satellite here can pass a message on to another in sight, even if the real one has no equipment for it.</p>
           <svg viewBox="0 0 420 250" role="img" aria-label="A cannot see B, so the message goes from A to a third satellite and from there to B.">
@@ -291,7 +291,7 @@
           <p>With more than 150 satellites it needs a number, which keeps the search fast. It starts at 5,400 km, the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for Starlink</a>. Satellites far apart in height need more: from Starlink to GPS there are at least 19,000 km.</p>
         </article>
         <article id="guide-cable">
-          <p>With Starlink and a pin as the destination, <strong>Find path</strong> looks for two paths, one through space and one by cable, and compares when they arrive. Click on either one to see it on the globe.</p>
+          <p>With Starlink and a pin as the destination, <strong>Find path</strong> looks for two paths, one through space and one by cable, and compares when they arrive. Click on either one to play it on the globe, as many times as you like.</p>
           <div class="compare">
             <section>
               <h4>Through space</h4>
@@ -388,10 +388,9 @@
     <label class="inline" title="Time to pass the message on, besides the time light needs">Delay per hop, ms <input type="number" id="transfer" min="0" step="any" value="1"></label>
     <label class="inline">Max laser range, km <input type="number" id="range" min="1" step="any" placeholder="No limit"></label>
     <button type="button" id="find-route">Find path</button>
-    <button type="button" id="replay-route" hidden>Replay path</button>
     <div id="route-choice" role="group" aria-label="Way" hidden>
-      <button type="button" id="route-space"><span>Through space</span><strong></strong></button>
-      <button type="button" id="route-ground"><span>Down to cable</span><strong></strong></button>
+      <button type="button" id="route-space" title="Play from the start"><span>Through space</span><strong></strong><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 6.2a5.2 5.2 0 1 1-.3 3M3 2.8v3.6h3.6"/></svg></button>
+      <button type="button" id="route-ground" title="Play from the start"><span>Down to cable</span><strong></strong><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 6.2a5.2 5.2 0 1 1-.3 3M3 2.8v3.6h3.6"/></svg></button>
     </div>
     <p id="route-note" hidden></p>
     <ol id="route"></ol>

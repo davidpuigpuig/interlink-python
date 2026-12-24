@@ -428,7 +428,7 @@ function clearRoute() {
   route = unusedRoute = null;
   withdrawRouteSpeed();
   $("route").replaceChildren();
-  $("replay-route").hidden = $("route-span").hidden = $("route-choice").hidden = $("route-note").hidden = true;
+  $("route-span").hidden = $("route-choice").hidden = $("route-note").hidden = true;
 }
 
 function showPair() {
@@ -566,25 +566,30 @@ async function findPaths() {
     $("route").replaceChildren(element("p", `No path delivers the message before the simulation ends${range === null ? "" : `, with hops of ${km(range)} at most`}.`));
     return;
   }
-  if (space && ground) compareRoutes({ space, ground }, ready);
-  else showRoute(space ?? ground, null, ready);
+  showWays({ space, ground }, ready);
 }
 
-/** Two buttons with the time of each way. Pressing one shows its path. */
-function compareRoutes(found, ready) {
-  const total = { space: found.space.at(-1).end_s - ready, ground: found.ground.at(-1).end_s - ready };
+/** A button with the time of each way that was found. Pressing one shows its path and plays it from the start, also when it is the current one. */
+function showWays(found, ready) {
+  const ways = Object.keys(found).filter((way) => found[way]), arrival = (way) => found[way].at(-1).end_s;
   const choose = (way) => {
-    for (const each of ["space", "ground"]) $(`route-${each}`).setAttribute("aria-pressed", each === way);
-    showRoute(found[way], found[way === "space" ? "ground" : "space"], ready);
+    for (const each of ways) $(`route-${each}`).setAttribute("aria-pressed", each === way);
+    showRoute(found[way], found[ways.find((each) => each !== way)] ?? null, ready);
   };
   for (const way of ["space", "ground"]) {
-    $(`route-${way}`).lastElementChild.textContent = duration(total[way]);
-    $(`route-${way}`).onclick = () => choose(way);
+    const button = $(`route-${way}`);
+    button.hidden = !ways.includes(way);
+    if (button.hidden) continue;
+    button.querySelector("strong").textContent = duration(arrival(way) - ready);
+    button.onclick = () => choose(way);
   }
-  const gap = total.ground - total.space, onCable = isOnlyInternet(a);
-  $("route-ground").firstElementChild.textContent = onCable ? "Cable only" : "Down to cable";
+  const onCable = isOnlyInternet(a);
+  $("route-ground").querySelector("span").textContent = onCable ? "Cable only" : "Down to cable";
+  $("route-choice").hidden = false;
+  if (ways.length === 1) return choose(ways[0]);
+  const gap = arrival("ground") - arrival("space");
   $("route-note").textContent = `${gap === 0 ? "Both arrive at the same time" : `${gap > 0 ? "Going through space" : onCable ? "The cable" : "Going down"} is ${duration(Math.abs(gap))} faster`}. ${isPin(a) && !onCable ? `With no satellites, a cable all the way would take about ${duration(directCable().seconds)}.` : ""}`;
-  $("route-choice").hidden = $("route-note").hidden = false;
+  $("route-note").hidden = false;
   choose(gap >= 0 ? "space" : "ground");
 }
 
@@ -594,7 +599,7 @@ function showRoute(hops, unused, ready) {
   withdrawRouteSpeed();
   chooseRows();
   if (isLarge()) $("rows").scrollTop = 0;
-  $("replay-route").hidden = $("route-span").hidden = false;
+  $("route-span").hidden = false;
   [sentAt, deliveredAt] = [ready, hops.at(-1).end_s];
   const total = deliveredAt - sentAt, cables = hops.filter((hop) => hop.cable_km), cableKm = cables.reduce((sum, hop) => sum + hop.cable_km, 0), links = hops.length - cables.length;
   $("route-span").style.setProperty("--from", sentAt / sim.duration);
@@ -786,7 +791,6 @@ $("swap").addEventListener("click", () => choosePair(b, a));
 $("find-route").addEventListener("click", () => attempt($("find-route"), findPaths));
 $("stations").addEventListener("change", showStations);
 $("range").addEventListener("input", () => (rangeIsDefault = false));
-$("replay-route").addEventListener("click", playMessage);
 $("speed").addEventListener("change", () => { if (atRouteSpeed() && !(sentAt <= time && time < deliveredAt)) seek(sentAt); }); // elsewhere, nothing would seem to move
 $("csv").addEventListener("click", () => attempt($("csv"), async () => download(await api.windowsBlob(sim.id, a, hiddenSatellites()), "interlink-windows.csv")));
 $("csv-pair").addEventListener("click", () => attempt($("csv-pair"), () => downloadSteps([a, b], "interlink-pair-steps.csv")));
