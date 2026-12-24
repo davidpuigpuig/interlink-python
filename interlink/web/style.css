@@ -39,6 +39,15 @@ button.primary { background: var(--text); color: #0c1633; } button.quiet { backg
 #run, #find-route { background: var(--route); color: #2a1e00; }
 :focus-visible { outline: 1px solid var(--muted); outline-offset: 2px; }
 input:not([type=checkbox], [type=range]):focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--muted); }
+/* The open lists. A browser without base-select shows its own. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { display: inline-flex; align-items: center; gap: 8px; min-height: 0; cursor: pointer; } select:hover { background: var(--field); filter: brightness(1.2); }
+  select::picker-icon { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 2px 0 auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+  ::picker(select) { margin: 4px 0; padding: 4px; border: 1px solid var(--rule); border-radius: 8px; background: var(--solid-panel); color: var(--text); box-shadow: 0 10px 30px #03071499; }
+  option { min-height: 0; padding: 6px 10px; border-radius: 5px; cursor: pointer; } option:is(:hover, :focus-visible) { background: var(--rule); outline: none; }
+  option::checkmark { display: none; } option:checked { background: var(--text); color: #0c1633; font-weight: 650; }
+}
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .wide { grid-column: 1 / -1; }
 .panel section.grid { display: grid; }
 input[type=checkbox] { accent-color: var(--open); margin: 0; }
@@ -91,7 +100,7 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #downloads .github { position: absolute; right: 0; bottom: 0; } #downloads { position: relative; padding-right: 34px; display: flex; flex-wrap: wrap; gap: 2px 14px; } #downloads h3 { width: 100%; margin: 0; font-size: 13px; font-weight: 650; }
 #downloads button { font-size: 13px; font-weight: 400; padding: 0; }
 #clock, #open-links { white-space: nowrap; }
-#clock { font-size: 16px; font-weight: 650; } #link-mode { max-width: 135px; text-overflow: ellipsis; }
+#clock { font-size: 16px; font-weight: 650; }
 /* The slider spans the bars plus half a handle on each side, so the handle centre is always on the white line. */
 #ruler { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; height: 24px; background: var(--solid-panel); }
 #open-links { flex: none; width: calc(var(--names) - var(--edge)); }
