@@ -20,13 +20,16 @@ import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawQuality, drawRows, rowsHit } from ".
 
 const $ = (id) => document.getElementById(id);
 const REPLAY_SECONDS = 6;
+const SLOW_MOTION = 0.005; // without a path. At this rate, one across an ocean would last a few seconds
 const STARLINK_RANGE_KM = 5400; // the longest link reported
+const PING_S = 1; // slower paths show no ping
 const SHORT_ROUTE_S = 10; // hops of a shorter one are timed from the moment it is sent
 const LIGHT_KM_S = 299792.458;
 const IS_STARLINK = /^STARLINK\b/i;
 const EARTH_RADIUS_KM = 6371; // the mean one, for distances over the ground
 const FOLLOW_SECONDS = 1; // zoomed in, the time bar follows the time unless it would cross it faster than this
 const STALE_MS = 14 * 86400e3;
+const DETAILS_MS = 80; // between two updates of the figures and the links
 const PASSING_MS = 10_000;
 const RULER_HEIGHT = 42; // as in style.css
 
@@ -49,11 +52,11 @@ let sentAt = 0, deliveredAt = 0;
 let pathMark = null;       // the same for the time bar
 let rangeIsDefault = true; // the page filled in the laser range, not the user or a saved simulation
 let ownSpeed = null;       // the option with the speed that suits the path
-let chosenSpeed = null;    // the last one the user chose, to go back to after the path
+let chosenSpeed = null;    // the option the user chose last, to go back to after the path
 let slowed = null;         // while the path plays at its own speed: {pauses}, whether to stop on arrival
 let keepsSpeed = false;    // the user chose another speed on the path, so it does not slow down until the next time
 let isHeld = false;        // the user holds the slider, so the time does not run
-let time = 0, playing = false, lastFrame = null, lastDetail = 0;
+let time = 0, playing = false, lastFrame = null, lastDetail = 0, shownTime = null;
 let recorder = null;
 let noticeTimer = null;
 
@@ -510,20 +513,17 @@ function directComparison(hops, ready) {
 
 const speed = () => Number($("speed").value);
 
-/** Find the fastest speed that still makes the path last a few seconds. A short one gets a speed of its own. */
+/** Find the fastest speed that still makes the path last a few seconds. A short one plays in slow motion, at the rate that suits it. */
 function offerSpeed(total) {
-  const speeds = [...$("speed").options].filter((option) => option !== $("path-speed")), lasts = (option) => total / Number(option.value) >= REPLAY_SECONDS;
-  ownSpeed = lasts(speeds[1]) ? speeds.findLast(lasts) : $("path-speed"); // real time would be too slow or too fast
-  if (ownSpeed !== $("path-speed")) return;
-  const own = total / REPLAY_SECONDS;
-  ownSpeed.value = own;
-  ownSpeed.textContent = own < 1 ? "Slow motion" : "This path";
-  ownSpeed.hidden = false;
+  const own = total / REPLAY_SECONDS, listed = [...$("speed").options].filter((option) => !option.id);
+  if (own < 1) { $("slow-motion").value = own; ownSpeed = $("slow-motion"); return; }
+  ownSpeed = own < Number(listed[1].value) ? $("path-speed") : listed.findLast((option) => Number(option.value) <= own); // real time would be too slow
+  $("path-speed").value = own;
 }
 
 function withdrawSpeed() {
   speedUp();
-  $("path-speed").hidden = true;
+  $("slow-motion").value = SLOW_MOTION;
 }
 
 /** Give the path its own speed until the message arrives. */
@@ -533,7 +533,7 @@ function slowDown({ pauses }) {
 }
 
 function speedUp() {
-  if (slowed) $("speed").value = chosenSpeed;
+  if (slowed) chosenSpeed.selected = true;
   slowed = null;
 }
 
@@ -587,6 +587,12 @@ async function findPaths() {
   showWays({ space, ground }, ready);
 }
 
+/** How long the message and its answer take, or nothing if it waits or is slow: then the way back would not last the same. */
+function pingText(hops, ready) {
+  const total = hops.at(-1).end_s - ready, waits = hops.some((hop, i) => hop.start_s - (hops[i - 1]?.end_s ?? ready) > 1e-4);
+  return total < PING_S && !waits ? `Ping about ${Math.round(2000 * total)} ms` : "";
+}
+
 /** A button with the time of each way that was found. Pressing one shows its path and plays it from the start, also when it is the current one. */
 function showWays(found, ready) {
   const ways = Object.keys(found).filter((way) => found[way]), arrival = (way) => found[way].at(-1).end_s;
@@ -599,6 +605,9 @@ function showWays(found, ready) {
     button.hidden = !ways.includes(way);
     if (button.hidden) continue;
     button.querySelector("strong").textContent = duration(arrival(way) - ready);
+    const ping = button.querySelector("small");
+    ping.textContent = pingText(found[way], ready);
+    ping.hidden = !ping.textContent;
     button.onclick = () => choose(way);
   }
   const onCable = isOnlyInternet(a);
@@ -707,11 +716,9 @@ function showStatus(at) {
     const elevation = pair.quality[at] + sim.minElevation;
     $("status").textContent = open ? "In view" : elevation > 0 ? "Too low in the sky" : "Below the horizon";
     $("quality").textContent = `${elevation.toFixed(1)}°`;
-    drawQuality($("chart"), pair.quality, time / sim.duration, { unit: "°", offset: sim.minElevation });
   } else {
     $("status").textContent = open ? "In line of sight" : "Blocked by Earth";
     $("quality").textContent = km(pair.quality[at]);
-    drawQuality($("chart"), pair.quality, time / sim.duration, { unit: " km" });
   }
 }
 
@@ -724,9 +731,14 @@ function showDetails() {
   $("clock").dateTime = clockAt(time);
   const [seen, total] = isLarge() ? [inSight.filter((i) => !isPin(i)).length, shownCount - (isPin(a) ? 0 : 1)] : [shownWindows.filter(([, , spans]) => isOpen(spans)).length, shownWindows.length];
   $("open-links").textContent = `${seen.toLocaleString("en")} of ${total.toLocaleString("en")} in sight`;
-  ruler.draw(time, sim.startMs, pathMark);
   sight[b].forEach(([from, to], i) => $("windows").children[i].firstChild.classList.toggle("current", from <= time && time <= to));
   route?.forEach((hop, i) => $("route").children[i + 1].firstChild.classList.toggle("current", hop.start_s <= time && time < hop.end_s));
+}
+
+/** Move the line of the time over the charts. This runs in every frame, unlike the details, so it only does what is needed. */
+function showTime() {
+  ruler.draw(time, sim.startMs, pathMark);
+  if (pair) drawQuality($("chart"), pair.quality, time / sim.duration, isPin(a) || isPin(b) ? { unit: "°", offset: sim.minElevation } : { unit: " km" });
   const inRoute = routeRows();
   const count = rowSatellites.length, height = Math.min(count * ROW_HEIGHT, $("rows").clientHeight - RULER_HEIGHT);
   const rowAt = (n) => {
@@ -759,11 +771,14 @@ function frame(now) {
   view.move(now);
   if (!isOnPath()) { keepsSpeed = false; speedUp(); }
   if (playing && !isHeld) advance(elapsed);
-  if (now - lastDetail > 80 || lastDetail === 0) {
-    if (shownCount >= 2) showDetails();
+  const isDue = now - lastDetail > DETAILS_MS || lastDetail === 0;
+  if (isDue && shownCount >= 2) showDetails();
+  if (isDue || time !== shownTime) {
+    if (shownCount >= 2) showTime();
     if (timelineWindow.isOpen) timelineWindow.draw(time, clockText(), pathMark, b, routeRows());
-    lastDetail = now;
+    shownTime = time;
   }
+  if (isDue) lastDetail = now;
   if (shownCount < 2) { scene.draw(time, { a: null, b: null, links: [], bold: [] }); return; }
   const active = routeActive();
   const bold = active
@@ -798,7 +813,8 @@ function toggleRecording() {
 setUpGuide();
 $("date-warning-close").addEventListener("click", () => ($("date-warning").hidden = true));
 $("notice-close").addEventListener("click", () => notify(""));
-chosenSpeed = $("speed").value;
+[chosenSpeed] = $("speed").selectedOptions;
+$("slow-motion").value = SLOW_MOTION;
 $("rows").style.setProperty("--names", `${LABEL_WIDTH}px`);
 $("rows").style.setProperty("--edge", `${EDGE}px`);
 new ResizeObserver(fitScene).observe($("timeline"));
@@ -828,14 +844,9 @@ $("find-route").addEventListener("click", () => attempt($("find-route"), findPat
 $("stations").addEventListener("change", showStations);
 $("range").addEventListener("input", () => (rangeIsDefault = false));
 $("speed").addEventListener("change", () => {
-  if ($("speed").selectedOptions[0] === $("path-speed")) {
-    if (!isOnPath()) seek(sentAt); // elsewhere, nothing would seem to move
-    slowDown({ pauses: !playing });
-  } else {
-    chosenSpeed = $("speed").value;
-    slowed = null;
-    keepsSpeed = isOnPath();
-  }
+  [chosenSpeed] = $("speed").selectedOptions;
+  slowed = null;
+  keepsSpeed = isOnPath();
 });
 $("csv").addEventListener("click", () => attempt($("csv"), async () => download(await api.windowsBlob(sim.id, a, hiddenSatellites()), "interlink-windows.csv")));
 $("csv-pair").addEventListener("click", () => attempt($("csv-pair"), () => downloadSteps([a, b], "interlink-pair-steps.csv")));

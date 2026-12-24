@@ -109,7 +109,7 @@ dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: spa
 #pathfinder input { width: 84px; padding-inline: 8px 2px; margin-left: auto; } #find-route { margin-top: 4px; }
 #route-choice { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } #route-choice svg { position: absolute; top: 8px; right: 9px; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 #route-choice button { position: relative; display: grid; gap: 1px; padding: 7px 10px; background: #1a285080; color: var(--muted); font-weight: 400; font-size: 12px; text-align: left; }
-#route-choice strong { font-size: 17px; font-weight: 450; } #route-choice button:hover { color: var(--text); filter: none; } #route-choice [aria-pressed=true] { background: #223262; color: var(--text); } #route-choice [aria-pressed=true] strong { font-weight: 650; color: var(--route); } #route-ground[aria-pressed=true] strong { color: #ff8a4c; }
+#route-choice strong { font-size: 17px; font-weight: 450; } #route-choice small { color: var(--muted); font-size: 11px; line-height: 1.3; } #route-choice button:hover { color: var(--text); filter: none; } #route-choice [aria-pressed=true] { background: #223262; color: var(--text); } #route-choice [aria-pressed=true] strong { font-weight: 650; color: var(--route); } #route-ground[aria-pressed=true] strong { color: #ff8a4c; }
 #route:not(:empty) { max-height: 190px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #route li p { padding: 4px 0; } #route strong { color: var(--route); }
 /* The link sits in the corner of the right panel, or alone in that corner while the panel is hidden. */
 .github { color: #fff; line-height: 0; } .github svg { width: 26px; height: 26px; fill: currentColor; }
@@ -123,9 +123,10 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 .ruler { position: sticky; top: 0; z-index: 1; height: 42px; display: grid; grid: 18px 24px / var(--names) minmax(0, 1fr); align-items: center; background: var(--solid-panel); touch-action: pan-y; }
 .ruler .ticks { grid-area: 1 / 2; width: 100%; height: 18px; cursor: zoom-in; touch-action: pan-y; } .ruler.zoomed .ticks { cursor: grab; } .ruler.zoomed .ticks:active { cursor: grabbing; }
 .scrub { appearance: none; grid-area: 2 / 2; margin: 0 0 0 calc(-1 * var(--edge)); width: calc(100% + var(--edge)); height: 100%; cursor: pointer; touch-action: pan-y; background: linear-gradient(var(--track, var(--rule)) 0 0) center / calc(100% - 2 * var(--edge)) 4px no-repeat; }
-.scrub::-webkit-slider-thumb { appearance: none; width: calc(2 * var(--edge)); height: calc(2 * var(--edge)); border: 0; border-radius: 50%; background: var(--route); }
-.scrub::-moz-range-thumb { width: calc(2 * var(--edge)); height: calc(2 * var(--edge)); border: 0; border-radius: 50%; background: var(--route); }
-.scrub.away::-webkit-slider-thumb { visibility: hidden; } .scrub.away::-moz-range-thumb { visibility: hidden; }
+/* The browser's handle only moves by whole pixels, so it is transparent and .handle is the one in view. */
+.scrub::-webkit-slider-thumb { appearance: none; width: calc(2 * var(--edge)); height: calc(2 * var(--edge)); opacity: 0; }
+.scrub::-moz-range-thumb { width: calc(2 * var(--edge)); height: calc(2 * var(--edge)); border: 0; opacity: 0; }
+.handle { grid-area: 2 / 2; width: calc(2 * var(--edge)); height: calc(2 * var(--edge)); margin-left: calc(-1 * var(--edge)); border-radius: 50%; background: var(--route); pointer-events: none; will-change: transform; }
 /* From sending to delivery, with a line where each hop starts. The marks are taller than the handle, so they show even under it. */
 .track { grid-area: 2 / 2; position: relative; height: 100%; margin-right: var(--edge); pointer-events: none; clip-path: inset(0 -8px 0 -1px); }
 .track span { position: absolute; height: 100%; } .track .mark { min-width: 8px; background: #ffc53d40; border: solid var(--route); border-width: 0 2px; } .track .hop { width: 1px; background: var(--route); opacity: .7; }
