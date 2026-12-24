@@ -175,7 +175,7 @@ function applySelection() {
 
 function setStart(date) { $("start").value = date.toISOString().slice(0, 16); }
 
-/** Add satellites, selected. */
+/** Add chosen satellites, selected, and run at once when the selection allows it. */
 function addToList(records) {
   const known = new Set(listed.map(recordKey)), added = records.filter((record) => !known.has(recordKey(record)));
   const oldElements = added.every((record) => record.line1 && Math.abs(Date.now() - Date.parse(record.epoch)) > STALE_MS);
@@ -184,6 +184,7 @@ function addToList(records) {
   listed = [...listed, ...added];
   added.forEach((record) => selected.add(record));
   showList();
+  runIfPossible();
 }
 
 function runIfPossible() {
@@ -605,7 +606,7 @@ attempt(null, async () => {
   const sources = await api.loadSources();
   allPairsLimit = sources.all_pairs_limit;
   $("large-note").textContent = `Over ${allPairsLimit}, you see what one satellite sees: the first of the pair. With ${allPairsLimit} or fewer, all are compared with each other.`;
-  picker = new Picker({ groups: sources.groups, loadGroup: api.loadGroup, parseTle: api.parseTle, onAdd: (records) => { addToList(records); runIfPossible(); } });
+  picker = new Picker({ groups: sources.groups, loadGroup: api.loadGroup, parseTle: api.parseTle, onAdd: addToList });
   groupList = new GroupList({ groups: sources.groups, loadGroup: api.loadGroup, onLoad: addToList });
   setStart(new Date());
   showList();
