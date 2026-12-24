@@ -45,7 +45,13 @@
   </section>
 
   <section class="grid">
-    <label class="wide">Start, UTC <span class="row"><input type="datetime-local" id="start" required><button type="button" id="now" class="quiet">Now</button></span></label>
+    <div class="wide">
+      <label for="start">Start, UTC</label>
+      <div class="row">
+        <div id="start-field"><input type="text" id="start" placeholder="2026-12-24 11:25" autocomplete="off" spellcheck="false" required><button type="button" popovertarget="calendar" aria-label="Open the calendar" title="Open the calendar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1zM2.5 6.8h11M5.5 1.8v3M10.5 1.8v3"/></svg></button></div>
+        <button type="button" id="now" class="quiet">Now</button>
+      </div>
+    </div>
     <label>Hours <input type="number" id="hours" min="0.1" step="any" value="6" required></label>
     <label>Step, s <input type="number" id="step" min="1" step="any" value="30" required></label>
     <label>Margin, km <input type="number" id="margin" min="0" step="any" value="20" required title="Height above the ground that the signal must clear"></label>
@@ -354,6 +360,12 @@
   </div>
 </dialog>
 
+<div id="calendar" popover role="dialog" aria-label="Start date and time">
+  <div class="row"><strong class="month" aria-live="polite"></strong><button type="button" class="previous push" aria-label="Previous month"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button><button type="button" class="next" aria-label="Next month"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></div>
+  <div class="weekdays" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+  <div class="days"></div>
+  <div class="row"><span>Time, UTC</span><input type="text" inputmode="numeric" maxlength="2" class="hour" aria-label="Hour"><span aria-hidden="true">:</span><input type="text" inputmode="numeric" maxlength="2" class="minute" aria-label="Minute"><button type="button" class="done primary push">Done</button></div>
+</div>
 <dialog id="confirm-removal" aria-labelledby="confirm-title" aria-describedby="confirm-text">
   <form method="dialog">
     <h2 id="confirm-title"></h2>

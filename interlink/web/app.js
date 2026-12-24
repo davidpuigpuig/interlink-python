@@ -11,6 +11,7 @@ import { TimelineWindow } from "./timeline-window.js";
 import { setUpGuide } from "./guide.js";
 import { confirmRemoval } from "./confirm-removal.js";
 import { readSimulation, simulationText } from "./simulation-file.js";
+import { DateField } from "./date-field.js";
 import { SatelliteSelect } from "./satellite-select.js";
 import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawClearance, drawRows, rowsHit } from "./charts.js";
 
@@ -173,14 +174,15 @@ function applySelection() {
   if (timelineWindow.isOpen) timelineWindow.update(wholeTimeline());
 }
 
-function setStart(date) { $("start").value = date.toISOString().slice(0, 16); }
+const startField = new DateField($("start"), $("calendar"));
+const startMinute = () => startField.date.toISOString().slice(0, 16);
 
 /** Add chosen satellites, selected, and run at once when the selection allows it. */
 function addToList(records) {
   const known = new Set(listed.map(recordKey)), added = records.filter((record) => !known.has(recordKey(record)));
   const oldElements = added.every((record) => record.line1 && Math.abs(Date.now() - Date.parse(record.epoch)) > STALE_MS);
   // A first list made only of old elements is simulated at their own date. Otherwise the start is left alone.
-  if (!listed.length && oldElements) setStart(new Date(Math.max(...added.map((record) => Date.parse(record.epoch)))));
+  if (!listed.length && oldElements) startField.date = new Date(Math.max(...added.map((record) => Date.parse(record.epoch))));
   listed = [...listed, ...added];
   added.forEach((record) => selected.add(record));
   showList();
@@ -207,7 +209,7 @@ const numberIn = (id) => ($(id).value === "" ? null : Number($(id).value));
 
 function saveSimulation() {
   const settings = Object.fromEntries(Object.entries(SETTINGS).map(([key, id]) => [key, numberIn(id)]));
-  const start = $("start").value;
+  const start = startMinute();
   const text = simulationText({ start: `${start}Z`, ...settings, satellites: listed, selected });
   download(new Blob([text], { type: "application/json" }), `simulation-${start.replace(":", "")}.json`);
 }
@@ -215,7 +217,7 @@ function saveSimulation() {
 /** Replace the list and the settings with those of a file, and run it. */
 function openSimulation(text) {
   const setup = readSimulation(text, allPairsLimit);
-  setStart(new Date(setup.start));
+  startField.date = new Date(setup.start);
   for (const [key, id] of Object.entries(SETTINGS)) $(id).value = setup[key] ?? "";
   rangeIsDefault = false;
   ({ satellites: listed, selected } = setup);
@@ -235,7 +237,7 @@ async function run() {
   $("run").textContent = "Calculating";
   try {
     result = await api.runSimulation({
-      satellites, start: `${$("start").value}+00:00`,
+      satellites, start: `${startMinute()}+00:00`,
       hours: Number($("hours").value), step_s: Number($("step").value), margin_km: Number($("margin").value),
     }, (progress) => ($("run").textContent = `Calculating ${Math.round(100 * progress)}%`));
     spans = await loadSight(result, 0);
@@ -573,7 +575,7 @@ $("simulation-file").addEventListener("change", () => attempt(null, async () => 
   $("simulation-file").value = "";
   openSimulation(text);
 }));
-$("now").addEventListener("click", () => setStart(new Date()));
+$("now").addEventListener("click", () => (startField.date = new Date()));
 $("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), run); });
 $("swap").addEventListener("click", () => choosePair(b, a));
 $("find-route").addEventListener("click", () => attempt($("find-route"), showRoute));
@@ -608,6 +610,6 @@ attempt(null, async () => {
   $("large-note").textContent = `Over ${allPairsLimit}, you see what one satellite sees: the first of the pair. With ${allPairsLimit} or fewer, all are compared with each other.`;
   picker = new Picker({ groups: sources.groups, loadGroup: api.loadGroup, parseTle: api.parseTle, onAdd: addToList });
   groupList = new GroupList({ groups: sources.groups, loadGroup: api.loadGroup, onLoad: addToList });
-  setStart(new Date());
+  startField.date = new Date();
   showList();
 });
