@@ -57,9 +57,9 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 .inline { display: flex; align-items: center; gap: 6px; white-space: nowrap; } .inline input { width: 80px; } .inline select { width: auto; }
 #satellites, #windows { overflow-y: auto; flex: 1 0 74px; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 #windows { flex: none; max-height: 220px; } #inspector > section:last-child { margin-top: auto; }
-#satellites li { display: flex; align-items: center; padding-right: 4px; }
+#satellites li { display: flex; align-items: center; }
 #satellites label { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; color: var(--text); padding: 3px 0; overflow-wrap: anywhere; }
-.remove { background: none; color: var(--muted); font-size: 18px; font-weight: 400; line-height: 1; padding: 3px 7px; } .remove:hover { color: var(--blocked); }
+.remove { background: none; color: var(--muted); font-size: 18px; font-weight: 400; line-height: 1; padding: 3px 0 3px 12px; } .remove:hover { color: var(--blocked); }
 #start-field { position: relative; flex: 1; min-width: 0; } #start-field input { padding-right: 34px; } #start-field [aria-invalid] { border-color: var(--blocked); }
 #start-field button { position: absolute; inset: 0 0 0 auto; background: none; padding: 0 9px; color: var(--muted); } #start-field button:hover { color: var(--text); }
 #start-field svg, #calendar svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -74,8 +74,8 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 #calendar [type=range] { appearance: none; height: 100%; margin: 0; cursor: pointer; background: linear-gradient(var(--rule) 0 0) center / 100% 4px no-repeat; }
 #calendar [type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--text); } #calendar [type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--text); }
 #calendar .row input { width: 36px; padding: 6px 4px; text-align: center; font-size: 14px; }
-#pins { max-height: 168px; overflow-y: auto; margin-left: -6px; padding-left: 6px; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } @media (max-height: 800px) { #pins { max-height: 70px; } }
-#pins li { display: flex; align-items: center; gap: 6px; padding-right: 4px; } #pins input { flex: 1; padding: 3px 6px; margin-left: -6px; background: none; } #pins input:hover { background: var(--field); }
+#pins { max-height: 168px; overflow-y: auto; margin-left: -7px; padding-left: 7px; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } @media (max-height: 800px) { #pins { max-height: 70px; } }
+#pins li { display: flex; align-items: center; gap: 6px; } #pins input { flex: 1; padding: 3px 6px; margin-left: -7px; background: none; } #pins input:hover { background: var(--field); }
 #pins span { flex: none; color: var(--muted); font-size: 12px; } #pin-place input { font-size: 13px; } #cities { max-height: none; } #stations-field { font-size: 13px; } #ground #stations { width: auto; margin: 0; accent-color: #ff8a4c; }
 #ground .inline input[type=number] { width: 60px; margin-left: auto; } #add-pin { padding: 5px 10px; }
 #file-tools { margin: -6px -6px -4px; } #file-tools button { font-size: 13px; font-weight: 400; }
@@ -87,7 +87,7 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 #group-buttons button:hover { background: var(--field); filter: none; } #group-buttons button[aria-pressed=true] { background: var(--rule); font-weight: 650; }
 #group-message { color: var(--muted); font-size: 13px; line-height: 1.35; margin: 8px 0; } #group-retry { flex: none; } #group-message.failed { color: var(--blocked); }
 .pair { display: grid; gap: 14px; }
-#swap { background: none; color: var(--muted); padding: 5px; margin: -6px -5px -2px; } #swap:hover { color: var(--text); background: var(--field); filter: none; } #swap svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+#swap { background: none; color: var(--muted); padding: 5px; margin: -6px -7px -2px -5px; } #swap:hover { color: var(--text); background: var(--field); filter: none; } #swap svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .end { position: relative; } .end label { display: flex; align-items: center; margin-bottom: 4px; color: var(--text); font-size: 19px; line-height: 1.2; font-weight: 700; font-stretch: 112%; }
 .end .key { width: 11px; height: 11px; margin-right: 8px; } .pair .end input { font-size: 15px; text-overflow: ellipsis; }
 .end-box { border-radius: 6px; background: var(--field); } .dish { display: flex; gap: 16px; margin: 0 9px; padding: 6px 0 8px; border-top: 1px solid var(--rule); }
@@ -102,15 +102,15 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 #status { white-space: nowrap; font-size: 25px; line-height: 1.1; font-weight: 700; font-stretch: 112%; margin-top: 6px; } #status.open { color: var(--open); } #status.blocked { color: var(--blocked); }
 dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; } dt { color: var(--muted); font-size: 12px; } dd { font-weight: 600; }
 #chart { width: 100%; height: 110px; cursor: pointer; }
-#windows button, #route button { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: none; color: var(--muted); font-weight: 400; padding: 4px 6px; text-align: left; white-space: normal; }
-#route button span:last-child { flex: none; } #windows button:hover, #route button:hover { color: var(--text); } #windows .current, #route .current { background: #edf1ff14; color: var(--text); }
+#windows button, #route button { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: none; color: var(--muted); font-weight: 400; padding: 4px 0; text-align: left; white-space: normal; }
+#route button span:last-child { flex: none; } #windows button:hover, #route button:hover { color: var(--text); } #windows .current, #route .current { color: var(--text); }
 #pathfinder p { color: var(--muted); font-size: 13px; line-height: 1.3; }
 #guide a { font-size: inherit; color: inherit; }
 #pathfinder input { width: 84px; padding-inline: 8px 2px; margin-left: auto; } #find-route { margin-top: 4px; }
-#route-choice { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 7px; background: var(--space); } #route-choice svg { position: absolute; top: 7px; right: 7px; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-#route-choice button { position: relative; display: grid; gap: 1px; padding: 6px 8px; background: none; color: var(--muted); font-weight: 400; font-size: 12px; text-align: left; }
-#route-choice strong { font-size: 17px; font-weight: 650; } #route-choice button:hover { color: var(--text); } #route-choice [aria-pressed=true] { background: var(--rule); color: var(--text); } #route-choice [aria-pressed=true] strong { color: var(--route); } #route-ground[aria-pressed=true] strong { color: #ff8a4c; }
-#route:not(:empty) { max-height: 190px; overflow-y: auto; margin: 0 -6px; } #route li p { padding: 4px 6px; } #route strong { color: var(--route); }
+#route-choice { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } #route-choice svg { position: absolute; top: 8px; right: 9px; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+#route-choice button { position: relative; display: grid; gap: 1px; padding: 7px 10px; background: #1a285080; color: var(--muted); font-weight: 400; font-size: 12px; text-align: left; }
+#route-choice strong { font-size: 17px; font-weight: 450; } #route-choice button:hover { color: var(--text); filter: none; } #route-choice [aria-pressed=true] { background: #223262; color: var(--text); } #route-choice [aria-pressed=true] strong { font-weight: 650; color: var(--route); } #route-ground[aria-pressed=true] strong { color: #ff8a4c; }
+#route:not(:empty) { max-height: 190px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #route li p { padding: 4px 0; } #route strong { color: var(--route); }
 /* The link sits in the corner of the right panel, or alone in that corner while the panel is hidden. */
 .github { color: #fff; line-height: 0; } .github svg { width: 26px; height: 26px; fill: currentColor; }
 #code { grid-area: inspector; place-self: end; margin: 14px; z-index: 1; } body:has(#inspector:not([hidden])) #code { display: none; }
@@ -132,6 +132,7 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 }
 /* Only the rows in view are drawn: the space gives the scroll its length and the canvas stays in place. */
 #gantt { position: sticky; top: 24px; }
+#now { margin-right: -6px; } #expand-list { margin-right: -6px; }
 .expand { flex: none; background: none; padding: 4px; line-height: 0; color: var(--muted); } .expand:hover { color: var(--text); }
 .expand svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #rows { max-height: 136px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #gantt { display: block; width: 100%; cursor: pointer; }
@@ -139,7 +140,7 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #labels span { position: absolute; left: 0; top: 0; font-size: 12px; font-weight: 600; white-space: nowrap; text-shadow: 0 0 4px var(--space), 0 0 4px var(--space); pointer-events: none; will-change: transform; }
 #messages { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(520px, 90vw); display: grid; justify-items: center; gap: 8px; z-index: 3; }
 .message { display: flex; align-items: flex-start; gap: 6px; padding: 9px 8px 9px 14px; border-radius: 6px; background: #5a3c00; color: #ffeec2; } #date-warning { background: var(--route); color: #2a1e00; }
-#notice.error { background: #6b1522; color: #ffe1e4; } .message .remove { color: inherit; } .message .remove:hover { background: #ffffff24; }
+#notice.error { background: #6b1522; color: #ffe1e4; } .message .remove { color: inherit; padding: 3px 7px; } .message .remove:hover { background: #ffffff24; }
 #welcome { position: absolute; left: calc(50% + 140px); bottom: 6%; transform: translateX(-50%); text-align: center; z-index: 1; }
 #welcome p { font-size: 19px; font-weight: 600; margin-bottom: 12px; text-shadow: 0 0 8px var(--space); }
 #welcome button { font-size: 16px; padding: 10px 22px; }
