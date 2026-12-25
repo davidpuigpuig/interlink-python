@@ -576,7 +576,7 @@ function showWarnings(found) {
   $("urgent-warnings-text").replaceChildren(...urgent.map(({ text }) => element("p", `${text}.`)));
   $("urgent-warnings").hidden = !urgent.length;
   const count = warnings.reduce((sum, { satellites }) => sum + satellites.length, 0);
-  $("warning-count").textContent = count ? count.toLocaleString("en") : "";
+  $("warning-count").textContent = count > 99 ? "99+" : count || ""; // the tab says how many
   $("open-warnings").setAttribute("aria-label", `Warnings about this simulation${count ? `: ${countOf(count)}` : ""}`);
   $("open-warnings").hidden = !warnings.length;
   $("warnings").replaceChildren(...warnings.map(({ text, satellites }) => {
@@ -1116,8 +1116,9 @@ $("urgent-warnings-close").addEventListener("click", closeUrgentWarnings);
 $("warnings").addEventListener("beforetoggle", ({ newState }) => {
   if (newState !== "open") return;
   const { right, top, bottom } = $("open-warnings").getBoundingClientRect(), isLow = top > innerHeight / 2; // on a phone it opens upwards
+  const besideCount = Math.max(right, $("warning-count").getBoundingClientRect().right) + 8;
   Object.assign($("warnings").style, {
-    left: `${right + 8}px`, top: isLow ? "auto" : `${top}px`, bottom: isLow ? `${innerHeight - bottom}px` : "auto",
+    left: `${besideCount}px`, top: isLow ? "auto" : `${top}px`, bottom: isLow ? `${innerHeight - bottom}px` : "auto",
     maxHeight: `${(isLow ? bottom : innerHeight - top) - 16}px`,
   });
 });
