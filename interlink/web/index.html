@@ -13,7 +13,7 @@
 <main id="stage" aria-label="3D view of the Earth, the satellites and the pins">
   <div id="labels" aria-hidden="true"></div>
   <div id="messages">
-    <div id="date-warning" class="message" hidden><p id="date-warning-text" role="status"></p><button type="button" id="date-warning-close" class="remove" title="Close" aria-label="Close this message">×</button></div>
+    <div id="urgent-warnings" class="message" hidden><div id="urgent-warnings-text" role="status"></div><button type="button" id="urgent-warnings-close" class="remove" title="Close" aria-label="Close this message">×</button></div>
     <div id="notice" class="message" hidden><p id="notice-text" role="status"></p><button type="button" id="notice-close" class="remove" title="Close" aria-label="Close this message">×</button></div>
   </div>
   <div id="welcome" class="titled">
@@ -91,7 +91,7 @@
 
 <div id="tabs">
 <button type="button" id="open-guide" title="How it works" aria-label="How it works" aria-expanded="false" aria-controls="guide"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.3v3.9M8 4.7v.1"/></svg></button>
-<button type="button" id="open-warnings" popovertarget="warnings" title="Warnings" aria-label="Warnings about this simulation" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2 14.4 13.4H1.6Z"/><path d="M8 6.6v3.2M8 11.5v.1"/></svg></button>
+<button type="button" id="open-warnings" popovertarget="warnings" title="Warnings" aria-label="Warnings about this simulation" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2 14.4 13.4H1.6Z"/><path d="M8 6.6v3.2M8 11.5v.1"/></svg><span id="warning-count"></span></button>
 </div>
 <div id="warnings" popover role="dialog" aria-label="Warnings"></div>
 

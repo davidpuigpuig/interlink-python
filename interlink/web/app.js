@@ -34,6 +34,7 @@ const FOLLOW_SECONDS = 1; // zoomed in, the time bar follows the time. If it wou
 const STALE_MS = 14 * 86400e3;
 const DETAILS_MS = 80; // between two updates of the figures and the links
 const PASSING_MS = 10_000;
+const MANY_LEFT_OUT = 0.05; // of the satellites asked for. Fewer than this do not change the simulation enough to interrupt
 const RULER_HEIGHT = 42; // as in style.css
 
 let allPairsLimit, cable, picker, groupList;
@@ -67,7 +68,9 @@ let opening = null;         // while a shared path or the example loads, somethi
 let progress = "";          // what to say over the globe while the first satellites load
 let isTitled = true;        // the title is over the globe
 const oldCopies = new Map(); // {savedAt, isShipped} of each group that comes from an old copy because CelesTrak fails
-const warnings = new Map(); // what to know about this simulation, by subject. They can be read again after closing them
+let warnings = [];          // what to know about this simulation: {reason, text, satellites, isUrgent}. The satellites are named in its tab
+const closedReasons = new Set(); // of the urgent warnings the user closed. They stay in the tab while the reason lasts
+let chosenEnds = new Set(); // records the user put in From or To, not the ones the page starts with
 let pathToOpen = null;      // what the button over the globe tries again after a failure. Otherwise it opens the example
 let noticeTimer = null;
 
@@ -75,7 +78,7 @@ const scene = createScene();
 
 function createScene() {
   try {
-    return new OrbitScene($("stage"), $("labels"), (index, extend) => (extend ? choosePair(a, index) : choosePair(index, b)));
+    return new OrbitScene($("stage"), $("labels"), (index, extend) => (extend ? pickPair(a, index) : pickPair(index, b)));
   } catch (error) {
     $("welcome-buttons").hidden = true;
     notify("This page draws the globe with WebGL, and this browser cannot start it. Update the browser, or turn on hardware acceleration in its settings.", { isError: true });
@@ -89,8 +92,8 @@ const isPin = (index) => index >= simRecords.length;
 function isShown(index) { return isPin(index) || selected.has(simRecords[index]); }
 const hiddenSatellites = () => simRecords.flatMap((record, i) => (selected.has(record) ? [] : [i]));
 
-const fromSelect = new SatelliteSelect($("sat-a"), $("sat-a-list"), isShown, (index) => choosePair(index, b));
-const toSelect = new SatelliteSelect($("sat-b"), $("sat-b-list"), isShown, (index) => choosePair(a, index));
+const fromSelect = new SatelliteSelect($("sat-a"), $("sat-a-list"), isShown, (index) => pickPair(index, b));
+const toSelect = new SatelliteSelect($("sat-b"), $("sat-b-list"), isShown, (index) => pickPair(a, index));
 
 // ---------- messages and formatting
 
@@ -156,7 +159,7 @@ const view = new TimeView(() => (lastDetail = 0));
 const ruling = { onSeek: seek, onHold: (value) => (isHeld = value), onPath: () => playPath({ pauses: !playing }), getTime: () => time };
 const ruler = new TimeRuler($("ruler"), view, ruling);
 const timelineWindow = new TimelineWindow({
-  isShown: (record) => selected.has(record), onSelect: select, onRemove: removeFromList, onPick: (index) => choosePair(a, index), view, ruling,
+  isShown: (record) => selected.has(record), onSelect: select, onRemove: removeFromList, onPick: (index) => pickPair(a, index), view, ruling,
 });
 
 /** Redraw the list after its records or their ticks changed, and apply them to the simulation on screen. */
@@ -164,7 +167,7 @@ function showList(options) {
   list.show(listed, options);
   groupList.show(!listed.length);
   $("list-tools").hidden = $("expand-list").hidden = !listed.length;
-  if (!listed.length) forgetWarnings();
+  if (!listed.length) showWarnings([]);
   showWelcome();
   applySelection();
 }
@@ -422,9 +425,17 @@ async function openPath(shared) {
     } finally {
       if (isCurrent()) { opening = null; await reveal(); }
     }
-    if (!areBothHere) notify("One end of this path is a satellite that is no longer in CelesTrak. Choose another in From or To.", { isError: true });
-    if (gone) warn("gone", `${gone.toLocaleString("en")} ${gone === 1 ? "satellite" : "satellites"} of this link ${gone === 1 ? "is" : "are"} no longer in CelesTrak, so the path can be different.`);
-    if (areBothHere && gone) notify(warnings.get("gone"));
+    if (!areBothHere) {
+      const leftOut = shared.ends.flatMap(({ number }) => sim.excluded.filter(({ index }) => catalogNumber(satellites[index]) === number));
+      notify(`${leftOut.length ? leftOut.map((each) => `${satellites[each.index].name}, an end of this path, is left out: ${whyLeftOut(each.decayed, 1)}.`).join(" ")
+        : "One end of this path is a satellite that is no longer in CelesTrak."} Choose another in From or To.`, { isError: true });
+    }
+    if (gone.length) {
+      showWarnings([...warnings, {
+        reason: "gone", text: `${countOf(gone.length)} of this link ${gone.length === 1 ? "is" : "are"} no longer in CelesTrak, so the path can be different`,
+        satellites: gone.map((number) => ({ name: `Catalogue number ${number}` })), isUrgent: gone.length > MANY_LEFT_OUT * (satellites.length + gone.length),
+      }]);
+    }
   });
 }
 
@@ -462,7 +473,8 @@ const isOpen = (spans) => spans.some(([from, to]) => from <= time && time <= to)
 /** chooseEnds(records) gives the indices of both ends, or null for the usual ones. Pins come after the records. */
 async function run({ chooseEnds = () => null } = {}) {
   const satellites = listed.filter((record) => selected.has(record));
-  let result, ends, first = 0, second = 1;
+  const lastEnds = { From: simRecords[a], To: simRecords[b] };
+  let result, ends, chosen, first = 0, second = 1;
   const isFirst = progress !== "";
   $("run").textContent = "Calculating";
   try {
@@ -473,7 +485,8 @@ async function run({ chooseEnds = () => null } = {}) {
       $("run").textContent = `Calculating ${Math.round(100 * done)}%`;
       if (isFirst) tellProgress(`${CALCULATING}, ${Math.round(100 * done)}%`);
     });
-    const count = result.satellites.length, excluded = new Set(result.excluded.map(({ index }) => index)), chosen = chooseEnds(satellites.filter((_, i) => !excluded.has(i)));
+    const count = result.satellites.length, excluded = new Set(result.excluded.map(({ index }) => index));
+    chosen = chooseEnds(satellites.filter((_, i) => !excluded.has(i)));
     result = await withPins(result, count);
     if (pins.length) [first, second] = [count, count + 1];
     if (chosen) [first, second] = chosen;
@@ -491,6 +504,8 @@ async function run({ chooseEnds = () => null } = {}) {
   sim = result;
   simRecords = satellites.filter((_, i) => !leftOut.has(i));
   unusable = satellites.filter((_, i) => leftOut.has(i));
+  const lostEnds = Object.entries(lastEnds).filter(([, record]) => chosenEnds.has(record) && unusable.includes(record));
+  chosenEnds = new Set((chosen ?? []).filter((i) => !isPin(i)).map((i) => simRecords[i]));
   takeEnds(first, second, ends);
   time = 0;
   if (modeChanged) showMode();
@@ -506,60 +521,80 @@ async function run({ chooseEnds = () => null } = {}) {
   setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   if (!opening) await reveal(); // a path is looked for first
   if (sim !== result) return;
-  warnings.clear();
-  warnAboutCopies(satellites);
-  warnAboutDate();
-  tellLeftOut(satellites);
+  showWarnings([...copyWarnings(satellites), ...lostEndWarnings(lostEnds, satellites), ...leftOutWarnings(satellites), ...dateWarnings()]);
 }
 
-/** Name the satellites that have no real position in this simulation, and say why. */
-function tellLeftOut(requested) {
-  if (!sim.excluded.length) return;
-  const tell = (isDecayed, one, several) => {
-    const names = sim.excluded.filter(({ decayed }) => decayed === isDecayed).map(({ index }) => requested[index].name);
-    if (!names.length) return "";
-    const text = names.length > 4 ? `${names.slice(0, 3).join(", ")} and ${(names.length - 3).toLocaleString("en")} more` : names.join(", ");
-    return `Left out because ${names.length > 1 ? several : one}: ${text}. `;
-  };
-  const text = tell(true, "it would have come down by this date", "they would have come down by this date")
-    + tell(false, "its position cannot be calculated", "their positions cannot be calculated");
-  warn("leftOut", text.trim());
-  notify(text.trim(), { passing: true, detail: sim.excluded.map(({ reason }) => reason).join("\n") });
+const countOf = (count) => `${count.toLocaleString("en")} ${count === 1 ? "satellite" : "satellites"}`;
+const whyLeftOut = (isDecayed, count) => (isDecayed ? `${count === 1 ? "it" : "they"} would have come down by this date`
+  : `${count === 1 ? "its position" : "their positions"} cannot be calculated`);
+
+/** The satellites that have no real position in this simulation, by the reason. They are urgent if they are many. */
+function leftOutWarnings(requested) {
+  const isUrgent = sim.excluded.length > MANY_LEFT_OUT * requested.length;
+  return [true, false].flatMap((isDecayed) => {
+    const satellites = sim.excluded.filter(({ decayed }) => decayed === isDecayed).map(({ index }) => requested[index]);
+    if (!satellites.length) return [];
+    return { reason: isDecayed ? "decayed" : "no position", text: `${countOf(satellites.length)} left out: ${whyLeftOut(isDecayed, satellites.length)}`, satellites, isUrgent };
+  });
 }
 
-/** Say how far the start is from the orbit data, which gets worse by the day. Stays until it is closed. */
-function warnAboutDate() {
+/** The satellites the user had put in From or To and this simulation left out. lostEnds: [["From" or "To", record]]. */
+function lostEndWarnings(lostEnds, requested) {
+  return lostEnds.map(([end, record]) => {
+    const { decayed } = sim.excluded.find(({ index }) => requested[index] === record);
+    return { reason: `end ${catalogNumber(record)}`, text: `${record.name}, which was in ${end}, is left out: ${whyLeftOut(decayed, 1)}`, satellites: [], isUrgent: true };
+  });
+}
+
+/** How far the start is from the orbit data, which gets worse by the day. It is urgent when it affects most satellites. */
+function dateWarnings() {
   const days = sim.stale.map(([, age]) => Math.abs(age)).sort((one, other) => one - other);
-  const old = sim.stale.filter(([, age]) => Math.abs(age) * 86400e3 > STALE_MS), others = old.length - 1;
-  let text = "";
-  if (days.length > simRecords.length / 2) text = `Approximate: orbit data is ${Math.round(days[days.length >> 1])} days from this date.`;
-  else if (old.length) text = `Approximate: the orbit data of ${old[0][0]}${others ? ` and ${others} more` : ""} is over ${STALE_MS / 86400e3} days from this date.`;
-  warn("date", text);
-  $("date-warning-text").textContent = [warnings.get("copies"), text].filter(Boolean).join(" ");
-  $("date-warning").hidden = !$("date-warning-text").textContent;
+  if (days.length > simRecords.length / 2) {
+    return [{ reason: "date", text: `Approximate: orbit data is ${Math.round(days[days.length >> 1])} days from this date`, satellites: [], isUrgent: true }];
+  }
+  const satellites = sim.stale.filter(([, age]) => Math.abs(age) * 86400e3 > STALE_MS).map(([name]) => ({ name }));
+  if (!satellites.length) return [];
+  return [{ reason: "old data", text: `${countOf(satellites.length)} approximate: ${satellites.length === 1 ? "its" : "their"} orbit data is over ${STALE_MS / 86400e3} days from this date`, satellites, isUrgent: false }];
 }
 
-/** Say which groups come from an old copy, the visitor's own or the one that comes with the page, and how old it is. */
-function warnAboutCopies(satellites) {
+/** Which groups come from an old copy, the visitor's own or the one that comes with the page, and how old it is. */
+function copyWarnings(satellites) {
   const used = new Set(satellites), old = [...oldCopies].filter(([id]) => groupRecords.get(id).some((record) => used.has(record)));
+  if (!old.length) return [];
   const age = (savedAt) => { const hours = Math.max(1, Math.round((Date.now() - savedAt) / 3600e3)); return hours < 48 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : `${Math.round(hours / 24)} days`; };
   const list = (wanted) => old.filter(([, { isShipped }]) => isShipped === wanted).map(([id, { savedAt }]) => `${groupNames[id]}, ${age(savedAt)} ago`).join("; ");
   const own = list(false), shipped = list(true);
-  if (old.length) warn("copies", `CelesTrak is not answering, so ${[own && `the orbits are the last ones saved here: ${own}`, shipped && `the page uses its own copy of the orbits: ${shipped}`].filter(Boolean).join(". Also, ")}.`);
+  const text = `CelesTrak is not answering, so ${[own && `the orbits are the last ones saved here: ${own}`, shipped && `the page uses its own copy of the orbits: ${shipped}`].filter(Boolean).join(". Also, ")}`;
+  return [{ reason: `copies of ${old.map(([id]) => id).sort()}`, text, satellites: [], isUrgent: true }];
 }
 
-/** Without satellites there is nothing left to warn about. */
-function forgetWarnings() {
-  for (const subject of [...warnings.keys()]) warn(subject, "");
-  $("date-warning").hidden = true;
+/** Put the warnings about this simulation in their tab, with how many satellites they name. The urgent ones also show over the globe until closed. */
+function showWarnings(found) {
+  warnings = found;
+  for (const reason of closedReasons) if (!warnings.some((each) => each.reason === reason)) closedReasons.delete(reason);
+  const urgent = warnings.filter(({ reason, isUrgent }) => isUrgent && !closedReasons.has(reason));
+  $("urgent-warnings-text").replaceChildren(...urgent.map(({ text }) => element("p", `${text}.`)));
+  $("urgent-warnings").hidden = !urgent.length;
+  const count = warnings.reduce((sum, { satellites }) => sum + satellites.length, 0);
+  $("warning-count").textContent = count ? count.toLocaleString("en") : "";
+  $("open-warnings").setAttribute("aria-label", `Warnings about this simulation${count ? `: ${countOf(count)}` : ""}`);
+  $("open-warnings").hidden = !warnings.length;
+  $("warnings").replaceChildren(...warnings.map(({ text, satellites }) => {
+    const section = document.createElement("section");
+    section.append(element("p", `${text}${satellites.length ? ":" : "."}`));
+    if (satellites.length) {
+      const names = document.createElement("ul");
+      new GrowingList(names, ({ name }) => element("li", name)).show(satellites);
+      section.append(names);
+    }
+    return section;
+  }));
+  if (!warnings.length) $("warnings").hidePopover();
 }
 
-/** Keep a warning about this simulation, to read it again from its tab. Without a text there is none. */
-function warn(subject, text) {
-  if (text) warnings.set(subject, text); else warnings.delete(subject);
-  $("open-warnings").hidden = !warnings.size;
-  $("warnings").replaceChildren(...[...warnings.values()].map((each) => element("p", each)));
-  if (!warnings.size) $("warnings").hidePopover();
+function closeUrgentWarnings() {
+  for (const { reason, isUrgent } of warnings) if (isUrgent) closedReasons.add(reason);
+  $("urgent-warnings").hidden = true;
 }
 
 /** Windows from i to each satellite and pin: already in a normal simulation, calculated on request in a large one. */
@@ -627,6 +662,13 @@ function showMode() {
   $("all-links").textContent = `All in sight${large ? ` (up to ${allPairsLimit})` : ""}`;
   $("csv-all").textContent = `All pairs, every step${large ? ` (up to ${allPairsLimit} satellites)` : ""}`;
   $("link-mode").value = large ? "from" : "all";
+}
+
+/** The user chooses the pair, so it matters if a later simulation leaves out the satellite just put in it. */
+function pickPair(i, j) {
+  if (i !== a && !isPin(i)) chosenEnds.add(simRecords[i]);
+  if (j !== b && !isPin(j)) chosenEnds.add(simRecords[j]);
+  return choosePair(i, j);
 }
 
 async function choosePair(i, j) {
@@ -1070,10 +1112,14 @@ function toggleRecording() {
 
 setUpGuide();
 setUpPanel();
-$("date-warning-close").addEventListener("click", () => ($("date-warning").hidden = true));
+$("urgent-warnings-close").addEventListener("click", closeUrgentWarnings);
 $("warnings").addEventListener("beforetoggle", ({ newState }) => {
-  const { right, top } = $("open-warnings").getBoundingClientRect();
-  if (newState === "open") Object.assign($("warnings").style, { left: `${right + 8}px`, top: `${top}px` });
+  if (newState !== "open") return;
+  const { right, top, bottom } = $("open-warnings").getBoundingClientRect(), isLow = top > innerHeight / 2; // on a phone it opens upwards
+  Object.assign($("warnings").style, {
+    left: `${right + 8}px`, top: isLow ? "auto" : `${top}px`, bottom: isLow ? `${innerHeight - bottom}px` : "auto",
+    maxHeight: `${(isLow ? bottom : innerHeight - top) - 16}px`,
+  });
 });
 $("notice-close").addEventListener("click", () => notify(""));
 [chosenSpeed] = $("speed").selectedOptions;
@@ -1128,7 +1174,7 @@ $("gantt").addEventListener("click", (event) => {
   const { row, progress } = rowsHit($("gantt"), event, { scroll: $("rows").scrollTop });
   const other = rowSatellites[row];
   if (progress !== null) seek(view.from + progress * view.span);
-  if (other !== undefined && other !== b) choosePair(a, other);
+  if (other !== undefined && other !== b) pickPair(a, other);
 });
 document.addEventListener("keydown", (event) => {
   if (!sim || event.target.closest("input, select, textarea, button, dialog")) return;

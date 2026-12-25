@@ -90,13 +90,13 @@ export function readShareText(text, groups) {
 
 const numberFrom = (text) => (/^-?\d+(\.\d+)?$/.test(text ?? "") ? Number(text) : NaN);
 
-/** The records those parts stand for, without repeats, and how many of the ones chosen by number are gone. loaded: Map from group id to its records. */
+/** The records those parts stand for, without repeats, and the catalogue numbers of the chosen ones that are gone. loaded: Map from group id to its records. */
 export function satellitesOf(parts, loaded) {
   const found = new Map();
-  let gone = 0;
+  const gone = [];
   for (const { group, only, except } of parts) {
     const records = loaded.get(group).filter((record) => (only ? only.has(catalogNumber(record)) : !except?.has(catalogNumber(record))));
-    if (only) gone += only.size - new Set(records.map(catalogNumber)).size;
+    if (only) { const kept = new Set(records.map(catalogNumber)); gone.push(...[...only].filter((number) => !kept.has(number))); }
     for (const record of records) found.set(recordKey(record), record);
   }
   return { satellites: [...found.values()], gone };

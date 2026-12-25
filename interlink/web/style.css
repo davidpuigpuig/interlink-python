@@ -152,7 +152,7 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #labels span { position: absolute; left: 0; top: 0; font-size: 12px; font-weight: 600; white-space: nowrap; text-shadow: 0 0 4px var(--space), 0 0 4px var(--space); pointer-events: none; will-change: transform; }
 #messages { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(520px, 90vw); display: grid; justify-items: center; gap: 8px; z-index: 3; pointer-events: none; }
 @media (min-width: 1001px) { #messages { left: 323px; right: 320px; width: auto; max-width: none; transform: none; } } /* between the panels */
-.message { pointer-events: auto; max-width: 520px; display: flex; align-items: flex-start; gap: 6px; padding: 9px 8px 9px 14px; border-radius: 6px; background: #5a3c00; color: #ffeec2; } #date-warning { background: var(--route); color: #2a1e00; }
+.message { pointer-events: auto; max-width: 520px; display: flex; align-items: flex-start; gap: 6px; padding: 9px 8px 9px 14px; border-radius: 6px; background: #5a3c00; color: #ffeec2; } #urgent-warnings { background: var(--route); color: #2a1e00; } #urgent-warnings p + p { margin-top: 6px; }
 #notice.error { background: #6b1522; color: #ffe1e4; } .message .remove { color: inherit; padding: 3px 7px; } .message .remove:hover { background: #ffffff24; }
 #welcome { position: absolute; left: calc(50% + 140px); bottom: 6%; width: min(100% - 340px, 1000px); transform: translateX(-50%); text-align: center; z-index: 1; pointer-events: none; transition: opacity .6s, translate .9s, visibility .6s; }
 #welcome button { pointer-events: auto; } #welcome.titled { top: 9%; bottom: auto; } #welcome.gone { opacity: 0; visibility: hidden; translate: 0 -40px; }
@@ -189,10 +189,11 @@ dialog::backdrop { background: #03071499; }
 #big-names label { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 4px; border-radius: 5px; color: var(--text); cursor: pointer; } #big-names label:hover { background: var(--field); }
 #big-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #big-names span:last-child { flex: none; margin-left: auto; color: var(--muted); font-size: 12px; } #big-names label:has(input:not(:checked)) { color: var(--muted); }
 /* The guide covers the 3D view and leaves the panels in sight. Its tab sticks out of the left panel, beside the title. */
-#tabs { grid-area: stage; place-self: start; z-index: 1; display: grid; gap: 6px; margin: 12px 0 0 -10px; }
+#tabs { grid-area: stage; place-self: start; z-index: 1; display: grid; justify-items: start; gap: 6px; margin: 12px 0 0 -10px; }
 #tabs button { padding: 7px 8px 7px 7px; line-height: 0; border-radius: 0 8px 8px 0; background: var(--rule); }
-#open-warnings { color: var(--route); }
-#warnings { position: fixed; inset: auto; width: max-content; max-width: min(340px, 76vw); margin: 0; padding: 12px 14px; border: 0; border-radius: 8px; background: var(--solid-panel); color: var(--text); font-size: 13px; line-height: 1.45; box-shadow: 0 6px 24px #0008; } #warnings p + p { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); }
+#open-warnings { color: var(--route); } #open-warnings:not([hidden]) { display: flex; align-items: center; } #warning-count:not(:empty) { margin: 0 2px 0 6px; font-size: 12px; font-weight: 600; line-height: 1; }
+#warnings { position: fixed; inset: auto; width: max-content; max-width: min(340px, 76vw); margin: 0; padding: 12px 14px; border: 0; border-radius: 8px; background: var(--solid-panel); color: var(--text); font-size: 13px; line-height: 1.45; box-shadow: 0 6px 24px #0008; } #warnings section + section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); }
+#warnings, #warnings ul { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #warnings ul { max-height: 200px; color: var(--muted); }
 #tabs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #guide { grid-area: stage; z-index: 2; position: relative; padding: 0; overflow: hidden; background: var(--solid-panel); container-type: inline-size; } body:has(#inspector[hidden]) #guide { grid-column-end: -1; }
 #guide-body { flex: 1; min-height: 0; display: flex; }
