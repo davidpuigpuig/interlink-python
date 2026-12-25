@@ -627,7 +627,6 @@ function showMode() {
   $("all-links").textContent = `All in sight${large ? ` (up to ${allPairsLimit})` : ""}`;
   $("csv-all").textContent = `All pairs, every step${large ? ` (up to ${allPairsLimit} satellites)` : ""}`;
   $("link-mode").value = large ? "from" : "all";
-  $("csv").textContent = large ? "Windows from the first" : "All windows";
 }
 
 async function choosePair(i, j) {
@@ -659,8 +658,11 @@ function showPair() {
   toSelect.value = b;
   chooseRows();
   const spans = sight[b], withPin = isPin(a) || isPin(b);
-  const labels = pair ? ["Distance", withPin ? "Elevation" : "Clearance", "In sight"] : ["Over the ground", "From sees", "To sees"];
+  const labels = pair ? ["Distance", withPin ? "Elevation" : "Clearance", "In sight"] : ["Over the ground", ...[a, b].map((i) => `${nameOf(i)} sees`)];
   ["distance", "quality", "share"].forEach((id, n) => ($(`${id}-label`).textContent = labels[n]));
+  $("from-links").textContent = `From ${nameOf(a)}`;
+  $("csv").textContent = isLarge() ? `Windows from ${nameOf(a)}` : "All windows";
+  $("facts").classList.toggle("rows", !pair);
   $("chart").hidden = $("csv-pair").hidden = !pair;
   if (pair) $("share").textContent = `${((100 * timeInSight(spans)) / sim.duration).toFixed(1)}%`;
   else $("distance").textContent = km(overGround(sim.satellites[a].pin, sim.satellites[b].pin));
@@ -963,7 +965,7 @@ function showStatus(at) {
   $("status").className = !pair ? "" : open ? "open" : "blocked";
   if (!pair) {
     $("status").textContent = "Ground to ground";
-    [$("quality").textContent, $("share").textContent] = [inSight, farInSight].map((seen) => seen.length.toLocaleString("en"));
+    [$("quality").textContent, $("share").textContent] = [inSight, farInSight].map(({ length }) => `${length.toLocaleString("en")} satellite${length === 1 ? "" : "s"}`);
     return;
   }
   $("distance").textContent = km(pair.distance[at]);
