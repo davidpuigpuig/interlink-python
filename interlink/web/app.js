@@ -281,9 +281,9 @@ function addToList(records) {
 /** What to say over the globe during the next run: nothing when it already has satellites, or if it cannot run. */
 const nextProgress = () => (selected.size >= 2 && shownCount < 2 ? CALCULATING : "");
 
-function runIfPossible() {
+function runIfPossible(options) {
   if (selected.size < 2) notify("Select at least two satellites to run a simulation.", { passing: true });
-  else attempt($("run"), () => run());
+  else attempt($("run"), () => run(options));
 }
 
 // ---------- files
@@ -322,7 +322,7 @@ function openSimulation(text) {
   progress = nextProgress();
   changePins(setup.pins);
   showList();
-  runIfPossible();
+  runIfPossible({ chooseEnds: () => [-1, -1] });
 }
 
 // ---------- the example and shared links
@@ -412,7 +412,8 @@ async function openPath(shared) {
         chooseEnds: (records) => {
           const ends = shared.ends.map(({ pin, number }) => (number === undefined ? records.length + pin : records.findIndex((record) => catalogNumber(record) === number)));
           areBothHere = !ends.includes(-1);
-          return areBothHere ? ends : null;
+          chosenEnds = new Set(ends.map((i) => records[i]));
+          return ends;
         },
       });
       if (!isCurrent()) return;
@@ -470,11 +471,30 @@ const isLarge = () => sim.windows === null;
 const timeInSight = (spans) => spans.reduce((sum, [from, to]) => sum + to - from, 0);
 const isOpen = (spans) => spans.some(([from, to]) => from <= time && time <= to);
 
-/** chooseEnds(records) gives the indices of both ends, or null for the usual ones. Pins come after the records. */
-async function run({ chooseEnds = () => null } = {}) {
+/** The ends on screen, by their index among these records and the pins after them, or -1 for one that is not there. A first list has none. */
+function currentEnds(records) {
+  return [a, b].map((i) => {
+    if (!sim || progress) return -1;
+    if (!isPin(i)) return records.indexOf(simRecords[i]);
+    const pin = pins.indexOf(sim.satellites[i].pin);
+    return pin < 0 ? -1 : records.length + pin;
+  });
+}
+
+/** Both ends of a new simulation, with another in the place of each -1. Pins come first, or one in sight of the other end. */
+async function completeEnds(simulation, count, [first, second]) {
+  if (first >= 0 && second >= 0) return [first, second];
+  const usual = pins.length ? count : 0, areBothMissing = first < 0 && second < 0;
+  if (areBothMissing && (pins.length > 1 || !pins.length && simulation.windows !== null)) return [usual, usual + 1];
+  const known = areBothMissing ? usual : Math.max(first, second), spans = await loadSight(simulation, known);
+  const other = Math.max(known === 0 ? 1 : 0, spans.findIndex(([window]) => window?.[0] === 0));
+  return second >= 0 ? [other, known] : [known, other];
+}
+
+/** chooseEnds(records) gives the indices of both ends, or -1 for one to be filled in. Pins come after the records. */
+async function run({ chooseEnds = currentEnds } = {}) {
   const satellites = listed.filter((record) => selected.has(record));
-  const lastEnds = { From: simRecords[a], To: simRecords[b] };
-  let result, ends, chosen, first = 0, second = 1;
+  let result, ends, lastEnds, first, second;
   const isFirst = progress !== "";
   $("run").textContent = "Calculating";
   try {
@@ -486,14 +506,10 @@ async function run({ chooseEnds = () => null } = {}) {
       if (isFirst) tellProgress(`${CALCULATING}, ${Math.round(100 * done)}%`);
     });
     const count = result.satellites.length, excluded = new Set(result.excluded.map(({ index }) => index));
-    chosen = chooseEnds(satellites.filter((_, i) => !excluded.has(i)));
+    lastEnds = { From: simRecords[a], To: simRecords[b] };
+    const wanted = chooseEnds(satellites.filter((_, i) => !excluded.has(i)));
     result = await withPins(result, count);
-    if (pins.length) [first, second] = [count, count + 1];
-    if (chosen) [first, second] = chosen;
-    else if (pins.length === 1 || result.windows === null && !pins.length) { // start with one in sight
-      const spans = await loadSight(result, first);
-      second = Math.max(first === 0 ? 1 : 0, spans.findIndex(([window]) => window?.[0] === 0));
-    }
+    [first, second] = await completeEnds(result, count, wanted);
     ends = await loadEnds(result, first, second);
   } finally {
     $("run").textContent = "Run simulation";
@@ -505,7 +521,7 @@ async function run({ chooseEnds = () => null } = {}) {
   simRecords = satellites.filter((_, i) => !leftOut.has(i));
   unusable = satellites.filter((_, i) => leftOut.has(i));
   const lostEnds = Object.entries(lastEnds).filter(([, record]) => chosenEnds.has(record) && unusable.includes(record));
-  chosenEnds = new Set((chosen ?? []).filter((i) => !isPin(i)).map((i) => simRecords[i]));
+  chosenEnds = new Set([first, second].map((i) => simRecords[i]).filter((record) => chosenEnds.has(record)));
   takeEnds(first, second, ends);
   time = 0;
   if (modeChanged) showMode();
