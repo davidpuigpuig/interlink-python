@@ -130,7 +130,10 @@ void main() {
   #include <colorspace_fragment>
 }`;
 const HOME = new THREE.Vector3(2.6, 1.7, 3.2); // where the camera starts
-const LOW_ZOOM = 1.55, LOW_SHIFT = 0.46; // under the title: how much larger, and how far down as a share of the height
+// Under the title: how much larger, and its centre as a share of the height. It keeps a gap below the buttons, also a share of the
+// height. Without room for that it gets smaller, and from the smallest size on it goes lower.
+const LOW_ZOOM = 1.55, SMALLEST_LOW_ZOOM = 1.24, LOW_CENTRE = 0.96, TITLE_GAP = 0.08, SMALLEST_TITLE_GAP_PX = 40;
+const TITLE_EASE_MS = 150;
 const FILL = 1.3; // with fits, the height of the view at a zoom of 1 over the free space: the satellites nearly touch its sides
 const STAGES = { // low: the Earth is a horizon under the title. open: the panels are there, and what is simulated is drawn
   title: { low: 1, open: 0 }, plain: { low: 0, open: 0 }, simulation: { low: 0, open: 1 },
@@ -170,6 +173,7 @@ export class OrbitScene {
     this.stations = [];
     this.#listenForPicks();
     this.insets = { left: 0, right: 0, bottom: 0, fits: false };
+    this.titleBottom = this.titleBottomNow = 0; // in pixels, with the buttons
     this.stage = STAGES.title;
     this.now = { ...this.stage }; // between two stages during a glide
     this.glide = null;
@@ -182,6 +186,20 @@ export class OrbitScene {
   setInsets(insets) {
     const isClosing = !this.stage.open && !insets.right && !insets.bottom; // the view leaves those panels little by little
     this.insets = isClosing ? { ...insets, right: this.insets.right, bottom: this.insets.bottom } : insets;
+    this.#place();
+  }
+
+  /** Where the title and its buttons end, in pixels from the top. The Earth stays below. With isSmooth it moves there little by little. */
+  setTitleBottom(bottom, { isSmooth }) {
+    this.titleBottom = bottom;
+    if (isSmooth && !matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    this.titleBottomNow = bottom;
+    this.#place();
+  }
+
+  #followTitle(elapsed) {
+    const left = this.titleBottom - this.titleBottomNow;
+    this.titleBottomNow = Math.abs(left) < 0.5 ? this.titleBottom : this.titleBottomNow + left * (1 - Math.exp(-elapsed / TITLE_EASE_MS));
     this.#place();
   }
 
@@ -334,8 +352,13 @@ export class OrbitScene {
   /** Put the centre of the Earth where the panels leave room, or low under the title. */
   #place() {
     const { clientWidth: width, clientHeight: height } = this.container, { left, right, bottom, fits } = this.insets, { low, open } = this.now;
-    this.camera.zoom = LOW_ZOOM ** low * (fits ? FILL * Math.min(width, height - bottom * open) / height : 1);
-    this.camera.setViewOffset(width, height, (right * open - left) / 2, (bottom * open) / 2 - LOW_SHIFT * height * low, width, height); // also updates the projection
+    const zoom = fits ? FILL * Math.min(width, height - bottom * open) / height : 1;
+    const radius = (zoom * height) / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / Math.sqrt(HOME.lengthSq() - 1); // of the Earth, in pixels, seen from HOME
+    const top = this.titleBottomNow + Math.max(TITLE_GAP * height, SMALLEST_TITLE_GAP_PX);
+    const lowZoom = THREE.MathUtils.clamp((LOW_CENTRE * height - top) / radius, SMALLEST_LOW_ZOOM, LOW_ZOOM);
+    const lowCentre = Math.max(LOW_CENTRE * height, top + lowZoom * radius);
+    this.camera.zoom = lowZoom ** low * zoom;
+    this.camera.setViewOffset(width, height, (right * open - left) / 2, (bottom * open) / 2 - (lowCentre - height / 2) * low, width, height); // also updates the projection
     this.reveal.value = open;
   }
 
@@ -487,6 +510,7 @@ export class OrbitScene {
     const now = performance.now(), elapsed = Math.min(now - (this.drawnAt ?? now), LONGEST_FRAME_MS);
     this.drawnAt = now;
     this.controls.update();
+    if (this.titleBottomNow !== this.titleBottom) this.#followTitle(elapsed);
     if (this.glide) this.#moveGlide(elapsed);
     if (this.simulation) {
       const { earth, duration } = this.simulation;

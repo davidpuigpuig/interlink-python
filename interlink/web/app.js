@@ -960,6 +960,12 @@ function fitScene() {
   } else scene.setInsets({ left: covered("setup", "offsetWidth"), right: covered("inspector", "offsetWidth"), bottom: covered("timeline", "offsetHeight"), fits: false });
 }
 
+/** Keep the globe below the title and its buttons. While something loads it stays where it was, since the buttons are back after a failure. */
+function clearTitle({ isSmooth }) {
+  const welcome = $("welcome");
+  if (isTitled && !progress) scene.setTitleBottom(welcome.offsetTop + welcome.offsetHeight, { isSmooth });
+}
+
 // ---------- time
 
 function seek(seconds) {
@@ -1144,7 +1150,9 @@ $("slow-motion").value = SLOW_MOTION;
 $("rows").style.setProperty("--names", `${LABEL_WIDTH}px`);
 $("rows").style.setProperty("--edge", `${EDGE}px`);
 new ResizeObserver(fitScene).observe($("timeline"));
-addEventListener("resize", fitScene);
+new ResizeObserver(() => clearTitle({ isSmooth: true })).observe($("welcome"));
+addEventListener("resize", () => { fitScene(); clearTitle({ isSmooth: false }); });
+clearTitle({ isSmooth: false });
 const openPicker = () => picker.open(new Set(listed.map(recordKey)));
 $("add").addEventListener("click", openPicker);
 $("welcome-add").addEventListener("click", () => (isNarrow() ? openPanel(true) : openPicker()));
