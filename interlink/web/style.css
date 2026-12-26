@@ -240,7 +240,7 @@ dialog::backdrop { background: #03071499; }
   /* The globe fills the first screen, between the bar and the timeline. The top of the right panel shows below them. */
   body { --bar: 56px; --peek: 36px; display: grid; grid: "timeline" minmax(calc(100svh - var(--peek)), auto) "inspector" auto / minmax(0, 1fr); gap: 0; height: auto; padding: 0; overflow: visible; }
   #stage { position: absolute; inset: var(--bar) 0 auto; height: calc(100svh - var(--bar)); }
-  #timeline { align-self: end; margin: calc(var(--bar) + 200px) 10px 10px; } #inspector { margin: 0 10px 10px; } #code { grid-area: timeline; z-index: 1; margin-bottom: 0; }
+  #timeline { align-self: end; margin: calc(var(--bar) + 200px) 10px 10px; } #inspector { margin: 0 10px 10px; } #code { grid-area: timeline; z-index: 1; margin-bottom: calc(20px - var(--peek)); } /* level with the info icon */
   #messages { position: fixed; top: calc(var(--bar) + 10px); z-index: 7; }
   #open-panel { position: fixed; inset: 0 0 auto; z-index: 6; height: var(--bar); display: flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 0; background: var(--solid-panel); color: var(--muted); font-size: 13px; font-weight: 400; text-align: left; }
   #open-panel:hover { filter: none; } #open-panel strong { display: block; color: var(--text); font-size: 20px; font-weight: 750; line-height: 1.1; } #open-panel b { color: var(--text); font-weight: 650; }
