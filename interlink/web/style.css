@@ -203,8 +203,10 @@ dialog::backdrop { background: #03071499; }
 #guide-index { flex: none; width: 200px; padding: 20px 12px; background: #0a1228; overflow-y: auto; } #guide :is(h2, h3) { margin: 0; font-size: 22px; line-height: 34px; font-weight: 700; font-stretch: 112%; } #guide h2 { padding-left: 10px; white-space: nowrap; }
 #guide nav { display: grid; gap: 2px; margin-top: 18px; } #guide nav button { background: none; color: var(--muted); font-weight: 500; text-align: left; padding: 8px 10px; }
 #guide nav button:hover { color: var(--text); } #guide nav button[aria-pressed=true] { background: var(--field); color: var(--text); font-weight: 650; }
-#guide-page { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 20px 0 0 32px; } #guide h3 { padding-right: 190px; } #guide-close { position: absolute; top: 20px; right: 20px; }
-#guide-text { flex: 1; min-height: 0; overflow-y: auto; margin-top: 14px; padding: 0 32px 24px 0; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; font-size: 16px; line-height: 1.55; }
+/* The topics sit side by side, and only one fits. A narrow screen lets a finger pull the next one in. */
+#guide-pages { flex: 1; min-width: 0; min-height: 0; display: flex; overflow: hidden; scroll-snap-type: x mandatory; }
+#guide-pages > section { flex: 0 0 100%; min-width: 0; gap: 0; padding: 20px 0 0 32px; scroll-snap-align: start; scroll-snap-stop: always; } #guide h3 { padding-right: 190px; } #guide-close { position: absolute; top: 20px; right: 20px; }
+#guide .text { flex: 1; min-height: 0; overflow-y: auto; margin-top: 14px; padding: 0 32px 24px 0; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; font-size: 16px; line-height: 1.55; }
 #guide article { display: flex; flex-direction: column; gap: 16px; max-width: 700px; } #guide article > p { max-width: 66ch; } #guide article > p:first-child { font-size: 18px; line-height: 1.5; }
 #guide article > p:not(:first-child), #guide li { color: #cbd4f2; } #guide strong { color: var(--text); }
 #guide ul { display: grid; gap: 10px; }
@@ -214,7 +216,7 @@ dialog::backdrop { background: #03071499; }
   #guide-body { flex-direction: column; }
   #guide-index { width: auto; padding: 14px 14px 10px; } #guide h2 { padding: 0; }
   #guide nav { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; } #guide nav button { flex: none; }
-  #guide-page { padding: 14px 0 0 14px; min-height: 0; } #guide h3 { padding: 0; } #guide-text { margin-top: 8px; padding: 0 14px 14px 0; font-size: 15px; } #guide article > p:first-child { font-size: 16px; }
+  #guide-pages > section { padding: 14px 0 0 14px; } #guide h3 { padding: 0; } #guide .text { margin-top: 8px; padding: 0 14px 14px 0; font-size: 15px; } #guide article > p:first-child { font-size: 16px; }
   #guide-close { top: 14px; right: 14px; }
 }
 #guide .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } #guide .compare section { gap: 10px; } #guide h4 { margin: 0; font-size: 16px; font-weight: 650; } #guide .compare p { color: #cbd4f2; font-size: 15px; line-height: 1.5; }
@@ -265,7 +267,9 @@ dialog::backdrop { background: #03071499; }
   dialog, #timeline-window { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
   #big-rows { --names: 180px; } #big-names .share { display: none; } #big-names button { gap: 5px; padding-right: 6px; font-size: 13px; } #big-names .to { margin-left: auto; } #big-names label { padding: 0 12px 0 10px; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
-  #guide { position: fixed; inset: var(--bar) 0 0; border-radius: 0; z-index: 4; } #tabs { position: absolute; top: calc(100svh - var(--covered, 0px) - 12px); left: 0; margin: 0; z-index: 3; transform: translateY(-100%); transition: top .9s .5s; } #tabs button { padding: 12px 13px; }
+  #guide { position: fixed; inset: var(--bar) 0 0; border-radius: 0; z-index: 4; }
+  #guide-pages { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } @media (prefers-reduced-motion: no-preference) { #guide-pages { scroll-behavior: smooth; } }
+  #tabs { position: absolute; top: calc(100svh - var(--covered, 0px) - 12px); left: 0; margin: 0; z-index: 3; transform: translateY(-100%); transition: top .9s .5s; } #tabs button { padding: 12px 13px; }
   /* One tab on each edge: the info on the left and the warnings, mirrored, on the right. The globe between them still turns. */
   #tabs { display: flex; width: 100%; pointer-events: none; } #tabs button { pointer-events: auto; }
   #tabs #open-warnings { margin-left: auto; border-radius: 8px 0 0 8px; } #warning-count { left: auto; right: calc(100% - 10px); } #warnings { max-width: min(340px, calc(100vw - 110px)); } /* clear of both tabs */

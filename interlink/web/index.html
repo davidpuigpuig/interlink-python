@@ -111,10 +111,10 @@
         <button type="button" data-topic="cable">Space or cable</button>
       </nav>
     </div>
-    <div id="guide-page">
-      <h3 id="guide-topic"></h3>
-      <div id="guide-text">
-        <article id="guide-select">
+    <div id="guide-pages">
+      <section id="guide-select">
+        <h3></h3>
+        <div class="text"><article>
           <p>The quickest way to start is the example over the globe: a message from Barcelona to Tokyo through Starlink.</p>
           <p>Your list is in the Satellites panel. While it is empty, one click on a group brings in all its satellites from CelesTrak, a public catalogue. <strong>Add satellites</strong> lets you choose which ones, or paste your own orbits. If CelesTrak is not answering, the last orbits saved on an earlier visit are used, or the web site's own copy if there are none, and a warning says how old they are. The yellow triangle beside the globe keeps the warnings about your simulation.</p>
           <ul>
@@ -128,8 +128,11 @@
             <li><strong>Links</strong> cannot draw every pair in sight, only this pair or those of the first.</li>
             <li>The CSV of windows has those of the first, and there is no CSV with all the pairs.</li>
           </ul>
-        </article>
-        <article id="guide-sight">
+        </article></div>
+      </section>
+      <section id="guide-sight">
+        <h3></h3>
+        <div class="text"><article>
           <p>The question is always the same: does the straight line between two points hit the Earth? Radio and laser links need that line to be clear.</p>
           <div class="compare">
             <section>
@@ -191,8 +194,11 @@
           </div>
           <p>With no margin and a minimum elevation of 0, both are the same test: a line from the ground clears the Earth exactly when the satellite is above the horizon. The margin and the minimum elevation play the same part. They keep links away from the thick air near the ground and, for a pin, from buildings and mountains.</p>
           <p>Satellites never stop moving, so a link that is blocked now may open a few minutes later.</p>
-        </article>
-        <article id="guide-ground">
+        </article></div>
+      </section>
+      <section id="guide-ground">
+        <h3></h3>
+        <div class="text"><article>
           <p>A pin is a place on the ground that sends or receives messages. Press <strong>Add a pin</strong> in the Ground panel, then click on the globe or type the name of a city. Click on its name to change it.</p>
           <ul>
             <li>The first pin goes to <strong>From</strong> and the second to <strong>To</strong>. Either end of a path can be a pin or a satellite.</li>
@@ -200,8 +206,11 @@
             <li>You can add, rename and remove pins without running the simulation again.</li>
           </ul>
           <p><strong>Min elevation</strong> is how high above the horizon a satellite must be to link with a pin: 0 is the horizon and 90 is straight up. A higher number leaves fewer satellites in view, for less time. It starts at 10 degrees. Starlink dishes had a limit of 25 until 2026, when lower angles were <a href="https://driveteslacanada.ca/news/spacex-approval-connect-starlink-satellites-closer-horizon/" target="_blank" rel="noopener">approved for its lower satellites</a>.</p>
-        </article>
-        <article id="guide-window">
+        </article></div>
+      </section>
+      <section id="guide-window">
+        <h3></h3>
+        <div class="text"><article>
           <p>A visibility window is a stretch of time in which two satellites see each other without a break. It opens when the line between them clears the Earth, and closes when the Earth gets in the way again.</p>
           <svg viewBox="0 0 420 190" role="img" aria-label="A line of sight that comes and goes over time, and below it the bar of the timeline, green while the two satellites see each other.">
             <line class="axis" x1="30" y1="62" x2="390" y2="62"/>
@@ -226,8 +235,11 @@
           </svg>
           <p>In the timeline, each green block is one window. <strong>In sight</strong> is the share of the whole simulation that the windows add up to.</p>
           <p>Scroll over the time bar to zoom in, from days to milliseconds, or pinch it on a touch screen. Drag the hours to move sideways. <strong>Whole simulation</strong> takes you back, and so does playing on after a path.</p>
-        </article>
-        <article id="guide-margin">
+        </article></div>
+      </section>
+      <section id="guide-margin">
+        <h3></h3>
+        <div class="text"><article>
           <p>The margin is how high above the ground a link must pass to count. Near the ground, air and weather bend and weaken a signal, so a line that only just misses the Earth is not a good link.</p>
           <svg viewBox="0 58 420 177" role="img" aria-label="Two links near the ground. The one that stays above the margin counts as in sight. The one that dips into the margin counts as blocked.">
             <path class="air" d="M0 175.2A745 745 0 0 1 420 175.2V235H0Z"/>
@@ -249,8 +261,11 @@
           </svg>
           <p>With 20 km, a line that passes 15 km above the ground is blocked, and one that passes 25 km above it is in sight. A larger margin gives fewer and shorter windows. With 0, only the Earth itself blocks.</p>
           <p><strong>Clearance</strong> is the height left over above the margin. Below zero, the link is blocked.</p>
-        </article>
-        <article id="guide-time">
+        </article></div>
+      </section>
+      <section id="guide-time">
+        <h3></h3>
+        <div class="text"><article>
           <p><strong>Hours</strong> is how much time you simulate, counted from the start. <strong>Step</strong> is how often each position is calculated, in seconds.</p>
           <svg viewBox="0 0 420 190" role="img" aria-label="A period divided in steps. A long window is found. A window shorter than one step, between two calculated moments, can be missed.">
             <line class="measure" x1="30" y1="28" x2="390" y2="28"/>
@@ -282,8 +297,11 @@
           </svg>
           <p>With 6 hours and a step of 30 s, each satellite gets a position 721 times. A Starlink satellite covers about 230 km in those 30 s.</p>
           <p>A shorter step finds shorter windows, but takes longer to calculate. Six hours is almost four laps of the Earth for Starlink. Satellites that are higher take longer, up to a day for one lap, so give them more hours.</p>
-        </article>
-        <article id="guide-hops">
+        </article></div>
+      </section>
+      <section id="guide-hops">
+        <h3></h3>
+        <div class="text"><article>
           <p>When two satellites cannot see each other, a message can go through others. Each jump is a hop. <strong>Find path</strong> looks for the path that arrives first, starting at the moment shown in the timeline. Click on the time it gives to play the path again.</p>
           <p><strong>Copy a link to this path</strong> saves the satellites, the pins and your settings in a link, to share or to keep. It opens with the orbits and the time of that moment, because old orbits would be wrong, so the path can change. Satellites from your own TLE do not fit in a link: use <strong>Save to a file</strong>.</p>
           <p>That time is one way. A ping goes there and back, so it takes about twice as long, and a real one takes even longer because of routers and wifi.</p>
@@ -310,8 +328,11 @@
           <p>It starts at 1 ms, a processing time <a href="https://arxiv.org/pdf/2208.11225" target="_blank" rel="noopener">quoted in studies of satellite networks</a>. A busy network adds queues, and that same study counts 10 ms in all. To send large amounts of data, use a longer one: the thesis behind this page uses 100 s, which is 100,000 ms.</p>
           <p><strong>Max laser range</strong> is the longest distance a hop can cover. It limits the hops between satellites, not the visibility windows or the links with a pin. Empty means no limit, so only the Earth stops a hop: at about 5,300 km for Starlink, 8,000 km for OneWeb and 83,000 km between geostationary satellites.</p>
           <p>When every satellite is Starlink it starts at 5,400 km, the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for them</a>. For the rest it starts empty. If you set one, satellites far apart in height need a long range: from Starlink to GPS there are at least 19,000 km.</p>
-        </article>
-        <article id="guide-cable">
+        </article></div>
+      </section>
+      <section id="guide-cable">
+        <h3></h3>
+        <div class="text"><article>
           <p>With Starlink and a pin as the destination, <strong>Find path</strong> looks for two paths, one through space and one by cable, and compares when they arrive. Click on either one to play it on the globe, as many times as you like.</p>
           <div class="compare">
             <section>
@@ -365,8 +386,8 @@
           <p>When the message starts at a place with only internet, it is on the cable already and has no reason to go up and come straight down. So <strong>Down to cable</strong> becomes <strong>Cable only</strong>: the whole way by cable, with no satellites.</p>
           <p>Going through space usually wins over long distances, and by more the farther you go. With a dish at the start, both paths have to climb to a satellite first, so between nearby cities they almost tie, or are even the same path. There, a cable all the way with no satellite is faster than either.</p>
           <p><strong>Starlink stations</strong> are the small diamonds on the globe: solid when working, hollow when only planned. Paths use only the working ones. The list is unofficial. SpaceX does not publish one, so <a href="https://huggingface.co/datasets/juliensimon/starlink-ground-stations" target="_blank" rel="noopener">volunteers compile it</a> from licence filings and sightings, and some stations may be missing, closed or slightly out of place. This copy is from June 2026.</p>
-        </article>
-      </div>
+        </article></div>
+      </section>
     </div>
     <button type="button" id="guide-close">Back to the 3D view</button>
   </div>
