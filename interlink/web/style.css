@@ -268,6 +268,7 @@ dialog::backdrop { background: #03071499; }
   #big-rows { --names: 180px; } #big-names .share { display: none; } #big-names button { gap: 5px; padding-right: 6px; font-size: 13px; } #big-names .to { margin-left: auto; } #big-names label { padding: 0 12px 0 10px; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
   #guide { position: fixed; inset: var(--bar) 0 0; border-radius: 0; z-index: 4; }
+  html:has(#guide:not([hidden])) { overflow: hidden; } /* or a finger past the end of the text moves the page behind, which shows below the guide while the browser hides its address bar */
   #guide-pages { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } @media (prefers-reduced-motion: no-preference) { #guide-pages { scroll-behavior: smooth; } }
   #tabs { position: absolute; top: calc(100svh - var(--covered, 0px) - 12px); left: 0; margin: 0; z-index: 3; transform: translateY(-100%); transition: top .9s .5s; } #tabs button { padding: 12px 13px; }
   /* One tab on each edge: the info on the left and the warnings, mirrored, on the right. The globe between them still turns. */
