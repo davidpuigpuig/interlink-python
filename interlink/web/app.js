@@ -727,7 +727,7 @@ function showPair() {
   const spans = sight[b], withPin = isPin(a) || isPin(b);
   const labels = pair ? ["Distance", withPin ? "Elevation" : "Clearance", "In sight"] : ["Over the ground", ...[a, b].map((i) => `${nameOf(i)} sees`)];
   ["distance", "quality", "share"].forEach((id, n) => ($(`${id}-label`).textContent = labels[n]));
-  $("pair-links").textContent = pair ? "This pair" : "None"; // two pins never see each other
+  $("pair-links").textContent = pair ? "This pair" : "No links"; // two pins never see each other
   $("from-links").textContent = pair ? `From ${nameOf(a)}` : "Satellites in sight";
   $("csv").textContent = isLarge() ? `Windows from ${nameOf(a)}` : "All windows";
   $("facts").classList.toggle("rows", !pair);
