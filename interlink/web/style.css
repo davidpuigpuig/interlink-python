@@ -186,8 +186,10 @@ dialog::backdrop { background: #03071499; }
 #big-clock { grid-area: 2 / 1; color: var(--text); font-size: 13px; font-weight: 600; }
 #big-view { position: sticky; top: 42px; display: flex; } #big-bars { flex: 1; min-width: 0; cursor: pointer; }
 #big-names { position: relative; flex: none; width: var(--names); overflow: hidden; }
-#big-names label { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 4px; border-radius: 5px; color: var(--text); cursor: pointer; } #big-names label:hover { background: var(--field); }
-#big-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #big-names span:last-child { flex: none; margin-left: auto; color: var(--muted); font-size: 12px; } #big-names label:has(input:not(:checked)) { color: var(--muted); }
+/* The box shows or hides a satellite, and the rest of the row puts it in To. */
+#big-names div { position: absolute; left: 0; right: 0; display: flex; } #big-names label { flex: none; display: flex; align-items: center; padding: 0 8px 0 4px; cursor: pointer; }
+#big-names button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin-right: 6px; padding: 0 8px 0 6px; background: none; font-weight: 400; text-align: left; } #big-names button:is(:hover, [aria-pressed=true]) { background: var(--field); filter: none; }
+#big-names .name { overflow: hidden; text-overflow: ellipsis; } #big-names .share { margin-left: auto; color: var(--muted); font-size: 12px; } #big-names .to { font-size: 12px; font-weight: 600; } #big-names button:not([aria-pressed=true]) .to { display: none; } #big-names div:has(input:not(:checked)) button { color: var(--muted); }
 /* The guide covers the 3D view and leaves the panels in sight. Its tab sticks out of the left panel, beside the title. */
 #tabs { grid-area: stage; place-self: start; z-index: 1; display: grid; justify-items: start; gap: 6px; margin: 12px 0 0 -10px; }
 #tabs button { padding: 7px 8px 7px 7px; line-height: 0; border-radius: 0 8px 8px 0; background: var(--rule); }
@@ -261,7 +263,7 @@ dialog::backdrop { background: #03071499; }
   #satellites { flex: none; max-height: 260px; } #groups { flex: none; } .panel section.grow { flex: none; }
   #welcome { left: 50%; width: 92%; } #welcome.titled { top: 5svh; } #welcome-title { margin-bottom: 16px; font-size: clamp(26px, 8vw, 54px); } #welcome button { max-width: 100%; font-size: 14px; padding: 8px 16px; white-space: normal; text-wrap: balance; }
   dialog, #timeline-window { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
-  #big-rows { --names: 160px; } #big-names span:last-child { display: none; } #big-clock { font-size: 11px; }
+  #big-rows { --names: 180px; } #big-names .share { display: none; } #big-names button { gap: 5px; padding-right: 6px; font-size: 13px; } #big-names .to { margin-left: auto; } #big-names label { padding: 0 12px 0 10px; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
   #guide { position: fixed; inset: var(--bar) 0 0; border-radius: 0; z-index: 4; } #tabs { position: absolute; top: calc(100svh - var(--covered, 0px) - 12px); left: 0; margin: 0; z-index: 3; transform: translateY(-100%); transition: top .9s .5s; } #tabs button { padding: 12px 13px; }
   /* One tab on each edge: the info on the left and the warnings, mirrored, on the right. The globe between them still turns. */

@@ -159,7 +159,7 @@ const view = new TimeView(() => (lastDetail = 0));
 const ruling = { onSeek: seek, onHold: (value) => (isHeld = value), onPath: () => playPath({ pauses: !playing }), getTime: () => time };
 const ruler = new TimeRuler($("ruler"), view, ruling);
 const timelineWindow = new TimelineWindow({
-  isShown: (record) => selected.has(record), onSelect: select, onRemove: removeFromList, onPick: (index) => pickPair(a, index), view, ruling,
+  isShown: (record) => selected.has(record), onSelect: select, onRemove: removeFromList, onPick: pickRow, view, ruling,
 });
 
 /** Redraw the list after its records or their ticks changed, and apply them to the simulation on screen. */
@@ -690,6 +690,12 @@ function pickPair(i, j) {
   return choosePair(i, j);
 }
 
+/** Put a satellite of the large timeline in To. One that is not ticked gets its tick back, because only those shown can be there. */
+function pickRow({ index, record }) {
+  if (!selected.has(record)) select([record], true);
+  if (index !== b) pickPair(a, index);
+}
+
 async function choosePair(i, j) {
   if (i === j) j = i === a ? b : a;       // picking the other end swaps the pair
   if (i === j) return;
@@ -756,7 +762,7 @@ function wholeTimeline() {
   const kept = new Set(listed);
   const rows = simRecords.flatMap((record, index) => (index === a || !kept.has(record) ? []
     : [{ index, record, name: sim.satellites[index].name, spans: sight[index], seconds: timeInSight(sight[index]) }]));
-  return { first: sim.satellites[a].name, rows: rows.sort((x, y) => y.seconds - x.seconds), duration: sim.duration, startMs: sim.startMs };
+  return { first: sim.satellites[a].name, chosen: b, rows: rows.sort((x, y) => y.seconds - x.seconds), duration: sim.duration, startMs: sim.startMs };
 }
 
 /** Great-circle distance between two pins, km. */
