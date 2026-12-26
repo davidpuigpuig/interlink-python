@@ -1155,6 +1155,7 @@ $("rows").style.setProperty("--edge", `${EDGE}px`);
 new ResizeObserver(fitScene).observe($("timeline"));
 new ResizeObserver(() => clearTitle({ isSmooth: true })).observe($("welcome"));
 addEventListener("resize", () => { fitScene(); clearTitle({ isSmooth: false }); });
+fitScene(); // before the first frame
 clearTitle({ isSmooth: false });
 const openPicker = () => picker.open(new Set(listed.map(recordKey)));
 $("add").addEventListener("click", openPicker);

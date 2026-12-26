@@ -250,8 +250,9 @@ export class OrbitScene {
   }
 
   #addEarth() {
+    const manager = new THREE.LoadingManager(() => (this.isEarthLoaded = true)); // also after a failure, so that the rest is seen
     const load = (url) => {
-      const texture = new THREE.TextureLoader().load(url);
+      const texture = new THREE.TextureLoader(manager).load(url);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
       return texture;
@@ -537,6 +538,7 @@ export class OrbitScene {
     this.camera.lookAt(this.controls.target);
     this.#drawPins(a, b);
     this.renderer.render(this.scene, this.camera);
+    if (this.isEarthLoaded) this.canvas.classList.add("ready"); // it fades in with the Earth already drawn
     this.#drawLabels(a, b, named);
   }
 
