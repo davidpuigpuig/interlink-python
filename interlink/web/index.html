@@ -125,7 +125,7 @@
           </ul>
           <p>You can simulate any number. They all move in the 3D view, the timeline shows what the one in <strong>From</strong> sees, and <strong>Find path</strong> can use them all. With more than 150 there are too many pairs to compare each satellite with every other, so two things change:</p>
           <ul>
-            <li><strong>Links</strong> cannot draw every pair in sight, only this pair or those of the first.</li>
+            <li><strong>Links</strong> cannot draw every pair in sight, only this pair or those of the first. With two pins, it draws the satellites each one sees, or none.</li>
             <li>The CSV of windows has those of the first, and there is no CSV with all the pairs.</li>
           </ul>
         </article></div>
@@ -462,7 +462,7 @@
     </select></label>
     <time id="clock"></time>
     <label class="inline push">Links <select id="link-mode">
-      <option value="pair">This pair</option><option value="from" id="from-links"></option><option value="all" id="all-links" selected>All in sight</option>
+      <option value="pair" id="pair-links">This pair</option><option value="from" id="from-links"></option><option value="all" id="all-links" selected>All in sight</option>
     </select></label>
     <button type="button" id="record" class="quiet">Record video</button>
     <button type="button" id="expand-rows" class="expand" title="Open the large timeline" aria-label="Open the large timeline"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button>
