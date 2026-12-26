@@ -129,7 +129,6 @@ void main() {
   if (gl_FragColor.a < 0.01) discard;
   #include <colorspace_fragment>
 }`;
-const HOME = new THREE.Vector3(2.6, 1.7, 3.2); // where the camera starts
 // Under the title: how much larger, and its centre as a share of the height. It keeps a gap below the buttons, also a share of the
 // height. Without room for that it gets smaller, and from the smallest size on it goes lower.
 const LOW_ZOOM = 1.55, SMALLEST_LOW_ZOOM = 1.24, LOW_CENTRE = 0.96, TITLE_GAP = 0.08, SMALLEST_TITLE_GAP_PX = 40;
@@ -143,6 +142,10 @@ const LONGEST_FRAME_MS = 50; // a frame that takes longer delays a movement inst
 const FOLLOW_PER_S = 3.1, FOLLOW_EASE_MS = 1500; // how fast the view turns to the message, and how long it takes to get to that speed
 const CABLE_POINTS = 48;
 const PIN_HEIGHT = 1.002; // just off the ground, so that the globe does not hide it
+// The camera starts over the longitude of Catalonia and well south of it, so that Catalonia (41.8 N, 1.5 E) is in the middle of the part of
+// the Earth that shows under the title.
+const HOME = onGlobe({ lat: 12, lon: 1.5 }).setLength(4.46);
+const FIRST_SUN = onGlobe({ lat: 20, lon: 45 }).normalize(); // until there is a simulation: Catalonia by day, and the night to the west
 
 export class OrbitScene {
   /** onPick(index, extend) runs when the user clicks a satellite; extend is true with Shift. */
@@ -208,7 +211,7 @@ export class OrbitScene {
     const stage = STAGES[name];
     if (this.stage === stage) return;
     this.stage = stage;
-    const to = stage.open ? this.arrival : stage.low ? HOME.clone() : null;
+    const to = stage.open ? this.arrival : stage.low ? HOME.clone().applyAxisAngle(this.earth.up, this.earth.rotation.y) : null;
     this.arrival = null;
     this.glide = { elapsed: 0, before: { ...this.now }, from: this.camera.position.clone(), to, sun: this.sunBefore, isInstant: matchMedia("(prefers-reduced-motion: reduce)").matches };
     this.sunBefore = null;
@@ -253,7 +256,7 @@ export class OrbitScene {
       texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
       return texture;
     };
-    this.sun = { value: new THREE.Vector3(1, 0, 0) };
+    this.sun = { value: FIRST_SUN.clone() };
     const sphere = new THREE.SphereGeometry(1, 128, 64);
     this.earth = new THREE.Mesh(sphere, new THREE.ShaderMaterial({
       vertexShader: EARTH_VERTEX, fragmentShader: EARTH_FRAGMENT,

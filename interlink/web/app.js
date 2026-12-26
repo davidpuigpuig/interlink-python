@@ -167,7 +167,10 @@ function showList(options) {
   list.show(listed, options);
   groupList.show(!listed.length);
   $("list-tools").hidden = $("expand-list").hidden = !listed.length;
-  if (!listed.length) showWarnings([]);
+  if (!listed.length) {
+    showWarnings([]);
+    setPlaying(false); // the Earth stops turning under the title
+  }
   showWelcome();
   applySelection();
 }
