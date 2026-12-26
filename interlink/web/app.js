@@ -1140,10 +1140,12 @@ setUpPanel();
 $("urgent-warnings-close").addEventListener("click", closeUrgentWarnings);
 $("warnings").addEventListener("beforetoggle", ({ newState }) => {
   if (newState !== "open") return;
-  const { right, top, bottom } = $("open-warnings").getBoundingClientRect(), isLow = top > innerHeight / 2; // on a phone it opens upwards
-  const besideCount = Math.max(right, $("warning-count").getBoundingClientRect().right) + 8;
+  const tab = $("open-warnings").getBoundingClientRect(), count = $("warning-count").getBoundingClientRect(), { top, bottom } = tab;
+  const isLow = top > innerHeight / 2; // on a phone it opens upwards, and to the left of its tab
+  const besideCount = count.width ? { left: Math.min(tab.left, count.left), right: Math.max(tab.right, count.right) } : tab;
   Object.assign($("warnings").style, {
-    left: `${besideCount}px`, top: isLow ? "auto" : `${top}px`, bottom: isLow ? `${innerHeight - bottom}px` : "auto",
+    left: isNarrow() ? "auto" : `${besideCount.right + 8}px`, right: isNarrow() ? `${document.documentElement.clientWidth - besideCount.left + 8}px` : "auto",
+    top: isLow ? "auto" : `${top}px`, bottom: isLow ? `${innerHeight - bottom}px` : "auto",
     maxHeight: `${(isLow ? bottom : innerHeight - top) - 16}px`,
   });
 });

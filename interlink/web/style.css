@@ -264,5 +264,8 @@ dialog::backdrop { background: #03071499; }
   #big-rows { --names: 160px; } #big-names span:last-child { display: none; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
   #guide { position: fixed; inset: var(--bar) 0 0; border-radius: 0; z-index: 4; } #tabs { position: absolute; top: calc(100svh - var(--covered, 0px) - 12px); left: 0; margin: 0; z-index: 3; transform: translateY(-100%); transition: top .9s .5s; } #tabs button { padding: 12px 13px; }
+  /* One tab on each edge: the info on the left and the warnings, mirrored, on the right. The globe between them still turns. */
+  #tabs { display: flex; width: 100%; pointer-events: none; } #tabs button { pointer-events: auto; }
+  #tabs #open-warnings { margin-left: auto; border-radius: 8px 0 0 8px; } #warning-count { left: auto; right: calc(100% - 10px); } #warnings { max-width: min(340px, calc(100vw - 110px)); } /* clear of both tabs */
   .picker nav, .picker nav div { display: flex; gap: 4px; } .picker nav { overflow-x: auto; } .picker h3 { display: none; } .picker nav button { width: auto; white-space: nowrap; background: var(--field); }
 }
