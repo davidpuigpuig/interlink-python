@@ -1,13 +1,14 @@
 // The window with the whole working list: search, filter, show or hide, and remove.
 
 import { GrowingList } from "./growing-list.js";
+import { endLabel, endsFirst } from "./ends-first.js";
 import { catalogNumber, matching } from "./records.js";
 
 const $ = (id) => document.getElementById(id);
 const number = (value) => value.toLocaleString("en");
 
 export class ListWindow {
-  /** getList() returns {listed, selected}. onSelect(records, isShown) and onRemove(records) apply a change to it.
+  /** getList() returns {listed, selected, ends}, where ends are the ones in From and To, which go first. onSelect(records, isShown) and onRemove(records) apply a change to it.
    *  onRemove returns a promise, because it may ask first. */
   constructor({ getList, onSelect, onRemove }) {
     Object.assign(this, { getList, onSelect, onRemove });
@@ -35,8 +36,8 @@ export class ListWindow {
   }
 
   #show(options) {
-    const { listed, selected } = this.getList(), filter = $("list-filter").value;
-    const matches = matching(listed, $("list-search").value).filter((record) => filter === "all" || selected.has(record) === (filter === "shown"));
+    const { listed, selected, ends } = this.getList(), filter = $("list-filter").value;
+    const matches = matching(endsFirst(listed, ends), $("list-search").value).filter((record) => filter === "all" || selected.has(record) === (filter === "shown"));
     this.list.show(matches, options);
     $("list-empty").hidden = matches.length > 0;
     this.#showCounts();
@@ -61,7 +62,7 @@ export class ListWindow {
     const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: this.getList().selected.has(record) });
     box.addEventListener("change", () => { this.onSelect([record], box.checked); this.#showCounts(); });
     code.textContent = catalogNumber(record);
-    label.append(box, record.name, code);
+    label.append(box, record.name, ...endLabel(record, this.getList().ends), code);
     const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "\u00d7", className: "remove", title: "Remove from the list" });
     remove.setAttribute("aria-label", `Remove ${record.name}`);
     remove.addEventListener("click", () => this.#apply(() => this.onRemove([record])));

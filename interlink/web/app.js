@@ -7,6 +7,7 @@ import { GroupList } from "./group-list.js";
 import { catalogNumber, recordKey } from "./records.js";
 import { GroundList } from "./ground-list.js";
 import { GrowingList } from "./growing-list.js";
+import { OthersButton, endLabel } from "./ends-first.js";
 import { ListWindow } from "./list-window.js";
 import { isNarrow, openPanel, setUpPanel } from "./top-panel.js";
 import { fitDeck, setUpDeck, showInDeck } from "./deck.js";
@@ -143,25 +144,31 @@ function duration(seconds) {
 
 // ---------- the working list
 
-const list = new GrowingList($("satellites"), (record) => {
+/** The records or pins in From and To. */
+const endItems = () => (sim ? [a, b].map((i) => (isPin(i) ? sim.satellites[i].pin : simRecords[i])) : []);
+
+const others = new OthersButton({ isShown: (record) => selected.has(record), onShow: select });
+const list = new GrowingList($("satellites"), (row) => others.element(row, listItem));
+
+function listItem(record) {
   const item = document.createElement("li"), label = document.createElement("label");
   const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: selected.has(record) });
   box.addEventListener("change", () => {
     box.checked ? selected.add(record) : selected.delete(record);
     applySelection();
   });
-  label.append(box, record.name);
+  label.append(box, record.name, ...endLabel(record, endItems()));
   label.title = `Catalogue number ${catalogNumber(record)}`;
   const remove = Object.assign(element("button", "\u00d7", "remove"), { type: "button", title: "Remove from the list" });
   remove.setAttribute("aria-label", `Remove ${record.name}`);
   remove.addEventListener("click", () => removeFromList([record]));
   item.append(label, remove);
   return item;
-});
+}
 
-const listWindow = new ListWindow({ getList: () => ({ listed, selected }), onSelect: select, onRemove: removeFromList });
+const listWindow = new ListWindow({ getList: () => ({ listed, selected, ends: endItems() }), onSelect: select, onRemove: removeFromList });
 
-const groundList = new GroundList({ getPins: () => listedPins, onChange: changePins, onPlacing: (onPlace) => { scene.placePins(onPlace); showWelcome(); if (!onPlace) notify(""); $("city").placeholder = isNarrow() ? "Type a city" : "Type a city or click on the globe"; }, onCity: (city) => scene.turnTo(city) });
+const groundList = new GroundList({ getPins: () => listedPins, getEnds: endItems, onChange: changePins, onPlacing: (onPlace) => { scene.placePins(onPlace); showWelcome(); if (!onPlace) notify(""); $("city").placeholder = isNarrow() ? "Type a city" : "Type a city or click on the globe"; }, onCity: (city) => scene.turnTo(city) });
 
 const view = new TimeView(() => (lastDetail = 0));
 const ruling = { onSeek: seek, onHold: (value) => (isHeld = value), onPath: () => playPath({ pauses: !playing }), getTime: () => time };
@@ -174,7 +181,7 @@ const timelineWindow = new TimelineWindow({
 
 /** Redraw the list after its records or their ticks changed, and apply them to the simulation on screen. */
 function showList(options) {
-  list.show(listed, options);
+  list.show(others.rows(listed, endItems()), options);
   groupList.show(!listed.length);
   $("list-tools").hidden = $("expand-list").hidden = !listed.length;
   if (!listed.length) {
@@ -199,6 +206,7 @@ async function removeFromList(records) {
 }
 
 function showCount() {
+  others.update();
   $("count").textContent = !listed.length ? "" : `${selected.size.toLocaleString("en")} of ${listed.length.toLocaleString("en")}`;
   $("bar-count").textContent = listed.length ? selected.size.toLocaleString("en") : "";
   $("remove-selected").disabled = !selected.size;
@@ -206,12 +214,13 @@ function showCount() {
   $("save-simulation").disabled = !listed.length;
   const missing = sim ? selected.size - shownCount - unusable.filter((record) => selected.has(record)).length : 0;
   const note = missing > 0 ? `${missing.toLocaleString("en")} selected ${missing === 1 ? "satellite is" : "satellites are"} not in this simulation yet. Run it again to include ${missing === 1 ? "it" : "them"}.`
-    : sim && isLarge() && selected.size >= 2 && selected.size <= allPairsLimit ? `Run it again to see the links between all ${selected.size}.` : "";
+    : sim && isLarge() && selected.size > 2 && selected.size <= allPairsLimit ? `Run it again to see the links between all ${selected.size}.` : "";
   $("run-note").textContent = note;
   $("run-note").hidden = !note;
 }
 
 let shownCount = 0;      // simulated satellites that are ticked
+let areEndsShown = false; // enough is ticked for a From and a To: two satellites, or one and a pin
 let shownWindows = [];   // windows of the pairs where both are, in a normal simulation
 
 /** Show the ticked satellites of the simulation and hide the rest. Moves the pair on when one of its two is hidden. */
@@ -219,22 +228,23 @@ function applySelection() {
   if (sim) {
     const shown = [...sim.satellites.keys()].filter(isShown);
     shownCount = shown.length - pins.length;
+    areEndsShown = shown.length >= 2 && shownCount > 0;
     shownWindows = isLarge() ? [] : sim.windows.filter(([i, j]) => isShown(i) && isShown(j));
     scene.setShown(shown);
     showStations();
     showDishes();
     showDefaultRange();
-    $("inspector").hidden = $("timeline").hidden = shownCount < 2;
+    $("inspector").hidden = $("timeline").hidden = !areEndsShown;
     const routeBroken = [...(route ?? []), ...(otherRoute ?? [])].some((hop) => !isShown(hop.sender) || !isShown(hop.receiver));
     if (routeBroken) clearRoute();
-    if (shownCount >= 2) {
+    if (areEndsShown) {
       const first = isShown(a) ? a : shown.find((i) => i !== b);
       const second = isShown(b) && b !== first ? b : (isShown(a) && inSight.find((i) => i !== first && isShown(i))) || shown.find((i) => i !== first);
       if (first !== a || second !== b) choosePair(first, second);
       chooseRows();
       lastDetail = 0;
     }
-    if (routeBroken && shownCount >= 2) notify("The path used a satellite that is now hidden. Find it again to go around it.", { passing: true });
+    if (routeBroken && areEndsShown) notify("The path used a satellite that is now hidden. Find it again to go around it.", { passing: true });
   }
   showCount();
   if (timelineWindow.isOpen) timelineWindow.update(wholeTimeline());
@@ -292,7 +302,7 @@ function addToList(records) {
 }
 
 /** What to say over the globe during the next run: nothing when it already has satellites, or if it cannot run. */
-const nextProgress = () => (selected.size >= 2 && shownCount < 2 ? CALCULATING : "");
+const nextProgress = () => (selected.size >= 2 && !areEndsShown ? CALCULATING : "");
 
 function runIfPossible(options) {
   if (selected.size < 2) notify("Select at least two satellites to run a simulation.", { passing: true });
@@ -462,6 +472,7 @@ async function openAddress() {
 }
 
 async function copyLink() {
+  if (selected.size < 2) throw new Error("A link needs at least two satellites. Show another one, and find the path again if it changes.");
   const settings = {};
   for (const [name, id] of Object.entries(LINK_SETTINGS)) {
     if (name === "range" ? !rangeIsDefault : $(id).value !== $(id).defaultValue) settings[name] = numberIn(id);
@@ -737,8 +748,11 @@ function clearRoute() {
   $("route-choice").hidden = $("route-note").hidden = $("copy-link").hidden = $("link-note").hidden = true;
 }
 
+/** Show the two ends everywhere, also at the top of the lists. */
 function showPair() {
   clearRoute();
+  list.show(others.rows(listed, endItems()));
+  groundList.showEnds();
   showDishes();
   fromSelect.value = a;
   toSelect.value = b;
@@ -1153,14 +1167,14 @@ function frame(now) {
     landMessages(before);
   }
   const isDue = now - lastDetail > DETAILS_MS || lastDetail === 0;
-  if (isDue && shownCount >= 2) showDetails();
+  if (isDue && areEndsShown) showDetails();
   if (isDue || time !== shownTime) {
-    if (shownCount >= 2) showTime();
+    if (areEndsShown) showTime();
     if (timelineWindow.isOpen) timelineWindow.draw(time, clockText(), pathMark, b, routeRows());
     shownTime = time;
   }
   if (isDue) lastDetail = now;
-  if (shownCount < 2) { scene.draw(time, { a: null, b: null, links: [], bold: [] }); return; }
+  if (!areEndsShown) { scene.draw(time, { a: null, b: null, links: [], bold: [] }); return; }
   const active = routeActive(), isRace = messages.length > 1;
   const bold = active
     ? [...(otherRoute ?? []).map((hop) => (isRace ? litHop(hop) : boldHop(hop, "unused", "unused"))), ...route.map(litHop)]
