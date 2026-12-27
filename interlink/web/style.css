@@ -300,7 +300,7 @@ dialog::backdrop { background: #03071499; }
   /* The deck has the timeline and the From and To panel side by side. It is as high as From and To needs, and on the timeline its lower part stays under the edge of the screen.
      It only moves up and down, because a new height at each step of a swipe would make the swipe jerky: see deck.js. */
   #deck { position: fixed; inset: auto 0 calc(-1 * var(--rise)); z-index: 1; height: calc(var(--low) + var(--rise)); display: flex; flex-direction: column; border-radius: 14px 14px 0 0; background: var(--solid-panel); overflow: hidden; transition: opacity .9s .5s, translate var(--glide); }
-  #deck:has(> #deck-pages > #timeline[hidden]) { display: none; } .is-opening #deck { visibility: hidden; translate: 0 var(--low); transition: none; } /* it rises from under the edge of the screen */
+  #deck:has(> #deck-pages > #timeline[hidden]) { display: none; } .is-opening #deck { visibility: hidden; translate: 0 var(--low); transition: none; } .is-nearly-open #deck { visibility: visible; } /* it rises from under the edge of the screen, already drawn */
   #deck-tabs { flex: none; display: grid; padding: 8px 8px 0; } #deck-pages { flex: 1; min-height: 0; display: flex; }
   #deck-pages > .panel { border-radius: 0; background: none; } #timeline { order: -1; align-self: flex-start; } #inspector { overscroll-behavior: auto contain; } /* sideways, the finger moves the deck */
   /* While choosing an end, the keyboard covers the lower part of the screen, so the list goes up over the globe. */

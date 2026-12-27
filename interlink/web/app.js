@@ -1137,16 +1137,16 @@ function showDetails() {
 
 /** Move the line of the time over the charts. This runs in every frame, unlike the details, so it only does what is needed. */
 function showTime() {
-  ruler.draw(time, sim.startMs, pathMark);
-  miniTime.draw(time, sim.duration);
-  if (pair) pairChart.draw(pair.quality, time, sim.duration, isPin(a) || isPin(b) ? { unit: "°", offset: sim.minElevation } : { unit: " km" });
   const inRoute = routeRows();
   const count = rowSatellites.length, height = Math.min(count * ROW_HEIGHT, $("rows").clientHeight - RULER_HEIGHT);
   const rowAt = (n) => {
     const i = rowSatellites[n];
     return { name: sim.satellites[i].name, spans: sight[i], selected: i === b, inRoute: inRoute.has(i) };
   };
-  drawRows($("gantt"), { count, rowAt, height, scroll: $("rows").scrollTop }, view, time);
+  drawRows($("gantt"), { count, rowAt, height, scroll: $("rows").scrollTop }, view, time); // first, because it reads sizes: after a change to the page the browser would work out its styles for that
+  ruler.draw(time, sim.startMs, pathMark);
+  miniTime.draw(time, sim.duration);
+  if (pair) pairChart.draw(pair.quality, time, sim.duration, isPin(a) || isPin(b) ? { unit: "°", offset: sim.minElevation } : { unit: " km" });
 }
 
 const routeActive = () => route !== null && sentAt <= time && time <= deliveredAt;
@@ -1180,13 +1180,13 @@ function frame(now) {
     advance(elapsed);
     landMessages(before);
   }
-  const isDue = now - lastDetail > DETAILS_MS || lastDetail === 0;
-  if (isDue && areEndsShown) showDetails();
+  const isDue = (now - lastDetail > DETAILS_MS && !scene.isFarOff) || lastDetail === 0; // nothing slows the glide down
   if (isDue || time !== shownTime) {
     if (areEndsShown) showTime();
     if (timelineWindow.isOpen) timelineWindow.draw(time, clockText(), pathMark, b, routeRows());
     shownTime = time;
   }
+  if (isDue && areEndsShown) showDetails();
   if (isDue) lastDetail = now;
   if (!areEndsShown) { scene.draw(time, { a: null, b: null, links: [], bold: [] }); return; }
   const active = routeActive(), isRace = messages.length > 1;

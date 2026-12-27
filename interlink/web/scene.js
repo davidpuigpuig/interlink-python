@@ -170,6 +170,7 @@ const STAGES = { // low: the Earth is a horizon under the title. open: the panel
   title: { low: 1, open: 0 }, plain: { low: 0, open: 0 }, simulation: { low: 0, open: 1 },
 };
 const GLIDE_MS = 2000, NEARLY = 0.9; // of the way
+const STILL_S = 0.05; // in this time a satellite moves about 400 m, which cannot be seen. Slow motion takes many frames for it
 const LONGEST_FRAME_MS = 50; // a frame that takes longer delays a movement instead of making it jump
 const FOLLOW_PER_S = 3.1, FOLLOW_EASE_MS = 1500; // how fast the view turns to the message, and how long it takes to get to that speed
 const CABLE_POINTS = 48;
@@ -382,6 +383,7 @@ export class OrbitScene {
 
   #resize() {
     const { clientWidth: width, clientHeight: height } = this.container;
+    this.size = { width, height }; // reading it from the page in every frame would make the browser work out its styles again
     this.renderer.setSize(width, height);
     this.viewHeight.value = height;
     this.camera.aspect = width / height;
@@ -390,7 +392,7 @@ export class OrbitScene {
 
   /** Put the centre of the Earth where the panels leave room, or low under the title. */
   #place() {
-    const { clientWidth: width, clientHeight: height } = this.container, { left, right, bottom, fits } = this.insets, { low, open } = this.now;
+    const { width, height } = this.size, { left, right, bottom, fits } = this.insets, { low, open } = this.now;
     const zoom = fits ? FILL * Math.min(width - right * open, height - bottom * open) / height : 1;
     const radius = (zoom * height) / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / Math.sqrt(HOME.lengthSq() - 1); // of the Earth, in pixels, seen from HOME
     const top = this.titleBottomNow + Math.max(TITLE_GAP * height, SMALLEST_TITLE_GAP_PX);
@@ -446,8 +448,8 @@ export class OrbitScene {
     const { positions, steps, step_s: step } = this.simulation;
     const at = Math.min(Math.max(time / step, 0), steps - 1);
     const k = Math.min(Math.floor(at), steps - 2), f = at - k, o = (index * steps + k) * 3;
-    const mix = (axis) => (positions[o + axis] * (1 - f) + positions[o + axis + 3] * f) * KM;
-    return out.set(mix(0), mix(2), -mix(1));
+    const before = (1 - f) * KM, after = f * KM; // written out, because it runs for thousands of satellites in every frame
+    return out.set(positions[o] * before + positions[o + 3] * after, positions[o + 2] * before + positions[o + 5] * after, -(positions[o + 1] * before + positions[o + 4] * after));
   }
 
   #screenPosition(world) {
@@ -457,7 +459,7 @@ export class OrbitScene {
     const along = -eye.dot(ray), off2 = eye.lengthSq() - along * along;
     const hidden = along > 0 && off2 < 1 && along - Math.sqrt(1 - off2) < length;
     const p = world.clone().project(this.camera);
-    return { x: (p.x + 1) / 2 * this.canvas.clientWidth, y: (1 - p.y) / 2 * this.canvas.clientHeight, visible: !hidden && p.z < 1 };
+    return { x: (p.x + 1) / 2 * this.size.width, y: (1 - p.y) / 2 * this.size.height, visible: !hidden && p.z < 1 };
   }
 
   /** Pins come after the satellites in simulation.satellites, and have a `pin`. keepView leaves the camera where it is. */
@@ -565,11 +567,16 @@ export class OrbitScene {
       this.sun.value.copy(toScene(earth.sun_start)).lerp(toScene(earth.sun_end), time / duration).normalize();
       const sunBefore = this.sunBefore ?? this.glide?.sun;
       if (sunBefore) this.sun.value.copy(turnTowards(sunBefore, this.sun.value, this.sunBefore ? 0 : this.glide.eased));
-      this.shownSatellites = this.shown.filter((i) => i < this.satelliteCount);
-      for (const i of this.shownSatellites) this.#position(i, time, this.current[i]);
-      this.#drawPoints(a, b, lit);
+      const isStill = Math.abs(time - this.drawnTime) < STILL_S && this.shown === this.drawnShown; // no need to place thousands of satellites again
+      if (!isStill) {
+        this.shownSatellites = this.shown.filter((i) => i < this.satelliteCount);
+        for (const i of this.shownSatellites) this.#position(i, time, this.current[i]);
+        [this.drawnTime, this.drawnShown] = [time, this.shown];
+      }
+      this.#drawPoints(a, b, lit, isStill);
       this.#drawTrails(time, a, b, bold);
-      this.#drawLinks(links, bold);
+      if (!isStill || links !== this.drawnLinks) this.#drawThinLinks(links);
+      this.#drawBoldLinks(bold);
       this.#moveMessages(messages);
       if (messages.length && this.following) this.#turnToMessages(elapsed);
     }
@@ -607,7 +614,7 @@ export class OrbitScene {
 
   /** Move two messages that are in the same place a little to each side of their way, only on the screen. */
   #partMessages({ from, to }) {
-    const { clientWidth: width, clientHeight: height } = this.canvas, [one, other] = this.messages.map(({ material }) => material.uniforms);
+    const { width, height } = this.size, [one, other] = this.messages.map(({ material }) => material.uniforms);
     const [here, there, start, end] = [one.place.value, other.place.value, this.current[from], this.current[to]].map((world) => this.#screenPosition(world));
     const apart = MESSAGE_GAP - Math.hypot(here.x - there.x, here.y - there.y), length = Math.hypot(end.x - start.x, end.y - start.y);
     if (apart <= 0 || length < 1) return;
@@ -628,7 +635,7 @@ export class OrbitScene {
   freeSide(index) {
     const { x, y } = this.onScreen(index), { left, right } = this.insets, covered = { left: 0, right: 0 };
     if (x - left < TEXT_BESIDE.fits) covered.left = Infinity;
-    if (this.canvas.clientWidth - right - x < TEXT_BESIDE.fits) covered.right = Infinity;
+    if (this.size.width - right - x < TEXT_BESIDE.fits) covered.right = Infinity;
     for (const [from, to] of this.boldSegments) {
       const [start, end] = [from, to].map((world) => this.#screenPosition(world));
       const steps = Math.ceil(Math.hypot(end.x - start.x, end.y - start.y) / 4); // a point every 4 pixels
@@ -655,19 +662,24 @@ export class OrbitScene {
     position.needsUpdate = tint.needsUpdate = true;
   }
 
-  #drawPoints(a, b, lit) {
+  #drawPoints(a, b, lit, isStill) {
     const { position, tint, size } = this.points.geometry.attributes;
     const zoom = Math.min(1, Math.max(0.35, 5 / this.camera.position.length())); // from afar, thousands of points would merge
+    if (!isStill) {
+      this.shownSatellites.forEach((i, n) => { const { x, y, z } = this.current[i]; position.setXYZ(n, x, y, z); });
+      this.points.geometry.setDrawRange(0, this.shownSatellites.length);
+      position.needsUpdate = true;
+    }
+    const look = [this.shown, a, b, this.hovered, zoom, ...lit];
+    if (look.length === this.drawnLook?.length && look.every((each, n) => each === this.drawnLook[n])) return;
+    this.drawnLook = look;
     const marked = new Set(lit);
     this.shownSatellites.forEach((i, n) => {
-      const p = this.current[i];
-      position.setXYZ(n, p.x, p.y, p.z);
       const isLit = marked.has(i) && i !== b, color = isLit ? rgb.open : this.#colorOf(i, a, b);
       tint.setXYZ(n, color.r, color.g, color.b);
       size.setX(n, i === a || i === b ? 30 : i === this.hovered ? 26 : this.large ? (isLit ? 11 : 7) * zoom : 17);
     });
-    this.points.geometry.setDrawRange(0, this.shownSatellites.length);
-    position.needsUpdate = tint.needsUpdate = size.needsUpdate = true;
+    tint.needsUpdate = size.needsUpdate = true;
   }
 
   #drawTrails(time, a, b, bold) {
@@ -700,7 +712,8 @@ export class OrbitScene {
     return from.clone().multiplyScalar(Math.sin((1 - part) * angle)).addScaledVector(to, Math.sin(part * angle)).setLength(PIN_HEIGHT + 0.001);
   }
 
-  #drawLinks(links, bold) {
+  #drawThinLinks(links) {
+    this.drawnLinks = links;
     const { position, color } = this.thinLinks.geometry.attributes;
     links.forEach(({ a, b, open }, n) => {
       const tint = open ? rgb.open : rgb.blocked;
@@ -710,10 +723,13 @@ export class OrbitScene {
       });
     });
     this.thinLinks.geometry.setDrawRange(0, links.length * 2);
-    this.thinLinks.material.opacity = (links.length > 300 ? Math.min(0.2, 300 / links.length) : 0.45) * this.reveal.value;
-    this.trails.material.opacity = this.boldLinks.material.opacity = this.reveal.value;
-    position.needsUpdate = color.needsUpdate = true;
+    position.needsUpdate = color.needsUpdate = links.length > 0;
+  }
 
+  #drawBoldLinks(bold) {
+    const thin = this.drawnLinks.length;
+    this.thinLinks.material.opacity = (thin > 300 ? Math.min(0.2, 300 / thin) : 0.45) * this.reveal.value;
+    this.trails.material.opacity = this.boldLinks.material.opacity = this.reveal.value;
     this.boldLinks.visible = bold.length > 0;
     if (!bold.length) return;
     const segments = bold.flatMap(({ a, b, color, cable }) => {
@@ -747,7 +763,7 @@ export class OrbitScene {
       const { name, world, i, onLeft } = labelled[n] ?? {}, point = world && this.#screenPosition(world);
       label.hidden = !point?.visible;
       if (label.hidden) return;
-      label.textContent = name;
+      if (label.textContent !== name) label.textContent = name;
       label.style.transform = `translate(${onLeft ? `calc(${point.x - 11}px - 100%)` : `${point.x + 11}px`}, ${point.y - 8}px)`;
       label.style.opacity = i === null || i >= this.satelliteCount && i < this.#firstStation ? this.pinReveal.value : this.reveal.value;
       label.style.color = i === null ? "" : i === a ? COLORS.a : i === b ? COLORS.b : "";
