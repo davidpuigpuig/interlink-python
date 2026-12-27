@@ -10,11 +10,11 @@ export const simulationText = ({ satellites, selected, ...settings }) =>
 const isRecord = (r) => typeof r?.name === "string"
   && (r.omm ? r.omm.NORAD_CAT_ID !== undefined : typeof r.line1 === "string" && typeof r.line2 === "string");
 
-const isPin = (p) => typeof p?.name === "string" && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 && ["boolean", "undefined"].includes(typeof p.dish);
+const isPin = (p) => typeof p?.name === "string" && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 && [p.dish, p.selected].every((choice) => ["boolean", "undefined"].includes(typeof choice));
 
 /** Read a file back into the same setup. The engine checks the orbital data itself when the simulation runs.
  *  Version 1 always held a range, but it only applied above allPairsLimit satellites. Before version 3 there were no pins,
- *  so min_elevation_deg is null. A pin without `dish` is older than the choice, when they all had one. */
+ *  so min_elevation_deg is null. A pin without `dish` or `selected` is older than that choice, when they all had a dish and were shown. */
 export function readSimulation(text, allPairsLimit) {
   let file;
   try { file = JSON.parse(text); } catch { throw new Error("This file is not a saved simulation."); }
@@ -31,5 +31,5 @@ export function readSimulation(text, allPairsLimit) {
     if (isSelected) selected.add(record);
   }
   const applies = file.version > 1 || selected.size > allPairsLimit;
-  return { start, hours, step_s, margin_km, transfer_s, range_km: applies ? range_km : null, min_elevation_deg, pins: pins.map((pin) => ({ dish: true, ...pin })), satellites, selected };
+  return { start, hours, step_s, margin_km, transfer_s, range_km: applies ? range_km : null, min_elevation_deg, pins: pins.map((pin) => ({ dish: true, selected: true, ...pin })), satellites, selected };
 }

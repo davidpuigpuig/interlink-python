@@ -37,33 +37,38 @@
   </header>
 
   <section class="grow">
-    <div class="row"><h2>Satellites</h2><span id="count" class="push"></span><button type="button" id="expand-list" class="expand" title="Open the full list" aria-label="Open the full list" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button></div>
-    <button type="button" id="add">Add satellites</button>
-    <div id="groups" hidden>
-      <h3>Live from CelesTrak</h3>
-      <div id="group-buttons"></div>
-      <p id="group-message" role="status"></p>
-      <button type="button" id="group-retry" hidden>Try again</button>
+    <div id="list-tabs" class="swipe-tabs" role="group" aria-label="What is in the simulation"><button type="button" aria-controls="sky">Satellites</button><button type="button" aria-controls="ground">Ground</button></div>
+    <div id="list-pages" class="swipe-pages">
+      <section id="sky" aria-label="Satellites">
+        <button type="button" id="add">Add satellites</button>
+        <div class="row list-head"><span id="count"></span><button type="button" id="expand-list" class="expand" title="Open the full list" aria-label="Open the full list" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button></div>
+        <div id="groups" hidden>
+          <h3>Live from CelesTrak</h3>
+          <div id="group-buttons"></div>
+          <p id="group-message" role="status"></p>
+          <button type="button" id="group-retry" hidden>Try again</button>
+        </div>
+        <ul id="satellites"></ul>
+        <div class="row" id="list-tools" hidden>
+          <button type="button" id="select-all" class="quiet">Select all</button>
+          <button type="button" id="select-none" class="quiet">None</button>
+          <button type="button" id="keep-selected" class="quiet" title="Remove every satellite that is not selected">Keep selected</button>
+          <button type="button" id="remove-selected" class="quiet push">Remove selected</button>
+        </div>
+      </section>
+      <section id="ground" aria-label="Ground">
+        <button type="button" id="add-pin">Add a pin</button>
+        <div id="pin-place" class="end" hidden>
+          <input type="search" id="city" role="combobox" placeholder="Type a city or click on the globe" aria-label="City" aria-expanded="false" aria-controls="cities" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+          <ul id="cities" class="options" role="listbox" aria-label="Cities" hidden></ul>
+          <button type="button" id="place-on-globe" class="quiet">Choose it on the globe</button>
+        </div>
+        <div class="row list-head"><span id="pin-count"></span></div>
+        <ul id="pins"></ul>
+        <label class="inline" id="stations-field" hidden><input type="checkbox" id="stations" checked>Starlink stations (unofficial list)</label>
+        <label class="inline" id="elevation-field" title="How high above the horizon a satellite must be to link with a pin" hidden>Min elevation, degrees <input type="number" id="elevation" min="0" max="89" step="any" value="10"></label>
+      </section>
     </div>
-    <ul id="satellites"></ul>
-    <div class="row" id="list-tools" hidden>
-      <button type="button" id="select-all" class="quiet">Select all</button>
-      <button type="button" id="select-none" class="quiet">None</button>
-      <button type="button" id="keep-selected" class="quiet" title="Remove every satellite that is not selected">Keep selected</button>
-      <button type="button" id="remove-selected" class="quiet push">Remove selected</button>
-    </div>
-  </section>
-
-  <section id="ground">
-    <div class="row between"><h2>Ground</h2><button type="button" id="add-pin">Add a pin</button></div>
-    <div id="pin-place" class="end" hidden>
-      <input type="search" id="city" role="combobox" placeholder="Type a city or click on the globe" aria-label="City" aria-expanded="false" aria-controls="cities" aria-autocomplete="list" autocomplete="off" spellcheck="false">
-      <ul id="cities" class="options" role="listbox" aria-label="Cities" hidden></ul>
-      <button type="button" id="place-on-globe" class="quiet">Choose it on the globe</button>
-    </div>
-    <ul id="pins"></ul>
-    <label class="inline" id="elevation-field" title="How high above the horizon a satellite must be to link with a pin" hidden>Min elevation, degrees <input type="number" id="elevation" min="0" max="89" step="any" value="10"></label>
-    <label class="inline" id="stations-field" hidden><input type="checkbox" id="stations" checked>Starlink stations (unofficial list)</label>
   </section>
 
   <section class="grid">
@@ -116,7 +121,7 @@
         <h3></h3>
         <div class="text"><article>
           <p>The quickest way to start is the example over the globe: a message from Barcelona to Tokyo through Starlink.</p>
-          <p>Your list is in the Satellites panel. While it is empty, one click on a group brings in all its satellites from CelesTrak, a public catalogue. <strong>Add satellites</strong> lets you choose which ones, or paste your own orbits. If CelesTrak is not answering, the last orbits saved on an earlier visit are used, or the web site's own copy if there are none, and a warning says how old they are. The yellow triangle beside the globe keeps the warnings about your simulation.</p>
+          <p>Your list is in the <strong>Satellites</strong> tab. While it is empty, one click on a group brings in all its satellites from CelesTrak, a public catalogue. <strong>Add satellites</strong> lets you choose which ones, or paste your own orbits. If CelesTrak is not answering, the last orbits saved on an earlier visit are used, or the web site's own copy if there are none, and a warning says how old they are. The yellow triangle beside the globe keeps the warnings about your simulation.</p>
           <ul>
             <li><strong>Ticked</strong> satellites are shown and take part in everything.</li>
             <li><strong>Unticked</strong> ones stay in the list but disappear from the 3D view, the timeline, the paths and the files. Tick them to bring them back.</li>
@@ -199,11 +204,12 @@
       <section id="guide-ground">
         <h3></h3>
         <div class="text"><article>
-          <p>A pin is a place on the ground that sends or receives messages. Press <strong>Add a pin</strong> in the Ground panel, then click on the globe or type the name of a city. Click on its name to change it.</p>
+          <p>A pin is a place on the ground that sends or receives messages. Press <strong>Add a pin</strong> in the <strong>Ground</strong> tab, beside Satellites, then click on the globe or type the name of a city. Click on its name to change it.</p>
           <ul>
             <li>The first pin goes to <strong>From</strong> and the second to <strong>To</strong>. Either end of a path can be a pin or a satellite.</li>
             <li>Pins turn with the Earth, so the satellites they see change all the time.</li>
-            <li>You can add, rename and remove pins without running the simulation again.</li>
+            <li>An <strong>unticked</strong> pin stays in the list but disappears from the globe and the paths. Tick it to bring it back.</li>
+            <li>You can add, hide, rename and remove pins without running the simulation again.</li>
           </ul>
           <p><strong>Min elevation</strong> is how high above the horizon a satellite must be to link with a pin: 0 is the horizon and 90 is straight up. A higher number leaves fewer satellites in view, for less time. It starts at 10 degrees. Starlink dishes had a limit of 25 until 2026, when lower angles were <a href="https://driveteslacanada.ca/news/spacex-approval-connect-starlink-satellites-closer-horizon/" target="_blank" rel="noopener">approved for its lower satellites</a>.</p>
         </article></div>

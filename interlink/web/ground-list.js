@@ -4,10 +4,11 @@ import { CitySearch } from "./city-search.js";
 
 const $ = (id) => document.getElementById(id);
 const ENDS = 2; // the first time, the globe takes one pin for each end of a path
-const degrees = (value, positive, negative) => `${Math.abs(value).toFixed(2)}° ${value < 0 ? negative : positive}`;
+const degrees = (value, digits, positive, negative) => `${Math.abs(value).toFixed(digits)}° ${value < 0 ? negative : positive}`;
+const placeText = ({ lat, lon }, digits) => `${degrees(lat, digits, "N", "S")}, ${degrees(lon, digits, "E", "W")}`;
 
 export class GroundList {
-  /** getPins() returns the pins, [{name, lat, lon, dish}]. onChange(pins, added) receives the new ones, and the pin just added if any.
+  /** getPins() returns the pins, [{name, lat, lon, dish, selected}], where selected is whether it is ticked. onChange(pins, added) receives the new ones, and the pin just added if any.
    *  onPlacing(onPlace) tells the globe to run onPlace({lat, lon}) on a click, or null to stop. onCity(pin) runs after choosing a city. */
   constructor({ getPins, onChange, onPlacing, onCity }) {
     Object.assign(this, { getPins, onChange, onPlacing, isPlacing: false });
@@ -30,7 +31,7 @@ export class GroundList {
     let number = 1;
     const numbered = () => (name && number === 1 ? name : `${base} ${number}`);
     while (names.has(numbered())) number++;
-    const pin = { name: numbered(), lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)), dish: true };
+    const pin = { name: numbered(), lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)), dish: true, selected: true };
     if (pins.length + 1 >= ENDS) this.#setPlacing(false);
     this.onChange([...pins, pin], pin);
   }
@@ -38,11 +39,19 @@ export class GroundList {
   show() {
     const pins = this.getPins();
     $("pins").replaceChildren(...pins.map((pin) => this.#item(pin)));
+    $("pin-count").textContent = pins.length ? `${pins.filter(({ selected }) => selected).length} of ${pins.length}` : "";
     $("elevation-field").hidden = !pins.length;
   }
 
   #item(pin) {
     const item = document.createElement("li"), place = document.createElement("span");
+    const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: pin.selected });
+    box.setAttribute("aria-label", `Show ${pin.name}`);
+    box.addEventListener("change", () => {
+      pin.selected = box.checked;
+      this.onChange([...this.getPins()]);
+      $("pins").children[this.getPins().indexOf(pin)].firstChild.focus(); // the list is new
+    });
     const name = Object.assign(document.createElement("input"), { value: pin.name, maxLength: 40, spellcheck: false, title: "Click to rename" });
     name.setAttribute("aria-label", "Name of the pin");
     name.addEventListener("change", () => {
@@ -54,11 +63,12 @@ export class GroundList {
       event.preventDefault(); // it would run the simulation
       name.blur();
     });
-    place.textContent = `${degrees(pin.lat, "N", "S")}, ${degrees(pin.lon, "E", "W")}`;
+    place.textContent = placeText(pin, 1);
+    place.title = placeText(pin, 4);
     const remove = Object.assign(document.createElement("button"), { type: "button", className: "remove", title: "Remove this pin", textContent: "\u00d7" });
     remove.setAttribute("aria-label", `Remove ${pin.name}`);
     remove.addEventListener("click", () => this.onChange(this.getPins().filter((other) => other !== pin)));
-    item.append(name, place, remove);
+    item.append(box, name, place, remove);
     return item;
   }
 }
