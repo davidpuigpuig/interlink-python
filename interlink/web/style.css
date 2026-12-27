@@ -158,10 +158,13 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 /* From sending to delivery, with a line where each hop starts. The marks are taller than the handle, so they show even under it. */
 .track { grid-area: 2 / 2; position: relative; height: 100%; margin-right: var(--edge); pointer-events: none; clip-path: inset(0 -8px 0 -1px); }
 .track span { position: absolute; height: 100%; } .track .mark { min-width: 8px; background: #ffc53d40; border: solid var(--route); border-width: 0 2px; } .track .hop { width: 1px; background: var(--route); opacity: .7; }
-.zoom { grid-area: 1 / 1; font-size: 12px; line-height: 18px; } .zoom .hint { color: var(--muted); opacity: 0; transition: opacity .15s; }
-.zoom .whole { display: none; padding: 0; background: none; color: var(--text); font-size: 12px; font-weight: 500; line-height: 18px; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
-.ruler.zoomed .whole { display: inline; } .ruler.zoomed .hint { display: none; }
+/* It shows over the last hours, only with a pointer there. */
+.ruler .hint { grid-area: 1 / 2; justify-self: end; padding-left: 14px; background: linear-gradient(90deg, transparent, var(--solid-panel) 12px); color: var(--muted); font-size: 12px; line-height: 18px; pointer-events: none; opacity: 0; transition: opacity .15s; } .ruler.zoomed .hint { display: none; }
+.ruler .whole { display: none; grid-area: 2 / 1; justify-self: end; margin-right: calc(var(--edge) + 1px); padding: 4px 6px; background: none; line-height: 0; color: var(--muted); } .ruler .whole:hover { color: var(--text); background: var(--field); filter: none; } .ruler.zoomed .whole { display: block; } #big-ruler .whole { grid-row: 1; padding-block: 1px; }
+.whole svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 @media (hover: hover) { .ruler:hover { --track: #46588f; } .ruler:hover .hint { opacity: 1; } }
+/* Who sees the satellites of the rows, and how many now. */
+#viewer { grid-area: 1 / 1; display: flex; gap: .3em; min-width: 0; padding-right: 8px; color: var(--muted); font-size: 13px; line-height: 18px; white-space: nowrap; } #viewer strong { overflow: hidden; text-overflow: ellipsis; color: var(--sat-a); font-weight: 650; }
 #open-links { grid-area: 2 / 1; }
 /* Only the rows in view are drawn: the space gives the scroll its length and the canvas stays in place. */
 #gantt { position: sticky; top: 42px; }
@@ -345,6 +348,6 @@ dialog::backdrop { background: #03071499; }
 @media (pointer: coarse) {
   :is(button, a):not(.swipe-tabs *, #guide nav *) { --press: #5a76cf00; box-shadow: inset 0 0 0 100vmax var(--press), 0 0 0 var(--around, 0px) var(--press); transition: box-shadow .2s; }
   :is(button, a):not(.swipe-tabs *, #guide nav *):active { --press: #5a76cf2e; transition-duration: 0s; }
-  a { border-radius: 5px; } :is(a, .dish button, .ruler .whole, #downloads button, #copy-link) { --around: 4px; } /* these have no room of their own around the text */
+  a { border-radius: 5px; } :is(a, .dish button, #downloads button, #copy-link) { --around: 4px; } /* these have no room of their own around the text */
   :is(#windows, #route) { margin-inline: -8px; } :is(#windows, #route) li :is(button, p), :is(#windows, #route) > p { padding-inline: 8px; }
 }

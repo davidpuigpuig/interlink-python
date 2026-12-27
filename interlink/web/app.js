@@ -761,6 +761,7 @@ function showPair() {
   const labels = pair ? ["Distance", withPin ? "Elevation" : "Clearance", "In sight"] : ["Over the ground", ...[a, b].map((i) => `${nameOf(i)} sees`)];
   ["distance", "quality", "share"].forEach((id, n) => ($(`${id}-label`).textContent = labels[n]));
   $("pair-links").textContent = pair ? "This pair" : "No links"; // two pins never see each other
+  $("viewer-name").textContent = $("viewer").title = nameOf(a); // the rows and their count are what it sees
   $("from-links").textContent = pair ? `From ${nameOf(a)}` : "Satellites in sight";
   $("csv").textContent = isLarge() ? `Windows from ${nameOf(a)}` : "All windows";
   $("facts").classList.toggle("rows", !pair);
@@ -1116,8 +1117,8 @@ function showDetails() {
   showStatus(Math.min(Math.round(time / sim.step_s), sim.steps - 1));
   $("clock").textContent = clockText();
   $("clock").dateTime = clockAt(time);
-  const [seen, total] = isLarge() ? [inSight.filter((i) => !isPin(i)).length, shownCount - (isPin(a) ? 0 : 1)] : [shownWindows.filter(([, , spans]) => isOpen(spans)).length, shownWindows.length];
-  $("open-links").textContent = `${seen.toLocaleString("en")} of ${total.toLocaleString("en")} in sight`;
+  const seen = inSight.filter((i) => !isPin(i)).length, total = shownCount - (isPin(a) ? 0 : 1);
+  $("open-links").textContent = `${seen.toLocaleString("en")} of ${total.toLocaleString("en")}`;
   sight[b].forEach(([from, to], i) => $("windows").children[i].firstChild.classList.toggle("current", from <= time && time <= to));
   route?.forEach((hop, i) => $("route").children[i + 1].firstChild.classList.toggle("current", hop.start_s <= time && time < hop.end_s));
 }
