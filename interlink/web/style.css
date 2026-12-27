@@ -48,7 +48,7 @@ textarea { font: 11px/1.4 ui-monospace, monospace; resize: vertical; white-space
 button { font: inherit; font-weight: 600; color: var(--text); background: var(--rule); border: 0; border-radius: 5px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
 button:hover { filter: brightness(1.2); } button:disabled { opacity: .55; cursor: default; }
 button.primary { background: var(--text); color: #0c1633; } button.quiet { background: none; color: var(--muted); padding: 4px 6px; text-decoration: underline; text-underline-offset: 3px; }
-#run, #find-route, #welcome-example { background: var(--route); color: #2a1e00; }
+#run, #find-route, #welcome-example, #guide-close { background: var(--route); color: #2a1e00; }
 :focus-visible { outline: 1px solid var(--muted); outline-offset: 2px; }
 input:not([type=checkbox], [type=range]):focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--muted); }
 /* The open lists. A browser without base-select shows its own, but the closed box looks the same everywhere. */
