@@ -10,6 +10,7 @@ import { DAY_MAP, NIGHT_MAP } from "./assets.js";
 
 const KM = 1 / 6378;
 const TRAIL_POINTS = 48;
+const PIN_HEIGHT = 1.002; // just off the ground, so that the globe does not hide it
 const LARGE_TRAILS = 32; // satellites with a trail when there are too many for all
 const TRAIL_FRACTION = 0.3; // of one orbit
 export const COLORS = { open: "#3ddc97", blocked: "#ff6262", route: "#ffc53d", routeIdle: "#8a7436", a: "#7cc7ff", b: "#f59bff", other: "#dfe7ff",
@@ -129,6 +130,36 @@ void main() {
   if (gl_FragColor.a < 0.01) discard;
   #include <colorspace_fragment>
 }`;
+// A message: a glowing ball in the air and, near the ground, its light on the ground, which takes the shape of the globe. The globe never cuts
+// it. Past the horizon it fades. It always has the same size on the screen.
+const MESSAGE_SIZE = 52; // with its glow, in pixels
+const MESSAGE_GAP = 15; // pixels between two messages that go together, so that both are seen
+const HORIZON_FADE = 0.02; // radians to each side of the horizon
+const LANDED_SIZE = 1.9; // how large it gets while it fades at its destination
+const MESSAGE_VERTEX = `
+varying vec2 vPoint; uniform vec3 place; uniform float size; uniform vec2 shift; uniform float viewHeight;
+void main() {
+  vPoint = position.xy;
+  vec4 centre = viewMatrix * vec4(place, 1.0);
+  float height = length(place), radius = size * -centre.z / (projectionMatrix[1][1] * viewHeight);
+  vec2 offset = vPoint * radius;
+  vec3 up = place / height, right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  right = normalize(right - up * dot(right, up));
+  vec3 lying = normalize(place + right * offset.x + cross(up, right) * offset.y) * height;
+  float inAir = smoothstep(0.0, 2.0 * radius, height - ${PIN_HEIGHT.toFixed(4)});
+  gl_Position = projectionMatrix * mix(viewMatrix * vec4(lying, 1.0), centre + vec4(offset, 0.0, 0.0), inAir);
+  gl_Position.xy += shift * gl_Position.w;
+}`;
+const MESSAGE_FRAGMENT = `
+varying vec2 vPoint; uniform vec3 color; uniform float strength; uniform float reveal;
+void main() {
+  float d = length(vPoint);
+  float core = 1.0 - smoothstep(0.34, 0.42, d);
+  float halo = pow(max(1.0 - d, 0.0), 2.0) * 0.7;
+  gl_FragColor = vec4(mix(color, vec3(1.0), 0.75 * (1.0 - smoothstep(0.0, 0.3, d))), max(core, halo) * strength * reveal);
+  if (gl_FragColor.a < 0.01) discard;
+  #include <colorspace_fragment>
+}`;
 // Under the title: how much larger, and its centre as a share of the height. It keeps a gap below the buttons, also a share of the
 // height. Without room for that it gets smaller, and from the smallest size on it goes lower.
 const LOW_ZOOM = 1.55, SMALLEST_LOW_ZOOM = 1.24, LOW_CENTRE = 0.96, TITLE_GAP = 0.08, SMALLEST_TITLE_GAP_PX = 40;
@@ -141,7 +172,6 @@ const GLIDE_MS = 2000;
 const LONGEST_FRAME_MS = 50; // a frame that takes longer delays a movement instead of making it jump
 const FOLLOW_PER_S = 3.1, FOLLOW_EASE_MS = 1500; // how fast the view turns to the message, and how long it takes to get to that speed
 const CABLE_POINTS = 48;
-const PIN_HEIGHT = 1.002; // just off the ground, so that the globe does not hide it
 // The camera starts over the longitude of Catalonia and well south of it, so that Catalonia (41.8 N, 1.5 E) is in the middle of the part of
 // the Earth that shows under the title.
 const HOME = onGlobe({ lat: 12, lon: 1.5 }).setLength(4.46);
@@ -172,7 +202,8 @@ export class OrbitScene {
     this.arePinsComing = false; // with the first simulation, when they were not there before
     this.#addSky();
     this.#addEarth();
-    this.#addMessage();
+    this.messages = [this.#addMessage(), this.#addMessage()];
+    this.messagesCentre = new THREE.Vector3();
     this.pinShape = pinTexture(this.renderer.getPixelRatio());
     this.setPins([]);
     this.stations = [];
@@ -275,17 +306,16 @@ export class OrbitScene {
   }
 
   #addMessage() {
-    const geometry = dynamicGeometry(1, "tint", 3);
-    geometry.attributes.tint.setXYZ(0, ...rgb.route.toArray());
-    geometry.setAttribute("size", new THREE.BufferAttribute(new Float32Array([52]), 1));
-    this.message = new THREE.Points(geometry, new THREE.ShaderMaterial({
-      vertexShader: POINT_VERTEX, fragmentShader: POINT_FRAGMENT, transparent: true, depthWrite: false,
-      uniforms: { ratio: { value: this.renderer.getPixelRatio() }, reveal: this.reveal },
+    const message = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 16, 16), new THREE.ShaderMaterial({
+      vertexShader: MESSAGE_VERTEX, fragmentShader: MESSAGE_FRAGMENT, transparent: true, depthWrite: false, depthTest: false, // #drawMessages leaves out the far side
+      uniforms: { place: { value: new THREE.Vector3() }, size: { value: MESSAGE_SIZE }, shift: { value: new THREE.Vector2() }, color: { value: rgb.route },
+        strength: { value: 1 }, viewHeight: this.viewHeight, reveal: this.reveal },
     }));
-    this.message.frustumCulled = false;
-    this.message.renderOrder = 4;
-    this.message.visible = false;
-    this.scene.add(this.message);
+    message.frustumCulled = false;
+    message.renderOrder = 4;
+    message.visible = false;
+    this.scene.add(message);
+    return message;
   }
 
   /** Show these pins, [{name, lat, lon}], on the globe. With a simulation, setSimulation does it. */
@@ -490,16 +520,16 @@ export class OrbitScene {
     return lines;
   }
 
-  /** Keep the message on the near side of the Earth until the user drags the view. */
+  /** Keep the messages on the near side of the Earth until the user drags the view. */
   followMessage() {
     this.following = true;
     this.followedMs = 0;
   }
 
-  #turnToMessage(elapsed) {
+  #turnToMessages(elapsed) {
     this.followedMs += elapsed;
     const share = 1 - Math.exp((-FOLLOW_PER_S * Math.min(this.followedMs / FOLLOW_EASE_MS, 1) * elapsed) / 1000);
-    const target = this.message.position.clone().normalize();
+    const target = this.messagesCentre.clone().normalize();
     target.y = Math.min(Math.max(target.y, -0.75), 0.75); // stay off the poles, where the view would spin
     const { position } = this.camera, distance = position.length();
     position.normalize().lerp(target.normalize(), share).setLength(distance);
@@ -511,10 +541,10 @@ export class OrbitScene {
     for (const { onEarth, world } of [...this.pins, ...this.stations]) world.copy(onEarth).applyAxisAngle(this.earth.up, this.earth.rotation.y);
   }
 
-  /** links: [{a, b, open}], bold: [{a, b, color, cable}], message: {from, to, progress, cable} or nothing.
-   *  A cable follows the ground. named: the satellites and stations of the path, which get a label.
+  /** links: [{a, b, open}], bold: [{a, b, color, cable}], messages: up to two, [{from, to, progress, cable, color, landing}].
+   *  A cable follows the ground. landing goes from 0 to 1 while a message fades into its destination. named: the satellites and stations of the path, which get a label.
    *  lit: satellites to mark as in sight. All are indices of satellites or pins; a or b is null when hidden. */
-  draw(time, { a, b, links, bold, lit = [], message, named = [] }) {
+  draw(time, { a, b, links, bold, lit = [], messages = [], named = [] }) {
     const now = performance.now(), elapsed = Math.min(now - (this.drawnAt ?? now), LONGEST_FRAME_MS);
     this.drawnAt = now;
     this.controls.update();
@@ -532,20 +562,59 @@ export class OrbitScene {
       this.#drawPoints(a, b, lit);
       this.#drawTrails(time, a, b, bold);
       this.#drawLinks(links, bold);
-      this.message.visible = Boolean(message);
-      if (message) {
-        const { from, to, progress, cable } = message;
-        if (cable) this.message.position.copy(this.#alongCable(from, to, progress));
-        else this.message.position.lerpVectors(this.current[from], this.current[to], progress);
-        if (this.following && !this.glide) this.#turnToMessage(elapsed);
-      }
+      this.#moveMessages(messages);
+      if (messages.length && this.following && !this.glide) this.#turnToMessages(elapsed);
     }
     this.camera.lookAt(this.controls.target);
+    this.camera.updateMatrixWorld();
+    this.#drawMessages(messages);
     this.#drawPins(a, b);
     this.renderer.render(this.scene, this.camera);
     if (this.isEarthLoaded) this.canvas.classList.add("ready"); // it fades in with the Earth already drawn
     this.#drawLabels(a, b, named);
   }
+
+  #moveMessages(messages) {
+    this.messagesCentre.setScalar(0);
+    this.messages.forEach((mesh, n) => {
+      mesh.visible = n < messages.length;
+      if (!mesh.visible) return;
+      const { from, to, progress, cable } = messages[n], place = mesh.material.uniforms.place.value;
+      if (cable) place.copy(this.#alongCable(from, to, progress));
+      else place.lerpVectors(this.current[from], this.current[to], progress);
+      this.messagesCentre.add(place);
+    });
+  }
+
+  #drawMessages(messages) {
+    messages.forEach(({ color, landing }, n) => {
+      const { uniforms } = this.messages[n].material, eased = 1 - (1 - landing) ** 2;
+      uniforms.color.value = rgb[color];
+      uniforms.size.value = MESSAGE_SIZE * (1 + (LANDED_SIZE - 1) * eased);
+      uniforms.strength.value = (1 - eased) * THREE.MathUtils.smoothstep(this.#overHorizon(uniforms.place.value), -HORIZON_FADE, HORIZON_FADE);
+      uniforms.shift.value.setScalar(0);
+    });
+    if (messages.length > 1 && !messages.some(({ landing }) => landing)) this.#partMessages(messages[0]);
+  }
+
+  /** Move two messages that are in the same place a little to each side of their way, only on the screen. */
+  #partMessages({ from, to }) {
+    const { clientWidth: width, clientHeight: height } = this.canvas, [one, other] = this.messages.map(({ material }) => material.uniforms);
+    const [here, there, start, end] = [one.place.value, other.place.value, this.current[from], this.current[to]].map((world) => this.#screenPosition(world));
+    const apart = MESSAGE_GAP - Math.hypot(here.x - there.x, here.y - there.y), length = Math.hypot(end.x - start.x, end.y - start.y);
+    if (apart <= 0 || length < 1) return;
+    one.shift.value.set(-(end.y - start.y) / length / width, -(end.x - start.x) / length / height).multiplyScalar(apart);
+    other.shift.value.copy(one.shift.value).negate();
+  }
+
+  /** How far a place is from going behind the Earth, in radians. Negative when it is behind. */
+  #overHorizon(world) {
+    const eye = this.camera.position;
+    return Math.acos(1 / eye.length()) + Math.acos(Math.min(1 / world.length(), 1)) - eye.angleTo(world);
+  }
+
+  /** Where a satellite, pin or station is on the screen, {x, y, visible}. */
+  onScreen(index) { return this.#screenPosition(this.current[index]); }
 
   #colorOf(i, a, b) { return i === a ? rgb.a : i === b ? rgb.b : rgb.other; }
 

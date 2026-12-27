@@ -168,6 +168,16 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #rows { max-height: 154px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #gantt { display: block; width: 100%; cursor: pointer; }
 #timeline .controls { flex-wrap: wrap; } #link-mode { max-width: 190px; text-overflow: ellipsis; } #record.on { color: var(--blocked); }
 #labels span { position: absolute; left: 0; top: 0; font-size: 12px; font-weight: 600; white-space: nowrap; text-shadow: 0 0 4px var(--space), 0 0 4px var(--space); pointer-events: none; will-change: transform; }
+/* Times that float up over the destination, whose place on the screen is the corner of #arrivals. The first goes higher, with room for the second below. */
+#arrivals { position: absolute; left: 0; top: 0; pointer-events: none; }
+#arrivals p { --rise: -34px; position: absolute; left: 0; bottom: 28px; white-space: nowrap; translate: -50% var(--rise); font-size: 24px; font-weight: 750; line-height: 1.1; text-shadow: 0 0 3px var(--space), 0 0 8px var(--space), 0 1px 14px var(--space); animation: float-up 2.2s cubic-bezier(.12, .75, .25, 1); }
+#arrivals p + p { --rise: -4px; }
+#arrivals span { position: absolute; left: calc(100% + 9px); bottom: 1px; font-size: 18px; animation: pop-in .4s .8s cubic-bezier(.3, 1.5, .6, 1) backwards; } #arrivals .faster { color: var(--open); } #arrivals .slower { color: var(--blocked); }
+#arrivals.done { animation: float-away 1s 2s ease-in forwards; } #arrivals.race.done { animation-delay: 3.8s; }
+@keyframes float-up { from { translate: -50% 26px; scale: .5; opacity: 0; } 14% { scale: 1.15; opacity: 1; } 30% { scale: 1; } }
+@keyframes pop-in { from { scale: .4; opacity: 0; } }
+@keyframes float-away { to { translate: 0 -30px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #arrivals p, #arrivals span { animation-name: appear; } #arrivals.done { animation-name: disappear; } } @keyframes appear { from { opacity: 0; } } @keyframes disappear { to { opacity: 0; } }
 #messages { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(520px, 90vw); display: grid; justify-items: center; gap: 8px; z-index: 3; pointer-events: none; }
 @media (min-width: 1001px) { #messages { left: 323px; right: 320px; width: auto; max-width: none; transform: none; } } /* between the panels */
 .message { pointer-events: auto; max-width: 520px; display: flex; align-items: flex-start; gap: 6px; padding: 9px 8px 9px 14px; border-radius: 6px; background: #5a3c00; color: #ffeec2; } #urgent-warnings { background: var(--route); color: #2a1e00; } #urgent-warnings p + p { margin-top: 6px; }

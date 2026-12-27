@@ -13,6 +13,7 @@
 <body>
 <main id="stage" aria-label="3D view of the Earth, the satellites and the pins">
   <div id="labels" aria-hidden="true"></div>
+  <div id="arrivals" aria-hidden="true"></div>
   <div id="messages">
     <div id="urgent-warnings" class="message" hidden><div id="urgent-warnings-text" role="status"></div><button type="button" id="urgent-warnings-close" class="remove" title="Close" aria-label="Close this message">×</button></div>
     <div id="notice" class="message" hidden><p id="notice-text" role="status"></p><button type="button" id="notice-close" class="remove" title="Close" aria-label="Close this message">×</button></div>
@@ -345,7 +346,7 @@
       <section id="guide-cable">
         <h3></h3>
         <div class="text"><article>
-          <p>With Starlink and a pin as the destination, <strong>Find path</strong> looks for two paths, one through space and one by cable, and compares when they arrive. <span class="on-wide">Click on</span><span class="on-narrow">Tap</span> either one to play it on the globe, as many times as you like.</p>
+          <p>With Starlink and a pin as the destination, <strong>Find path</strong> looks for two paths, one through space and one by cable, and sends a message along both at once: yellow through space, orange by cable. When each one arrives, the time it took floats up, and then how much faster or slower it was than the other. <span class="on-wide">Click on</span><span class="on-narrow">Tap</span> either time to play only that one. <strong>Find path</strong> runs the race again, from the moment shown in the timeline.</p>
           <div class="compare">
             <section>
               <h4>Through space</h4>
@@ -446,8 +447,8 @@
     <label class="inline">Max laser range, km <input type="number" id="range" min="1" step="any" placeholder="No limit"></label>
     <button type="button" id="find-route">Find path</button>
     <div id="route-choice" role="group" aria-label="Way" hidden>
-      <button type="button" id="route-space" title="Play from the start"><span>Through space</span><strong></strong><small></small><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 6.2a5.2 5.2 0 1 1-.3 3M3 2.8v3.6h3.6"/></svg></button>
-      <button type="button" id="route-ground" title="Play from the start"><span>Down to cable</span><strong></strong><small></small><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 6.2a5.2 5.2 0 1 1-.3 3M3 2.8v3.6h3.6"/></svg></button>
+      <button type="button" id="route-space" title="Play only this one from the start"><span>Through space</span><strong></strong><small></small><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 6.2a5.2 5.2 0 1 1-.3 3M3 2.8v3.6h3.6"/></svg></button>
+      <button type="button" id="route-ground" title="Play only this one from the start"><span>Down to cable</span><strong></strong><small></small><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 6.2a5.2 5.2 0 1 1-.3 3M3 2.8v3.6h3.6"/></svg></button>
     </div>
     <p id="route-note" hidden></p>
     <ol id="route"></ol>
