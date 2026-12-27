@@ -11,6 +11,7 @@ import { ListWindow } from "./list-window.js";
 import { isNarrow, openPanel, setUpPanel, showGlobe } from "./top-panel.js";
 import { TimelineWindow } from "./timeline-window.js";
 import { TimeRuler } from "./time-ruler.js";
+import { PairChart } from "./pair-chart.js";
 import { TimeView } from "./time-view.js";
 import { setUpGuide } from "./guide.js";
 import { confirmRemoval } from "./confirm-removal.js";
@@ -18,7 +19,7 @@ import { readSimulation, simulationText } from "./simulation-file.js";
 import { readShareText, satellitesOf, shareText } from "./share-link.js";
 import { DateField } from "./date-field.js";
 import { SatelliteSelect } from "./satellite-select.js";
-import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawQuality, drawRows, rowsHit } from "./charts.js";
+import { EDGE, LABEL_WIDTH, ROW_HEIGHT, drawRows, rowsHit } from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
 const REPLAY_SECONDS = 6;
@@ -158,6 +159,7 @@ const groundList = new GroundList({ getPins: () => pins, onChange: changePins, o
 const view = new TimeView(() => (lastDetail = 0));
 const ruling = { onSeek: seek, onHold: (value) => (isHeld = value), onPath: () => playPath({ pauses: !playing }), getTime: () => time };
 const ruler = new TimeRuler($("ruler"), view, ruling);
+const pairChart = new PairChart($("pair-chart"), ruling);
 const timelineWindow = new TimelineWindow({
   isShown: (record) => selected.has(record), onSelect: select, onRemove: removeFromList, onPick: pickRow, view, ruling,
 });
@@ -731,7 +733,7 @@ function showPair() {
   $("from-links").textContent = pair ? `From ${nameOf(a)}` : "Satellites in sight";
   $("csv").textContent = isLarge() ? `Windows from ${nameOf(a)}` : "All windows";
   $("facts").classList.toggle("rows", !pair);
-  $("chart").hidden = $("csv-pair").hidden = !pair;
+  $("pair-chart").hidden = $("csv-pair").hidden = !pair;
   if (pair) $("share").textContent = `${((100 * timeInSight(spans)) / sim.duration).toFixed(1)}%`;
   else $("distance").textContent = km(overGround(sim.satellites[a].pin, sim.satellites[b].pin));
   $("chart").setAttribute("aria-label", withPin ? "Elevation of the satellite over time" : "Clearance of the link above the Earth over time");
@@ -1069,7 +1071,7 @@ function showDetails() {
 /** Move the line of the time over the charts. This runs in every frame, unlike the details, so it only does what is needed. */
 function showTime() {
   ruler.draw(time, sim.startMs, pathMark);
-  if (pair) drawQuality($("chart"), pair.quality, time / sim.duration, isPin(a) || isPin(b) ? { unit: "°", offset: sim.minElevation } : { unit: " km" });
+  if (pair) pairChart.draw(pair.quality, time, sim.duration, isPin(a) || isPin(b) ? { unit: "°", offset: sim.minElevation } : { unit: " km" });
   const inRoute = routeRows();
   const count = rowSatellites.length, height = Math.min(count * ROW_HEIGHT, $("rows").clientHeight - RULER_HEIGHT);
   const rowAt = (n) => {
@@ -1207,7 +1209,6 @@ $("csv-all").addEventListener("click", () => attempt($("csv-all"), () => downloa
 $("play").addEventListener("click", togglePlaying);
 $("link-mode").addEventListener("change", () => (lastDetail = 0));
 $("record").addEventListener("click", () => attempt(null, async () => toggleRecording()));
-$("chart").addEventListener("click", (event) => seek((event.offsetX / $("chart").clientWidth) * sim.duration));
 $("gantt").addEventListener("click", (event) => {
   const { row, progress } = rowsHit($("gantt"), event, { scroll: $("rows").scrollTop });
   const other = rowSatellites[row];
