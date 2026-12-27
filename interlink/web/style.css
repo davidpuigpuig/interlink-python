@@ -262,7 +262,7 @@ dialog::backdrop { background: #03071499; }
   #deck { position: fixed; inset: auto 0 0; z-index: 1; height: var(--height); display: flex; flex-direction: column; border-radius: 14px 14px 0 0; background: var(--solid-panel); overflow: hidden; transition: opacity .9s .5s, translate 1.1s .5s cubic-bezier(.2, .7, .2, 1), visibility 0s .5s; }
   #deck:has(> #deck-pages > #timeline[hidden]) { display: none; } .is-opening #deck { opacity: 0; visibility: hidden; translate: 0 40px; transition: none; }
   #deck-tabs { flex: none; display: grid; padding: 8px 8px 0; } #deck-pages { flex: 1; min-height: 0; display: flex; }
-  #deck-pages > .panel { border-radius: 0; background: none; } #timeline { order: -1; align-self: flex-start; } #inspector { overscroll-behavior: contain; }
+  #deck-pages > .panel { border-radius: 0; background: none; } #timeline { order: -1; align-self: flex-start; } #inspector { overscroll-behavior: auto contain; } /* sideways, the finger moves the deck */
   /* While choosing an end, the keyboard covers the lower part of the screen, so the list goes up over the globe. */
   #deck:has(#inspector .options:not([hidden])) { z-index: 8; height: calc(100% - var(--bar)); }
   #find-route { scroll-margin-top: 14px; }
