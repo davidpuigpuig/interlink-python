@@ -356,7 +356,7 @@ export class OrbitScene {
   /** Put the centre of the Earth where the panels leave room, or low under the title. */
   #place() {
     const { clientWidth: width, clientHeight: height } = this.container, { left, right, bottom, fits } = this.insets, { low, open } = this.now;
-    const zoom = fits ? FILL * Math.min(width, height - bottom * open) / height : 1;
+    const zoom = fits ? FILL * Math.min(width - right * open, height - bottom * open) / height : 1;
     const radius = (zoom * height) / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / Math.sqrt(HOME.lengthSq() - 1); // of the Earth, in pixels, seen from HOME
     const top = this.titleBottomNow + Math.max(TITLE_GAP * height, SMALLEST_TITLE_GAP_PX);
     const lowZoom = THREE.MathUtils.clamp((LOW_CENTRE * height - top) / radius, SMALLEST_LOW_ZOOM, LOW_ZOOM);

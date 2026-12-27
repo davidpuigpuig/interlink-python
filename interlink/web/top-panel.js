@@ -13,11 +13,6 @@ export function openPanel(isOpen) {
 
 const isPanelOpen = () => document.body.classList.contains("has-panel");
 
-/** After something that is seen on the globe, asked for further down the page. */
-export function showGlobe() {
-  if (isNarrow()) scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-}
-
 export function setUpPanel() {
   $("open-panel").addEventListener("click", () => openPanel(!isPanelOpen()));
   $("shade").addEventListener("click", () => openPanel(false));

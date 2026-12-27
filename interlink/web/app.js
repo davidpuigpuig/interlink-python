@@ -8,7 +8,8 @@ import { catalogNumber, recordKey } from "./records.js";
 import { GroundList } from "./ground-list.js";
 import { GrowingList } from "./growing-list.js";
 import { ListWindow } from "./list-window.js";
-import { isNarrow, openPanel, setUpPanel, showGlobe } from "./top-panel.js";
+import { isNarrow, openPanel, setUpPanel } from "./top-panel.js";
+import { fitDeck, setUpDeck, showInDeck } from "./deck.js";
 import { TimelineWindow } from "./timeline-window.js";
 import { TimeRuler } from "./time-ruler.js";
 import { TimeView } from "./time-view.js";
@@ -531,7 +532,6 @@ async function run({ chooseEnds = currentEnds } = {}) {
   $("rows").scrollTop = 0;
   scene.setSimulation(sim);
   openPanel(false);
-  showGlobe();
   if (pins.length) $("link-mode").value = "from";
   for (const select of [fromSelect, toSelect]) select.setSatellites(sim.satellites);
   view.reset(sim.duration);
@@ -944,12 +944,11 @@ function showRoute(hops, unused, ready) {
   summary.append(text);
   $("copy-link").hidden = false;
   playPath({ pauses: true });
-  showGlobe();
   view.showPath(sentAt, deliveredAt);
   $("route").replaceChildren(summary, ...hops.map((hop) => {
     const item = document.createElement("li"), button = Object.assign(document.createElement("button"), { type: "button" });
     button.append(element("span", `${nameOf(hop.sender)} to ${nameOf(hop.receiver)}${hop.cable_km ? ", by cable" : ""}`), element("span", total < SHORT_ROUTE_S ? `+${duration(hop.start_s - ready)}` : clockAt(hop.start_s).slice(11, 19)));
-    button.addEventListener("click", () => { seek(hop.start_s); showGlobe(); });
+    button.addEventListener("click", () => seek(hop.start_s));
     item.append(button);
     return item;
   }));
@@ -964,9 +963,9 @@ async function downloadSteps(pairWanted, filename) {
 function fitScene() {
   const covered = (id, size) => ($(id).hidden ? 0 : $(id)[size]);
   if (isNarrow()) {
-    const timeline = $("timeline"), bottom = timeline.hidden ? 0 : Math.max(0, $("stage").offsetTop + $("stage").offsetHeight - timeline.offsetTop);
+    const { right, bottom } = fitDeck();
     document.body.style.setProperty("--covered", `${bottom}px`);
-    scene.setInsets({ left: 0, right: 0, bottom, fits: true });
+    scene.setInsets({ left: 0, right, bottom, fits: true });
   } else scene.setInsets({ left: covered("setup", "offsetWidth"), right: covered("inspector", "offsetWidth"), bottom: covered("timeline", "offsetHeight"), fits: false });
 }
 
@@ -1144,6 +1143,7 @@ function toggleRecording() {
 
 setUpGuide();
 setUpPanel();
+setUpDeck(fitScene);
 $("urgent-warnings-close").addEventListener("click", closeUrgentWarnings);
 $("warnings").addEventListener("beforetoggle", ({ newState }) => {
   if (newState !== "open") return;
@@ -1169,7 +1169,7 @@ clearTitle({ isSmooth: false });
 const openPicker = () => picker.open(new Set(listed.map(recordKey)));
 $("add").addEventListener("click", openPicker);
 $("welcome-add").addEventListener("click", () => (isNarrow() ? openPanel(true) : openPicker()));
-$("place-on-globe").addEventListener("click", () => { openPanel(false); showGlobe(); notify("Tap the globe to put a pin there.", { passing: true }); });
+$("place-on-globe").addEventListener("click", () => { openPanel(false); notify("Tap the globe to put a pin there.", { passing: true }); });
 $("expand-list").addEventListener("click", () => listWindow.open());
 $("expand-rows").addEventListener("click", () => { timelineWindow.open(wholeTimeline()); lastDetail = 0; });
 $("rows").addEventListener("scroll", () => (lastDetail = 0));
@@ -1190,7 +1190,7 @@ $("elevation").addEventListener("change", () => changePins(pins));
 $("now").addEventListener("click", () => (startField.date = new Date()));
 $("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), () => run()); });
 $("swap").addEventListener("click", () => choosePair(b, a));
-$("find-route").addEventListener("click", () => attempt($("find-route"), findPaths));
+$("find-route").addEventListener("click", () => attempt($("find-route"), async () => { await findPaths(); showInDeck($("find-route")); }));
 $("copy-link").addEventListener("click", () => attempt($("copy-link"), copyLink));
 $("welcome-example").addEventListener("click", () => openPath(pathToOpen ?? EXAMPLE));
 addEventListener("hashchange", () => { if (new URLSearchParams(location.hash.slice(1)).has("v")) location.reload(); }); // a link opened over this page
