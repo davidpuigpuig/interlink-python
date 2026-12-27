@@ -169,7 +169,7 @@ const FILL = 1.3; // with fits, the height of the view at a zoom of 1 over the f
 const STAGES = { // low: the Earth is a horizon under the title. open: the panels are there, and what is simulated is drawn
   title: { low: 1, open: 0 }, plain: { low: 0, open: 0 }, simulation: { low: 0, open: 1 },
 };
-const GLIDE_MS = 2000;
+const GLIDE_MS = 2000, NEARLY = 0.9; // of the way
 const LONGEST_FRAME_MS = 50; // a frame that takes longer delays a movement instead of making it jump
 const FOLLOW_PER_S = 3.1, FOLLOW_EASE_MS = 1500; // how fast the view turns to the message, and how long it takes to get to that speed
 const CABLE_POINTS = 48;
@@ -247,11 +247,13 @@ export class OrbitScene {
     this.stage = stage;
     const to = stage.open ? this.arrival : stage.low ? HOME.clone().applyAxisAngle(this.earth.up, this.earth.rotation.y) : null;
     this.arrival = null;
+    if (to && this.following && this.messagesCentre.lengthSq()) to.copy(this.#towardsMessages().setLength(to.length())); // and on with them, without turning back
     this.glide = { elapsed: 0, before: { ...this.now }, from: this.camera.position.clone(), to, sun: this.sunBefore, isInstant: matchMedia("(prefers-reduced-motion: reduce)").matches };
     this.sunBefore = null;
   }
 
-  get isGliding() { return this.glide !== null; }
+  /** Whether the view still has a good part of its glide ahead. */
+  get isFarOff() { return this.glide !== null && !(this.glide.eased > NEARLY); }
 
   #moveGlide(elapsed) {
     const { before, from, to, isInstant } = this.glide, { stage } = this;
@@ -266,7 +268,6 @@ export class OrbitScene {
     }
     if (progress === 1) {
       this.glide = null;
-      this.followedMs = 0;
       if (stage.open) this.arePinsComing = false;
     }
   }
@@ -527,13 +528,19 @@ export class OrbitScene {
     this.followedMs = 0;
   }
 
-  #turnToMessages(elapsed) {
-    this.followedMs += elapsed;
-    const share = 1 - Math.exp((-FOLLOW_PER_S * Math.min(this.followedMs / FOLLOW_EASE_MS, 1) * elapsed) / 1000);
+  #towardsMessages() {
     const target = this.messagesCentre.clone().normalize();
     target.y = Math.min(Math.max(target.y, -0.75), 0.75); // stay off the poles, where the view would spin
-    const { position } = this.camera, distance = position.length();
-    position.normalize().lerp(target.normalize(), share).setLength(distance);
+    return target.normalize();
+  }
+
+  /** During a glide it turns the place where the view arrives, so that the glide goes on into the turn without a stop. */
+  #turnToMessages(elapsed) {
+    const position = this.glide ? this.glide.to : this.camera.position;
+    if (!position) return;
+    this.followedMs += elapsed;
+    const share = 1 - Math.exp((-FOLLOW_PER_S * Math.min(this.followedMs / FOLLOW_EASE_MS, 1) * elapsed) / 1000), distance = position.length();
+    position.normalize().lerp(this.#towardsMessages(), share).setLength(distance);
   }
 
   #turnEarth(time) {
@@ -564,7 +571,7 @@ export class OrbitScene {
       this.#drawTrails(time, a, b, bold);
       this.#drawLinks(links, bold);
       this.#moveMessages(messages);
-      if (messages.length && this.following && !this.glide) this.#turnToMessages(elapsed);
+      if (messages.length && this.following) this.#turnToMessages(elapsed);
     }
     this.camera.lookAt(this.controls.target);
     this.camera.updateMatrixWorld();

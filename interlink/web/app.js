@@ -392,11 +392,19 @@ function tellProgress(text) {
 
 const nextFrame = () => new Promise(requestAnimationFrame);
 
+/** On a narrow screen, the GitHub link leaves its corner and the warnings come in there, if there are any: see #code in style.css. Resolves when they are in place. */
+async function swapCorner() {
+  document.body.classList.add("is-nearly-open");
+  await Promise.allSettled([$("code"), $("open-warnings")].flatMap((each) => each.getAnimations()).map(({ finished }) => finished));
+}
+
 /** Bring in the first satellites, once everything about them is calculated and drawn, so that the movement starts smoothly. */
 async function reveal() {
   if (!progress) return;
   for (let frames = 0; frames < 3; frames++) await nextFrame();
+  await swapCorner();
   tellProgress("");
+  document.body.classList.remove("is-nearly-open");
 }
 
 /** Load the satellites of a shared path or the example, simulate them from now with its settings, and find the path at the start. */
@@ -445,6 +453,7 @@ async function openPath(shared) {
       if (!isCurrent()) return;
       if (areBothHere) {
         tellProgress("Finding the path");
+        swapCorner(); // meanwhile
         await nextFrame();
         await nextFrame();
         await findPaths();
@@ -562,9 +571,8 @@ async function run({ chooseEnds = currentEnds } = {}) {
   showPair();
   applySelection();
   setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-  if (!opening) await reveal(); // a path is looked for first
-  if (sim !== result) return;
   showWarnings([...copyWarnings(satellites), ...lostEndWarnings(lostEnds, satellites), ...leftOutWarnings(satellites), ...dateWarnings()]);
+  if (!opening) await reveal(); // a path is looked for first
 }
 
 const countOf = (count) => `${count.toLocaleString("en")} ${count === 1 ? "satellite" : "satellites"}`;
@@ -1166,7 +1174,7 @@ function frame(now) {
   if (!sim) { scene.draw(0, { links: [], bold: [] }); return; }
   view.move(now);
   if (!isOnPath()) { keepsSpeed = false; speedUp(); }
-  const isWaiting = progress !== "" || (scene.isGliding && route !== null) || view.isZoomingOut; // the message leaves when the view is there, and the time bar zooms out with the time still
+  const isWaiting = progress !== "" || (scene.isFarOff && route !== null) || view.isZoomingOut; // the message leaves when the view is nearly there, and the time bar zooms out with the time still
   if (playing && !isHeld && !isWaiting) {
     const before = time;
     advance(elapsed);
