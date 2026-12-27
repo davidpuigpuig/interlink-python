@@ -13,6 +13,7 @@ import { isNarrow, openPanel, setUpPanel } from "./top-panel.js";
 import { fitDeck, setUpDeck, showInDeck } from "./deck.js";
 import { TimelineWindow } from "./timeline-window.js";
 import { TimeRuler } from "./time-ruler.js";
+import { MiniTime } from "./mini-time.js";
 import { PairChart } from "./pair-chart.js";
 import { Arrivals } from "./arrivals.js";
 import { TimeView } from "./time-view.js";
@@ -173,6 +174,7 @@ const groundList = new GroundList({ getPins: () => listedPins, getEnds: endItems
 const view = new TimeView(() => (lastDetail = 0));
 const ruling = { onSeek: seek, onHold: (value) => (isHeld = value), onPath: () => playPath({ pauses: !playing }), getTime: () => time };
 const ruler = new TimeRuler($("ruler"), view, ruling);
+const miniTime = new MiniTime($("mini-time"), ruling);
 const pairChart = new PairChart($("pair-chart"), ruling);
 const arrivals = new Arrivals($("arrivals"));
 const timelineWindow = new TimelineWindow({
@@ -1069,8 +1071,10 @@ function landMessages(before) {
 function setPlaying(value) {
   playing = value;
   if (playing && time >= sim.duration) seek(0);
-  $("play").classList.toggle("playing", playing);
-  $("play").title = $("play").ariaLabel = playing ? "Pause" : "Play";
+  for (const button of [$("play"), $("mini-play")]) {
+    button.classList.toggle("playing", playing);
+    button.title = button.ariaLabel = playing ? "Pause" : "Play";
+  }
 }
 
 function togglePlaying() {
@@ -1126,6 +1130,7 @@ function showDetails() {
 /** Move the line of the time over the charts. This runs in every frame, unlike the details, so it only does what is needed. */
 function showTime() {
   ruler.draw(time, sim.startMs, pathMark);
+  miniTime.draw(time, sim.duration);
   if (pair) pairChart.draw(pair.quality, time, sim.duration, isPin(a) || isPin(b) ? { unit: "°", offset: sim.minElevation } : { unit: " km" });
   const inRoute = routeRows();
   const count = rowSatellites.length, height = Math.min(count * ROW_HEIGHT, $("rows").clientHeight - RULER_HEIGHT);
@@ -1271,7 +1276,7 @@ $("speed").addEventListener("change", () => {
 $("csv").addEventListener("click", () => attempt($("csv"), async () => download(await api.windowsBlob(sim.id, a, hiddenSatellites()), "interlink-windows.csv")));
 $("csv-pair").addEventListener("click", () => attempt($("csv-pair"), () => downloadSteps([a, b], "interlink-pair-steps.csv")));
 $("csv-all").addEventListener("click", () => attempt($("csv-all"), () => downloadSteps(null, "interlink-all-steps.csv")));
-$("play").addEventListener("click", togglePlaying);
+for (const id of ["play", "mini-play"]) $(id).addEventListener("click", togglePlaying);
 $("link-mode").addEventListener("change", () => (lastDetail = 0));
 $("record").addEventListener("click", () => attempt(null, async () => toggleRecording()));
 $("gantt").addEventListener("click", (event) => {

@@ -28,6 +28,7 @@ export function showInDeck(element) {
 export function setUpDeck(onFit) {
   setUpSwipeTabs($("deck-tabs"), $("deck-pages"), { isOn: isNarrow, onMove: onFit });
   for (const id of ["deck", "tabs"]) moveWithPages($("deck-pages"), $(id), "translateY(calc(-1 * var(--rise, 0px)))");
+  moveWithPages($("deck-pages"), $("mini-time"), "translateY(calc(-1 * var(--rise, 0px) - 54px))", { visibility: ["hidden", "visible"] }); // its height and the space under the tabs
   $("inspector").addEventListener("focusin", ({ target }) => {
     if (isNarrow() && target.matches("[role=combobox]")) target.closest(".end").scrollIntoView({ block: "start" }); // room for its list, above the keyboard
   });

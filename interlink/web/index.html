@@ -407,6 +407,11 @@
   </div>
 </section>
 
+<div id="mini-time" role="group" aria-label="Time">
+  <button type="button" id="mini-play" class="play" title="Play" aria-label="Play"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="to-play" d="M4.8 3.2v9.6L12.6 8Z"/><path class="to-pause" d="M5 3.5v9M11 3.5v9"/></svg></button>
+  <div class="line"><input type="range" class="scrub" min="0" step="any" value="0" aria-label="Simulation time"><span class="handle" aria-hidden="true"></span></div>
+</div>
+
 <div id="deck">
 <div id="deck-tabs" class="swipe-tabs" role="group" aria-label="Under the globe"><button type="button" aria-controls="timeline">Timeline</button><button type="button" aria-controls="inspector">From and To</button></div>
 <div id="deck-pages" class="swipe-pages">
@@ -473,7 +478,7 @@
 
 <section id="timeline" class="panel" aria-label="Timeline" hidden>
   <div class="row controls">
-    <button type="button" id="play" class="primary" title="Play" aria-label="Play"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="to-play" d="M4.8 3.2v9.6L12.6 8Z"/><path class="to-pause" d="M5 3.5v9M11 3.5v9"/></svg></button>
+    <button type="button" id="play" class="play primary" title="Play" aria-label="Play"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="to-play" d="M4.8 3.2v9.6L12.6 8Z"/><path class="to-pause" d="M5 3.5v9M11 3.5v9"/></svg></button>
     <label class="inline">Speed <select id="speed">
       <option id="path-speed" hidden>This path</option><option id="slow-motion">Slow motion</option><option value="1">Real time</option><option value="20">20 s/s</option><option value="60">1 min/s</option><option value="300" selected>5 min/s</option><option value="900">15 min/s</option><option value="3600">1 h/s</option>
     </select></label>
