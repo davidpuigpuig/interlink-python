@@ -160,12 +160,14 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 .track span { position: absolute; height: 100%; } .track .mark { min-width: 8px; background: #ffc53d40; border: solid var(--route); border-width: 0 2px; } .track .hop { width: 1px; background: var(--route); opacity: .7; }
 /* It shows over the last hours, only with a pointer there. */
 .ruler .hint { grid-area: 1 / 2; justify-self: end; padding-left: 14px; background: linear-gradient(90deg, transparent, var(--solid-panel) 12px); color: var(--muted); font-size: 12px; line-height: 18px; pointer-events: none; opacity: 0; transition: opacity .15s; } .ruler.zoomed .hint { display: none; }
-.ruler .whole { display: none; grid-area: 2 / 1; justify-self: end; margin-right: calc(var(--edge) + 1px); padding: 4px 6px; background: none; line-height: 0; color: var(--muted); } .ruler .whole:hover { color: var(--text); background: var(--field); filter: none; } .ruler.zoomed .whole { display: block; } #big-ruler .whole { grid-row: 1; padding-block: 1px; }
+.ruler .whole { display: none; position: relative; grid-area: 2 / 1; justify-self: end; margin-right: calc(var(--edge) + 1px); padding: 4px 6px; background: none; line-height: 0; color: var(--muted); } .ruler .whole:hover { color: var(--text); background: var(--field); filter: none; } .ruler.zoomed .whole { display: block; } #big-ruler .whole { grid-row: 1; padding-block: 1px; }
+.ruler .whole::before { content: ""; position: absolute; inset: -12px 0 0 -12px; } /* more room for a finger */
+#big-ruler .whole::before { inset: 0 0 -12px -12px; }
 .whole svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 @media (hover: hover) { .ruler:hover { --track: #46588f; } .ruler:hover .hint { opacity: 1; } }
 /* Who sees the satellites of the rows, and how many now. */
 #viewer { grid-area: 1 / 1; display: flex; gap: .3em; min-width: 0; padding-right: 8px; color: var(--muted); font-size: 13px; line-height: 18px; white-space: nowrap; } #viewer strong { overflow: hidden; text-overflow: ellipsis; color: var(--sat-a); font-weight: 650; }
-#open-links { grid-area: 2 / 1; }
+#open-links { grid-area: 2 / 1; justify-self: start; } /* no wider than its text, or it would cover the button beside it */
 /* Only the rows in view are drawn: the space gives the scroll its length and the canvas stays in place. */
 #gantt { position: sticky; top: 42px; }
 #now { margin-right: -6px; } #expand-list { margin-right: -6px; }
