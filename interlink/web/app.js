@@ -1054,7 +1054,8 @@ function landMessages(before) {
 function setPlaying(value) {
   playing = value;
   if (playing && time >= sim.duration) seek(0);
-  $("play").textContent = playing ? "Pause" : "Play";
+  $("play").classList.toggle("playing", playing);
+  $("play").title = $("play").ariaLabel = playing ? "Pause" : "Play";
 }
 
 function togglePlaying() {

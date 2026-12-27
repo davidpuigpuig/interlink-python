@@ -165,6 +165,10 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #now { margin-right: -6px; } #expand-list { margin-right: -6px; }
 .expand { flex: none; background: none; padding: 4px; line-height: 0; color: var(--muted); } .expand:hover { color: var(--text); }
 .expand svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.close { flex: none; margin: -8px; padding: 8px; background: none; line-height: 0; color: var(--muted); } .close:hover { color: var(--text); background: var(--field); filter: none; }
+.close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+/* What is on their right must not move while the time runs, so the button and the menu of speeds keep their size. */
+#play svg { display: block; width: 18px; height: 1.4em; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } #play .to-pause { stroke-width: 3; } #play:not(.playing) .to-pause, #play.playing .to-play { display: none; } #speed { min-width: 126px; }
 #rows { max-height: 154px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #gantt { display: block; width: 100%; cursor: pointer; }
 #timeline .controls { flex-wrap: wrap; } #link-mode { max-width: 190px; text-overflow: ellipsis; } #record.on { color: var(--blocked); }
 #labels span { position: absolute; left: 0; top: 0; font-size: 12px; font-weight: 600; white-space: nowrap; text-shadow: 0 0 4px var(--space), 0 0 4px var(--space); pointer-events: none; will-change: transform; }

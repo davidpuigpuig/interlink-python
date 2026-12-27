@@ -472,7 +472,7 @@
 
 <section id="timeline" class="panel" aria-label="Timeline" hidden>
   <div class="row controls">
-    <button type="button" id="play" class="primary">Play</button>
+    <button type="button" id="play" class="primary" title="Play" aria-label="Play"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="to-play" d="M4.8 3.2v9.6L12.6 8Z"/><path class="to-pause" d="M5 3.5v9M11 3.5v9"/></svg></button>
     <label class="inline">Speed <select id="speed">
       <option id="path-speed" hidden>This path</option><option id="slow-motion">Slow motion</option><option value="1">Real time</option><option value="20">20 s/s</option><option value="60">1 min/s</option><option value="300" selected>5 min/s</option><option value="900">15 min/s</option><option value="3600">1 h/s</option>
     </select></label>
@@ -495,7 +495,7 @@
 
 <dialog id="picker" aria-labelledby="picker-title">
   <div class="picker">
-    <div class="row between"><h2 id="picker-title">Add satellites</h2><button type="button" id="picker-close" class="quiet">Close</button></div>
+    <div class="row between"><h2 id="picker-title">Add satellites</h2><button type="button" id="picker-close" class="close" title="Close" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 3.5 9 9M12.5 3.5l-9 9"/></svg></button></div>
     <nav aria-label="Sources">
       <h3>Live from CelesTrak</h3>
       <div id="picker-live"></div>
@@ -528,7 +528,7 @@
 
 <dialog id="list-window" aria-labelledby="list-title">
   <div class="picker single">
-    <div class="row between"><h2 id="list-title">Your satellites</h2><button type="button" id="list-close" class="quiet">Close</button></div>
+    <div class="row between"><h2 id="list-title">Your satellites</h2><button type="button" id="list-close" class="close" title="Close" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 3.5 9 9M12.5 3.5l-9 9"/></svg></button></div>
     <section>
       <div class="row">
         <input type="search" id="list-search" placeholder="Search by name or number" aria-label="Search your satellites">
@@ -547,7 +547,7 @@
 
 <dialog id="timeline-window" aria-labelledby="timeline-title">
   <div class="picker single">
-    <div class="row between"><h2 id="timeline-title"></h2><button type="button" id="timeline-close" class="quiet">Close</button></div>
+    <div class="row between"><h2 id="timeline-title"></h2><button type="button" id="timeline-close" class="close" title="Close" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 3.5 9 9M12.5 3.5l-9 9"/></svg></button></div>
     <section>
       <div class="row">
         <button type="button" id="rows-all">Select all</button>
