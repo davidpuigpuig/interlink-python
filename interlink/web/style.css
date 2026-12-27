@@ -24,7 +24,10 @@ section { display: flex; flex-direction: column; gap: 7px; }
 .panel section.grow { flex: 1 1 auto; min-height: 270px; } .panel section.grow:has(#groups:not([hidden])) { flex-shrink: 0; }
 /* Pages side by side, with a tab for each. The mark behind the tabs moves with the finger: swipe-tabs.js sets --at. */
 .swipe-tabs { position: relative; z-index: 0; display: grid; grid-template-columns: 1fr 1fr; } .swipe-tabs button { padding: 8px 12px; background: none; color: var(--muted); font-weight: 500; }
-.swipe-tabs button:hover { filter: none; } .swipe-tabs [aria-pressed=true] { color: var(--text); font-weight: 650; }
+.swipe-tabs button:hover { filter: none; }
+/* While pressed, a fainter mark of the same shape, instead of the rectangle that phones draw over what is tapped. */
+:is(.swipe-tabs, #guide nav) button { -webkit-tap-highlight-color: transparent; transition: background-color .15s; } :is(.swipe-tabs, #guide nav) button:not([aria-pressed=true]):active { background: #1a285080; }
+.swipe-tabs [aria-pressed=true] { color: var(--text); font-weight: 650; }
 .swipe-tabs::before { content: ""; position: absolute; grid-area: 1 / 1 / 2 / 2; inset: 0; z-index: -1; border-radius: 5px; background: var(--field); translate: calc(var(--at, 0) * 100%) 0; }
 .swipe-pages { display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; } @media (prefers-reduced-motion: no-preference) { .swipe-pages { scroll-behavior: smooth; } }
 .swipe-pages > * { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
