@@ -968,7 +968,7 @@ function showWays(found, ready) {
     button.onclick = () => choose(way);
   }
   const onCable = isOnlyInternet(a);
-  $("route-ground").querySelector("span").textContent = onCable ? "Cable only" : "Down to cable";
+  $("route-ground").querySelector("span").textContent = onCable ? "Direct cable" : "Down to cable";
   $("route-choice").hidden = false;
   if (ways.length === 1) return choose(ways[0]);
   const gap = arrival("ground") - arrival("space");
