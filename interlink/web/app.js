@@ -32,7 +32,7 @@ const HOP_SECONDS = 1.5, WAIT_SECONDS = 2.5; // when the hops are too short next
 const SLOW_MOTION = 0.005; // without a path. At this rate, one across an ocean would last a few seconds
 const STARLINK_RANGE_KM = 5400; // the longest link reported
 const PING_S = 1; // slower paths show no ping
-const WAY_COLORS = { space: "route", ground: "cable" }; // of the message that goes each way, by name in the 3D view
+const WAY_COLORS = { space: "route", ground: "cable", direct: "direct" }; // of the message that goes each way, by name in the 3D view
 const SHORT_ROUTE_S = 10; // hops of a shorter one are timed from the moment it is sent
 const LIGHT_KM_S = 299792.458;
 const IS_STARLINK = /^STARLINK\b/i;
@@ -60,8 +60,8 @@ let pair = null;           // quality and distance of the link between a and b. 
 let a = 0, b = 1, pairRequest = 0, pinRequest = 0; // a and b are indices of satellites or pins
 let stations = [];         // Starlink's on the ground. In every index they come after the pins, and the planned ones last
 let route = null;          // hops of the path on screen, and when its message is sent and delivered
-let otherRoute = null;     // hops of the other one, when two ways are compared
-let messages = [];         // those on their way, the fastest first: {name, hops, color, arrivesAt}. Two when both ways race
+let otherRoutes = [];      // hops of the others, when several ways are compared
+let messages = [];         // those on their way, the fastest first: {name, hops, color, arrivesAt}. Several when the ways race
 let sentAt = 0, deliveredAt = 0; // in a race, the last one is delivered
 let pathMark = null;       // the same for the time bar
 let rangeIsDefault = true; // the page filled in the laser range, not the user or a saved simulation
@@ -237,7 +237,7 @@ function applySelection() {
     showDishes();
     showDefaultRange();
     $("inspector").hidden = $("timeline").hidden = !areEndsShown;
-    const routeBroken = [...(route ?? []), ...(otherRoute ?? [])].some((hop) => !isShown(hop.sender) || !isShown(hop.receiver));
+    const routeBroken = [...(route ?? []), ...otherRoutes.flat()].some((hop) => !isShown(hop.sender) || !isShown(hop.receiver));
     if (routeBroken) clearRoute();
     if (areEndsShown) {
       const first = isShown(a) ? a : shown.find((i) => i !== b);
@@ -749,7 +749,8 @@ async function choosePair(i, j) {
 }
 
 function clearRoute() {
-  route = otherRoute = pathMark = null;
+  route = pathMark = null;
+  otherRoutes = [];
   messages = [];
   arrivals.reset();
   withdrawSpeed();
@@ -832,7 +833,7 @@ const speed = () => Number($("speed").value);
 
 /** Find a pace that lets the path be followed. One speed for all of it is enough unless the hops would go by unseen next to the
  *  waits, as when a message waits minutes for a link and crosses it in milliseconds. Then each wait and each run of hops has its own.
- *  In a race, hops are those of both messages, and a wait is when neither moves. */
+ *  In a race, hops are those of all messages, and a wait is when none moves. */
 function paceOf(hops, ready) {
   const parts = [];
   let from = ready;
@@ -897,25 +898,22 @@ function playPath({ pauses }) {
   keepsSpeed = false;
   slowDown({ pauses });
   setPlaying(true);
-  scene.followMessage();
+  scene.followMessage(pathPlaces());
 }
 
 const nameOf = (i) => (i < sim.satellites.length ? sim.satellites[i] : stations[i - sim.satellites.length]).name;
 
-/** The time and the length of a cable between the two pins, with no satellites. */
-function directCable() {
-  const cableKm = overGround(sim.satellites[a].pin, sim.satellites[b].pin) * cable.detour;
-  return { cableKm, seconds: cableKm / cable.km_s };
-}
+/** Everything the paths go through, with their two ends first. */
+const pathPlaces = () => [...new Set([route[0].sender, route.at(-1).receiver, ...[route, ...otherRoutes].flat().flatMap((hop) => [hop.sender, hop.receiver])])];
 
 /** The path that never leaves the ground, or null if it ends after the simulation. */
-function cableOnly(ready) {
-  const { cableKm, seconds } = directCable();
-  return ready + seconds > sim.duration ? null : [{ sender: a, receiver: b, start_s: ready, end_s: ready + seconds, cable_km: cableKm }];
+function directRoute(ready) {
+  const cableKm = overGround(sim.satellites[a].pin, sim.satellites[b].pin) * cable.detour, end = ready + cableKm / cable.km_s;
+  return end > sim.duration ? null : [{ sender: a, receiver: b, start_s: ready, end_s: end, cable_km: cableKm, isDirect: true }];
 }
 
-/** Search the paths and show them: through space and, for Starlink to a pin, also by cable. With a dish at the start, the message
- *  comes down to a cable as soon as possible. Without one it is on the cable already, and stays there.
+/** Search the paths and show them: through space and, for Starlink to a pin, also down to a cable as soon as possible, and between two
+ *  pins by cable all the way. Without a dish at the start the message is on the cable already, and has no reason to go up and straight down.
  *  Through space, an end without a dish goes by cable to or from a station, the one that makes the path fastest. */
 async function findPaths() {
   const [from, to, id, ready, range, compares] = [a, b, sim.id, time, numberIn("range"), canUseCable() && isPin(b)];
@@ -923,9 +921,10 @@ async function findPaths() {
   const ask = [id, from, to, transferS(), ready, range], hidden = hiddenSatellites();
   $("find-route").textContent = "Searching";
   let space, ground = null;
+  const direct = compares && isPin(a) ? directRoute(ready) : null;
   try {
     space = await (cableFrom || cableTo ? api.findCableRoute(...ask, { cableFrom, cableTo }, hidden) : api.findRoute(...ask, hidden));
-    if (compares) ground = cableFrom ? cableOnly(ready) : await api.findCableRoute(...ask, { cableFrom, cableTo: "first" }, hidden);
+    if (compares && !cableFrom) ground = await api.findCableRoute(...ask, { cableFrom, cableTo: "first" }, hidden);
   } finally {
     $("find-route").textContent = "Find path";
   }
@@ -933,12 +932,12 @@ async function findPaths() {
   if (isOnlyInternet(a) !== cableFrom || isOnlyInternet(b) !== Boolean(cableTo)) return; // changed during the search
   if ([space, ground].some((hops) => hops?.some((hop) => !isShown(hop.receiver)))) return; // hidden during the search
   clearRoute();
-  if (!space && !ground) {
+  if (!space && !ground && !direct) {
     const blind = [[a, sight], [b, farSight]].find(([end, seen]) => isPin(end) && seen.length && !seen.some((spans, i) => !isPin(i) && isShown(i) && spans.length));
     $("route").replaceChildren(element("p", blind ? `${nameOf(blind[0])} never sees any of these satellites high enough in the sky, so no message can go through it. Try a lower Min elevation or another group.` : `No path delivers the message before the simulation ends${range === null ? "" : `, with hops of ${km(range)} at most`}.`));
     return;
   }
-  showWays({ space, ground }, ready);
+  showWays({ space, ground, direct }, ready);
 }
 
 /** How long the message and its answer take, or nothing if it waits or is slow: then the way back would not last the same. */
@@ -948,16 +947,15 @@ function pingText(hops, ready) {
 }
 
 /** A button with the time of each way that was found. Pressing one shows its path and plays only that one from the start, also when it is the
- *  current one. With two, first they race each other. */
+ *  current one. With several, first they race each other. */
 function showWays(found, ready) {
   const ways = Object.keys(found).filter((way) => found[way]), arrival = (way) => found[way].at(-1).end_s;
   const choose = (way, { isRace = false } = {}) => {
     for (const each of ways) $(`route-${each}`).setAttribute("aria-pressed", each === way);
-    const other = found[ways.find((each) => each !== way)] ?? null;
     messages = (isRace ? ways : [way]).map((each) => ({ name: $(`route-${each}`).querySelector("span").textContent, hops: found[each], color: WAY_COLORS[each], arrivesAt: arrival(each) })).sort((one, next) => one.arrivesAt - next.arrivesAt);
-    showRoute(found[way], other, ready);
+    showRoute(found[way], ways.filter((each) => each !== way).map((each) => found[each]), ready);
   };
-  for (const way of ["space", "ground"]) {
+  for (const way of Object.keys(WAY_COLORS)) {
     const button = $(`route-${way}`);
     button.hidden = !ways.includes(way);
     if (button.hidden) continue;
@@ -967,26 +965,27 @@ function showWays(found, ready) {
     ping.hidden = !ping.textContent;
     button.onclick = () => choose(way);
   }
-  const onCable = isOnlyInternet(a);
-  $("route-ground").querySelector("span").textContent = onCable ? "Direct cable" : "Down to cable";
+  const [fastest, second] = ways.toSorted((one, next) => arrival(one) - arrival(next)), areMany = ways.length > 2;
+  $("route-choice").classList.toggle("many", areMany);
+  $("route-choice").append(...(areMany ? ways.toSorted((one, next) => arrival(one) - arrival(next)) : ways).map((way) => $(`route-${way}`))); // a list of many goes by time
   $("route-choice").hidden = false;
-  if (ways.length === 1) return choose(ways[0]);
-  const gap = arrival("ground") - arrival("space");
-  $("route-note").textContent = `${gap === 0 ? "Both arrive at the same time" : `${gap > 0 ? "Going through space" : onCable ? "The cable" : "Going down"} is ${duration(Math.abs(gap))} faster`}. ${isPin(a) && !onCable ? `With no satellites, a cable all the way would take about ${duration(directCable().seconds)}.` : ""}`;
-  $("route-note").hidden = false;
-  choose(gap >= 0 ? "space" : "ground", { isRace: true });
+  if (ways.length === 1) return choose(fastest);
+  const gap = arrival(second) - arrival(fastest);
+  $("route-note").textContent = `${gap === 0 ? "Both arrive at the same time" : `${{ space: "Going through space", ground: "Going down", direct: "The cable" }[fastest]} is ${duration(gap)} faster`}.`;
+  $("route-note").hidden = areMany; // the list says it all
+  choose(fastest, { isRace: true });
 }
 
 /** Show the hops of a path and play the messages on their way. */
-function showRoute(hops, other, ready) {
+function showRoute(hops, others, ready) {
   route = hops;
-  otherRoute = other;
+  otherRoutes = others;
   withdrawSpeed();
   chooseRows();
   if (isLarge()) $("rows").scrollTop = 0;
   [sentAt, deliveredAt] = [ready, messages.at(-1).arrivesAt];
   const arrivesAt = hops.at(-1).end_s;
-  pathMark = { sentAt, deliveredAt, hops: arrivesAt < deliveredAt ? [...hops, { start_s: arrivesAt }] : hops }; // in a race, also a line where the first arrives
+  pathMark = { sentAt, deliveredAt, hops: [...hops, ...messages.filter((message) => message.arrivesAt < deliveredAt).map((message) => ({ start_s: message.arrivesAt }))] }; // in a race, also a line where each one arrives
   const total = arrivesAt - sentAt, cables = hops.filter((hop) => hop.cable_km), cableKm = cables.reduce((sum, hop) => sum + hop.cable_km, 0), links = hops.length - cables.length;
   pace = paceOf(messages.flatMap((message) => message.hops), ready);
   const summary = element("li", "");
@@ -1043,7 +1042,7 @@ function advance(elapsed) {
   if (route && !slowed && !keepsSpeed && time < deliveredAt && next >= sentAt && pace.some(({ rate }) => rate < speed())) {
     time = Math.max(time, sentAt);
     slowDown({ pauses: false, limit: speed() });
-    scene.followMessage();
+    scene.followMessage(pathPlaces());
   } else if (slowed) {
     followPace(elapsed);
     if (time >= deliveredAt) {
@@ -1063,14 +1062,16 @@ function advance(elapsed) {
 /** Show the time of each message that arrived while the time ran from `before` and, in a race, who wins. */
 function landMessages(before) {
   if (!messages.some(({ arrivesAt }) => before < arrivesAt && arrivesAt <= time)) return;
-  const [first] = messages, isRace = messages.length > 1, gap = duration(deliveredAt - first.arrivesAt), isTie = isRace && !Number.parseFloat(gap);
-  if (!arrivals.areShown) arrivals.side = scene.freeSide(route.at(-1).receiver);
+  const [first, second] = messages, areMany = messages.length > 2;
+  const gapOf = (message) => duration(message.arrivesAt - first.arrivesAt), tiesFirst = (message) => !Number.parseFloat(gapOf(message)), isTie = Boolean(second) && tiesFirst(second);
+  if (!arrivals.areShown) arrivals.side = scene.freeSide(route.at(-1).receiver, route[0].sender);
   for (const message of messages.filter((each) => each.arrivesAt <= time && !arrivals.has(each))) {
     const isFirst = message === first;
-    if (isTie && !isFirst) { arrivals.landQuietly(message); continue; }
+    if (!isFirst && tiesFirst(message)) { arrivals.landQuietly(message); continue; }
+    const result = areMany && !isFirst ? "" : isFirst ? " wins" : " loses"; // with many, the difference alone says it, in one line
     arrivals.land(message, {
-      title: isTie ? "Tie" : isRace ? `${message.name} ${isFirst ? "wins" : "loses"}` : "", time: duration(message.arrivesAt - sentAt), gap: isFirst ? "" : `+${gap}`,
-      color: isTie ? "" : COLORS[message.color],
+      title: isFirst && isTie ? "Tie" : second ? `${message.name}${result}` : "", time: areMany && !isFirst ? "" : duration(message.arrivesAt - sentAt), gap: isFirst ? "" : `+${gapOf(message)}`,
+      color: isFirst && isTie ? "" : COLORS[message.color],
     });
   }
   if (time >= deliveredAt) arrivals.finish();
@@ -1161,7 +1162,7 @@ function placeOf(message) {
   return { from: hop.sender, to: hop.receiver, cable: Boolean(hop.cable_km), color, landing: arrivals.landing(message), progress: Math.min(Math.max((time - hop.start_s) / (hop.end_s - hop.start_s), 0), 1) };
 }
 
-const litHop = (hop) => (hop.cable_km ? boldHop(hop, "cable", "cableIdle") : boldHop(hop, "route", "routeIdle"));
+const litHop = (hop) => (hop.isDirect ? boldHop(hop, "direct", "directIdle") : hop.cable_km ? boldHop(hop, "cable", "cableIdle") : boldHop(hop, "route", "routeIdle"));
 
 const boldHop = (hop, during, otherwise) => ({
   a: hop.sender, b: hop.receiver, cable: Boolean(hop.cable_km), color: hop.start_s <= time && time <= hop.end_s ? during : otherwise,
@@ -1191,9 +1192,9 @@ function frame(now) {
   if (!areEndsShown) { scene.draw(time, { a: null, b: null, links: [], bold: [] }); return; }
   const active = routeActive(), isRace = messages.length > 1;
   const bold = active
-    ? [...(otherRoute ?? []).map((hop) => (isRace ? litHop(hop) : boldHop(hop, "unused", "unused"))), ...route.map(litHop)]
+    ? [...otherRoutes.flat().map((hop) => (isRace ? litHop(hop) : boldHop(hop, "unused", "unused"))), ...route.map(litHop)]
     : pair && isShown(a) && isShown(b) ? [{ a, b, color: isOpen(sight[b]) ? "open" : "blocked" }] : []; // a replacement is on its way
-  scene.draw(time, { a: isShown(a) ? a : null, b: isShown(b) ? b : null, links, bold, lit: isLarge() || isPin(a) ? [...inSight, ...farInSight] : [], messages: active ? messages.map(placeOf) : [], named: active && !arrivals.areShown ? [...route, ...(isRace ? otherRoute.filter((hop) => hop.cable_km) : [])].flatMap((hop) => [hop.sender, hop.receiver]) : [], unnamed: arrivals.areShown ? route.at(-1).receiver : null }); // the names would cross the times that float up
+  scene.draw(time, { a: isShown(a) ? a : null, b: isShown(b) ? b : null, links, bold, lit: isLarge() || isPin(a) ? [...inSight, ...farInSight] : [], messages: active ? messages.map(placeOf) : [], named: active && !arrivals.areShown ? [...route, ...(isRace ? otherRoutes.flat().filter((hop) => hop.cable_km) : [])].flatMap((hop) => [hop.sender, hop.receiver]) : [], unnamed: arrivals.areShown ? [route[0].sender, route.at(-1).receiver] : [] }); // the names would cross the times that float up
   if (messages.length) arrivals.moveTo(scene.onScreen(route.at(-1).receiver));
 }
 

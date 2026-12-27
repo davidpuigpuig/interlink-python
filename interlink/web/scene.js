@@ -14,7 +14,7 @@ const PIN_HEIGHT = 1.002; // just off the ground, so that the globe does not hid
 const LARGE_TRAILS = 32; // satellites with a trail when there are too many for all
 const TRAIL_FRACTION = 0.3; // of one orbit
 export const COLORS = { open: "#3ddc97", blocked: "#ff6262", route: "#ffc53d", routeIdle: "#8a7436", a: "#7cc7ff", b: "#f59bff", other: "#dfe7ff",
-  cable: "#ff8a4c", cableIdle: "#8a5236", unused: "#4a5a92" };
+  cable: "#ff8a4c", cableIdle: "#8a5236", direct: "#eef2ff", directIdle: "#808aa8", unused: "#4a5a92" };
 const rgb = Object.fromEntries(Object.entries(COLORS).map(([key, hex]) => [key, new THREE.Color(hex)]));
 
 /** A place on the globe, in the frame that turns with it. */
@@ -135,7 +135,7 @@ void main() {
 const MESSAGE_SIZE = 52; // with its glow, in pixels
 const MESSAGE_GAP = 15; // pixels between two messages that go together, so that both are seen
 const HORIZON_FADE = 0.02; // radians to each side of the horizon
-const TEXT_BESIDE = { from: 18, to: 190, above: 110, fits: 110 }; // the times beside a destination, as in style.css, and the least room for them. In pixels
+const TEXT_BESIDE = { from: 18, to: 190, above: 110, fits: 110, fitsSoon: 80 }; // the times beside a destination, as in style.css, and the least room for them, now or while the view brings the destination to the centre. In pixels
 const LANDED_SIZE = 1.9; // how large it gets while it fades at its destination
 const MESSAGE_VERTEX = `
 varying vec2 vPoint; uniform vec3 place; uniform float size; uniform vec2 shift; uniform float viewHeight;
@@ -172,6 +172,7 @@ const STAGES = { // low: the Earth is a horizon under the title. open: the panel
 const GLIDE_MS = 2000, NEARLY = 0.9; // of the way
 const STILL_S = 0.05; // in this time a satellite moves about 400 m, which cannot be seen. Slow motion takes many frames for it
 const LONGEST_FRAME_MS = 50; // a frame that takes longer delays a movement instead of making it jump
+const PATH_FILL = 0.22; // how much of the room for the globe a short path takes, from its middle to its farthest place
 const FOLLOW_PER_S = 3.1, FOLLOW_EASE_MS = 1500; // how fast the view turns to the message, and how long it takes to get to that speed
 const CABLE_POINTS = 48;
 // The camera starts over the longitude of Catalonia and well south of it, so that Catalonia (41.8 N, 1.5 E) is in the middle of the part of
@@ -204,7 +205,7 @@ export class OrbitScene {
     this.arePinsComing = false; // with the first simulation, when they were not there before
     this.#addSky();
     this.#addEarth();
-    this.messages = [this.#addMessage(), this.#addMessage()];
+    this.messages = [this.#addMessage(), this.#addMessage(), this.#addMessage()];
     this.messagesCentre = new THREE.Vector3();
     this.pinShape = pinTexture(this.renderer.getPixelRatio());
     this.setPins([]);
@@ -410,6 +411,7 @@ export class OrbitScene {
       down = [event.clientX, event.clientY];
       this.following = false;
     });
+    this.canvas.addEventListener("wheel", () => (this.framed = null), { passive: true });
     this.canvas.addEventListener("pointerup", (event) => {
       if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > (event.pointerType === "touch" ? 10 : 4)) return; // a finger always moves a little
       if (this.onPlace) {
@@ -524,9 +526,11 @@ export class OrbitScene {
     return lines;
   }
 
-  /** Keep the messages on the near side of the Earth until the user drags the view. */
-  followMessage() {
+  /** Keep the messages on the near side of the Earth until the user drags the view. path: the satellites, pins and stations they go through,
+   *  its two ends first. The view comes closer if they are all close together, and goes back out for a long path, until the user zooms. */
+  followMessage(path) {
     this.following = true;
+    this.framed = path;
     this.followedMs = 0;
   }
 
@@ -536,12 +540,22 @@ export class OrbitScene {
     return target.normalize();
   }
 
+  /** How far from the centre of the Earth the view has to be for the path, from how far it is now. */
+  #framedDistance(now) {
+    if (!this.framed) return now;
+    const places = this.framed.map((i) => this.current[i]), middle = places[0].clone().add(places[1]).divideScalar(2);
+    const extent = Math.max(...places.map((place) => place.distanceTo(middle)));
+    const { width, height } = this.size, { left, right, bottom } = this.insets, room = Math.min(width - left - right, height - bottom);
+    const fits = 1 + ((this.camera.zoom * height) / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * extent) / (PATH_FILL * room);
+    return Math.max(Math.min(fits, Math.max(now, HOME.length())), this.controls.minDistance);
+  }
+
   /** During a glide it turns the place where the view arrives, so that the glide goes on into the turn without a stop. */
   #turnToMessages(elapsed) {
     const position = this.glide ? this.glide.to : this.camera.position;
     if (!position) return;
     this.followedMs += elapsed;
-    const share = 1 - Math.exp((-FOLLOW_PER_S * Math.min(this.followedMs / FOLLOW_EASE_MS, 1) * elapsed) / 1000), distance = position.length();
+    const share = 1 - Math.exp((-FOLLOW_PER_S * Math.min(this.followedMs / FOLLOW_EASE_MS, 1) * elapsed) / 1000), distance = position.length() * (this.#framedDistance(position.length()) / position.length()) ** share;
     position.normalize().lerp(this.#towardsMessages(), share).setLength(distance);
   }
 
@@ -551,10 +565,10 @@ export class OrbitScene {
     for (const { onEarth, world } of [...this.pins, ...this.stations]) world.copy(onEarth).applyAxisAngle(this.earth.up, this.earth.rotation.y);
   }
 
-  /** links: [{a, b, open}], bold: [{a, b, color, cable}], messages: up to two, [{from, to, progress, cable, color, landing}].
-   *  A cable follows the ground. landing goes from 0 to 1 while a message fades into its destination. named: the satellites and stations of the path, which get a label. unnamed: one that has none for now.
+  /** links: [{a, b, open}], bold: [{a, b, color, cable}], messages: up to three, [{from, to, progress, cable, color, landing}].
+   *  A cable follows the ground. landing goes from 0 to 1 while a message fades into its destination. named: the satellites and stations of the path, which get a label. unnamed: those that have none for now.
    *  lit: satellites to mark as in sight. All are indices of satellites or pins; a or b is null when hidden. */
-  draw(time, { a, b, links, bold, lit = [], messages = [], named = [], unnamed = null }) {
+  draw(time, { a, b, links, bold, lit = [], messages = [], named = [], unnamed = [] }) {
     const now = performance.now(), elapsed = Math.min(now - (this.drawnAt ?? now), LONGEST_FRAME_MS);
     this.drawnAt = now;
     this.controls.update();
@@ -609,17 +623,20 @@ export class OrbitScene {
       uniforms.strength.value = (1 - eased) * THREE.MathUtils.smoothstep(this.#overHorizon(uniforms.place.value), -HORIZON_FADE, HORIZON_FADE);
       uniforms.shift.value.setScalar(0);
     });
-    if (messages.length > 1 && !messages.some(({ landing }) => landing)) this.#partMessages(messages[0]);
+    messages.forEach((message, n) => {
+      for (let other = n + 1; other < messages.length; other++) if (!message.landing && !messages[other].landing) this.#partMessages(message, this.messages[n], this.messages[other]);
+    });
   }
 
   /** Move two messages that are in the same place a little to each side of their way, only on the screen. */
-  #partMessages({ from, to }) {
-    const { width, height } = this.size, [one, other] = this.messages.map(({ material }) => material.uniforms);
+  #partMessages({ from, to }, ...meshes) {
+    const { width, height } = this.size, [one, other] = meshes.map(({ material }) => material.uniforms);
     const [here, there, start, end] = [one.place.value, other.place.value, this.current[from], this.current[to]].map((world) => this.#screenPosition(world));
     const apart = MESSAGE_GAP - Math.hypot(here.x - there.x, here.y - there.y), length = Math.hypot(end.x - start.x, end.y - start.y);
     if (apart <= 0 || length < 1) return;
-    one.shift.value.set(-(end.y - start.y) / length / width, -(end.x - start.x) / length / height).multiplyScalar(apart);
-    other.shift.value.copy(one.shift.value).negate();
+    const shift = new THREE.Vector2(-(end.y - start.y) / length / width, -(end.x - start.x) / length / height).multiplyScalar(apart);
+    one.shift.value.add(shift);
+    other.shift.value.sub(shift);
   }
 
   /** How far a place is from going behind the Earth, in radians. Negative when it is behind. */
@@ -631,11 +648,14 @@ export class OrbitScene {
   /** Where a satellite, pin or station is on the screen, {x, y, visible}. */
   onScreen(index) { return this.#screenPosition(this.current[index]); }
 
-  /** The side of a place, "left" or "right", where a text beside it covers the least of the bold lines and fits on the screen. */
-  freeSide(index) {
-    const { x, y } = this.onScreen(index), { left, right } = this.insets, covered = { left: 0, right: 0 };
-    if (x - left < TEXT_BESIDE.fits) covered.left = Infinity;
-    if (this.size.width - right - x < TEXT_BESIDE.fits) covered.right = Infinity;
+  /** The side of a place, "left" or "right", where a text beside it covers the least of the bold lines and fits on the screen. When another place,
+   *  the other end of the path, is so close that the text could cover it, the side is the opposite one. */
+  freeSide(index, other) {
+    const { x, y } = this.onScreen(index), { left, right } = this.insets, covered = { left: 0, right: 0 }, room = this.following ? TEXT_BESIDE.fitsSoon : TEXT_BESIDE.fits;
+    if (x - left < room) covered.left = Infinity;
+    if (this.size.width - right - x < room) covered.right = Infinity;
+    const end = this.onScreen(other);
+    if (end.visible && Math.abs(end.x - x) < TEXT_BESIDE.to && Math.abs(end.y - y) < TEXT_BESIDE.above) covered[end.x < x ? "left" : "right"] += TEXT_BESIDE.to;
     for (const [from, to] of this.boldSegments) {
       const [start, end] = [from, to].map((world) => this.#screenPosition(world));
       const steps = Math.ceil(Math.hypot(end.x - start.x, end.y - start.y) / 4); // a point every 4 pixels
@@ -757,7 +777,7 @@ export class OrbitScene {
         if (each) labelled.push({ name: `${each.station.name}${each.station.planned ? " (planned)" : ""}`, world: each.world, i, onLeft: true }); // a pin is often close, with its name on the right
       }
     }
-    if (unnamed !== null) labelled = labelled.filter(({ i }) => i !== unnamed);
+    labelled = labelled.filter(({ i }) => !unnamed.includes(i));
     while (this.labels.children.length < labelled.length) this.labels.append(document.createElement("span"));
     [...this.labels.children].forEach((label, n) => {
       const { name, world, i, onLeft } = labelled[n] ?? {}, point = world && this.#screenPosition(world);

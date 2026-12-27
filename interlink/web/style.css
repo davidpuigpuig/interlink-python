@@ -2,7 +2,7 @@
 :root {
   --space: #060b1c; --panel: #0f1a38ee; --solid-panel: #0f1a38; --field: #1a2850; --rule: #2b3b6b;
   --text: #edf1ff; --muted: #a6b3dc;
-  --open: #3ddc97; --blocked: #ff6262; --route: #ffc53d; --sat-a: #7cc7ff; --sat-b: #f59bff;
+  --open: #3ddc97; --blocked: #ff6262; --route: #ffc53d; --cable: #ff8a4c; --direct: #eef2ff; --sat-a: #7cc7ff; --sat-b: #f59bff;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -137,7 +137,10 @@ dl.rows { grid-template-columns: 1fr; gap: 4px; } .rows > div { display: flex; j
 #pathfinder input { width: 84px; padding-inline: 8px 2px; margin-left: auto; } #copy-link { align-self: start; justify-self: start; padding-inline: 0; }
 #route-choice { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } #route-choice svg { position: absolute; top: 8px; right: 9px; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 #route-choice button { position: relative; display: grid; gap: 1px; padding: 7px 10px; background: #1a285080; color: var(--muted); font-weight: 400; font-size: 12px; text-align: left; }
-#route-choice strong { font-size: 17px; font-weight: 450; } #route-choice small { color: var(--muted); font-size: 11px; line-height: 1.3; } #route-choice button:hover { color: var(--text); filter: none; } #route-choice [aria-pressed=true] { background: #223262; color: var(--text); } #route-choice [aria-pressed=true] strong { font-weight: 650; color: var(--route); } #route-ground[aria-pressed=true] strong { color: #ff8a4c; }
+#route-choice strong { font-size: 17px; font-weight: 450; } #route-choice small { color: var(--muted); font-size: 11px; line-height: 1.3; } #route-choice button:hover { color: var(--text); filter: none; } #route-choice [aria-pressed=true] { background: #223262; color: var(--text); } #route-choice [aria-pressed=true] strong { font-weight: 650; color: var(--route); } #route-ground[aria-pressed=true] strong { color: var(--cable); } #route-direct[aria-pressed=true] strong { color: var(--direct); }
+/* Three ways are too many side by side: a list, the fastest first, each with the colour of its message. */
+#route-choice.many { grid-auto-flow: row; gap: 5px; } #route-choice.many button { grid: auto auto / 9px 1fr auto 14px; align-items: center; gap: 0 8px; padding: 6px 10px; } .many button::before { content: ""; grid-area: 1 / 1 / 3; height: 9px; border-radius: 50%; background: var(--route); } .many #route-ground::before { background: var(--cable); } .many #route-direct::before { background: var(--direct); }
+.many button :is(span, small) { grid-column: 2; } .many button strong { grid-area: 1 / 3 / 3; } #route-choice.many svg { position: static; grid-area: 1 / 4 / 3; }
 #route:not(:empty) { max-height: 190px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #route li p { padding: 4px 0; } #route strong { color: var(--route); }
 /* The link sits in the corner of the right panel, or alone in that corner while the panel is hidden. */
 .github { color: #fff; line-height: 0; } .github svg { width: 26px; height: 26px; fill: currentColor; }
@@ -180,14 +183,15 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #rows { max-height: 154px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } #gantt { display: block; width: 100%; cursor: pointer; }
 #timeline .controls { flex-wrap: wrap; } #link-mode { max-width: 190px; text-overflow: ellipsis; } #record.on { color: var(--blocked); }
 #labels span { position: absolute; left: 0; top: 0; font-size: 12px; font-weight: 600; white-space: nowrap; text-shadow: 0 0 4px var(--space), 0 0 4px var(--space); pointer-events: none; will-change: transform; }
-/* Times that float up beside the destination, whose place on the screen is the corner of #arrivals. The first goes higher, with room for the second below. */
+/* Times that float up beside the destination, whose place on the screen is the corner of #arrivals. The first goes higher, with room for the second below, or for the names of the second and the third. */
 #arrivals { position: absolute; left: 0; top: 0; pointer-events: none; }
 #arrivals p { position: absolute; left: 20px; bottom: 6px; white-space: nowrap; font-size: 24px; line-height: 1.1; transform-origin: 0 100%; text-shadow: 0 0 3px var(--space), 0 0 8px var(--space), 0 1px 14px var(--space); animation: float-up 2.2s cubic-bezier(.12, .75, .25, 1); }
 #arrivals p:has(span):first-child { translate: 0 -51px; } #arrivals.left p { left: auto; right: 20px; transform-origin: 100% 100%; text-align: right; }
 #arrivals p::before { content: ""; position: absolute; inset: -4px -6px; z-index: -1; border-radius: 12px; background: #060b1cb3; filter: blur(9px); } /* it dims the satellites behind the text */
 #arrivals span { display: block; font-size: 13px; font-weight: 650; } #arrivals strong { font-weight: 750; }
 #arrivals em { margin-left: 8px; font-size: 16px; font-style: normal; font-weight: 700; color: var(--blocked); display: inline-block; animation: pop-in .4s .5s cubic-bezier(.3, 1.5, .6, 1) backwards; }
-#arrivals.left p:has(em) { display: grid; grid-template-columns: auto auto; align-items: baseline; } #arrivals.left span { grid-column: 1 / -1; } #arrivals.left em { order: 1; margin: 0 8px 0 0; } #arrivals.left strong { order: 2; }
+#arrivals.left p:has(strong + em) { display: grid; grid-template-columns: auto auto; align-items: baseline; } #arrivals.left p:has(strong + em) span { grid-column: 1 / -1; } #arrivals.left strong + em { order: 1; margin: 0 8px 0 0; } #arrivals.left strong { order: 2; }
+#arrivals p:not(:has(strong)) { display: block; font-size: 15px; } #arrivals p:not(:has(strong)):nth-child(2) { translate: 0 -22px; } #arrivals p:not(:has(strong)) :is(span, em) { display: inline-block; margin: 0; font-size: 15px; } #arrivals p:not(:has(strong)) em { margin-left: 7px; }
 #arrivals.done { animation: float-away 1s 2s ease-in forwards; } #arrivals.done:has(span) { animation-delay: 4s; }
 @keyframes float-up { from { translate: 0 34px; scale: .5; opacity: 0; } 14% { scale: 1.12; opacity: 1; } 30% { scale: 1; } }
 @keyframes pop-in { from { scale: .4; opacity: 0; } }
@@ -265,12 +269,12 @@ dialog::backdrop { background: #03071499; }
   #guide-pages > section { padding: 14px 0 0 14px; } #guide h3 { padding: 0; } #guide .text { margin-top: 8px; padding: 0 14px 14px 0; font-size: 15px; } #guide article > p:first-child { font-size: 16px; }
   #guide-close { top: 14px; right: 14px; }
 }
-#guide .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } #guide .compare section { gap: 10px; } #guide h4 { margin: 0; font-size: 16px; font-weight: 650; } #guide .compare p { color: #cbd4f2; font-size: 15px; line-height: 1.5; }
+#guide .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } #guide .compare section { gap: 10px; } #guide .compare section.wide { grid-column: 1 / -1; display: grid; column-gap: 24px; grid-template-columns: subgrid; align-items: start; } #guide .wide h4 { grid-column: 1 / -1; } #guide h4 { margin: 0; font-size: 16px; font-weight: 650; } #guide .compare p { color: #cbd4f2; font-size: 15px; line-height: 1.5; }
 #guide .compare .formula { color: var(--muted); font-size: 13px; line-height: 1.7; } #guide .margin { fill: none; stroke: var(--muted); stroke-dasharray: 3 4; } #guide .cone { fill: #3ddc9726; } #guide .angle { fill: none; stroke: var(--text); stroke-width: 1.5; } #guide .point { fill: var(--text); }
 #guide article svg:not(.arrows) { width: 100%; border-radius: 8px; background: var(--space); font-size: 13px; } #guide text { fill: var(--muted); }
 #guide svg :is(line, polyline) { fill: none; stroke-width: 2; stroke-linecap: round; } #guide .earth { fill: #1d3f86; } #guide .air { fill: #1d3f8659; } #guide .bar { fill: var(--rule); } #guide .window { fill: var(--open); }
 #guide .sat { fill: var(--text); } #guide .sat.a { fill: var(--sat-a); } #guide .sat.b { fill: var(--sat-b); } #guide .faint { opacity: .4; }
-#guide :is(line, polyline).open { stroke: var(--open); } #guide :is(line, polyline).blocked { stroke: var(--blocked); } #guide :is(line, polyline).route { stroke: var(--route); } #guide path.cable { fill: none; stroke: #ff8a4c; stroke-width: 2; } #guide .station, #guide text.cable { fill: #ff8a4c; } #guide text.open { fill: var(--open); } #guide text.blocked { fill: var(--blocked); } #guide text.route { fill: var(--route); }
+#guide :is(line, polyline).open { stroke: var(--open); } #guide :is(line, polyline).blocked { stroke: var(--blocked); } #guide :is(line, polyline).route { stroke: var(--route); } #guide path:is(.cable, .direct) { fill: none; stroke: var(--cable); stroke-width: 2; } #guide path.direct { stroke: var(--direct); } #guide .station, #guide text.cable { fill: #ff8a4c; } #guide text.open { fill: var(--open); } #guide text.blocked { fill: var(--blocked); } #guide text.route { fill: var(--route); }
 #guide line.axis { stroke: var(--muted); stroke-width: 1; } #guide line.guide { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 4; } #guide line.measure { stroke: var(--text); stroke-width: 1.5; } #guide .note { font-size: 11px; }
 #confirm-removal { width: min(420px, 90vw); height: fit-content; border-radius: 14px; } #confirm-removal form { display: grid; gap: 12px; padding: 20px; }
 #confirm-removal h2 { font-size: 19px; font-weight: 700; } #confirm-removal p { color: var(--muted); } #confirm-yes { background: #a3253a; color: #fff; }
@@ -328,6 +332,7 @@ dialog::backdrop { background: #03071499; }
   dialog, #timeline-window { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
   #big-rows { --names: 180px; } #big-names .share { display: none; } #big-names button { gap: 5px; padding-right: 6px; font-size: 13px; } #big-names .to { margin-left: auto; } #big-names label { padding: 0 12px 0 10px; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
+  #arrivals p:not(:has(strong)), #arrivals p:not(:has(strong)) :is(span, em) { font-size: 13px; } #arrivals p:not(:has(strong)) em { margin-left: 5px; }
   .on-wide { display: none; } .on-narrow { display: inline; }
   #guide { position: fixed; inset: var(--bar) 0 0; border-radius: 0; z-index: 4; }
   #guide-pages { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } @media (prefers-reduced-motion: no-preference) { #guide-pages { scroll-behavior: smooth; } }
