@@ -98,10 +98,10 @@ function pinTexture(ratio) {
   return new THREE.CanvasTexture(canvas);
 }
 const PIN_FRAGMENT = `
-varying vec3 vTint; uniform sampler2D shape;
+varying vec3 vTint; uniform sampler2D shape; uniform float reveal;
 void main() {
   vec4 pin = texture2D(shape, vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y));
-  gl_FragColor = vec4(pin.rgb * vTint, pin.a);
+  gl_FragColor = vec4(pin.rgb * vTint, pin.a * reveal);
   if (gl_FragColor.a < 0.01) discard;
   #include <colorspace_fragment>
 }`;
@@ -168,6 +168,8 @@ export class OrbitScene {
     this.controls.maxDistance = 60;
     this.viewHeight = { value: 1 }; // in pixels
     this.reveal = { value: 0 }; // how much is seen of what is simulated
+    this.pinReveal = { value: 1 }; // the same for the pins, which can be there before the rest
+    this.arePinsComing = false; // with the first simulation, when they were not there before
     this.#addSky();
     this.#addEarth();
     this.#addMessage();
@@ -233,6 +235,7 @@ export class OrbitScene {
     if (progress === 1) {
       this.glide = null;
       this.followedMs = 0;
+      if (stage.open) this.arePinsComing = false;
     }
   }
 
@@ -296,7 +299,7 @@ export class OrbitScene {
     geometry.setAttribute("size", new THREE.BufferAttribute(new Float32Array(pins.length).fill(PIN_SIZE), 1));
     this.pinPoints = new THREE.Points(geometry, new THREE.ShaderMaterial({
       vertexShader: POINT_VERTEX, fragmentShader: PIN_FRAGMENT, transparent: true, depthWrite: false, depthTest: false, // the far side is left out by hand
-      uniforms: { ratio: { value: this.renderer.getPixelRatio() }, shape: { value: this.pinShape } },
+      uniforms: { ratio: { value: this.renderer.getPixelRatio() }, shape: { value: this.pinShape }, reveal: this.pinReveal },
     }));
     this.pinPoints.frustumCulled = false;
     this.pinPoints.renderOrder = 5;
@@ -432,6 +435,7 @@ export class OrbitScene {
     const count = simulation.satellites.length;
     this.large = simulation.windows === null;
     this.shown = [...simulation.satellites.keys()];
+    if (!keepView) this.arePinsComing = !this.stage.open && !this.pins.length;
     this.setPins(simulation.satellites.flatMap(({ pin }) => (pin ? [pin] : [])));
     this.satelliteCount = count - this.pins.length;
     this.current = [...Array.from({ length: this.satelliteCount }, () => new THREE.Vector3()), ...this.pins.map(({ world }) => world), ...this.stations.map(({ world }) => world)];
@@ -516,6 +520,7 @@ export class OrbitScene {
     this.controls.update();
     if (this.titleBottomNow !== this.titleBottom) this.#followTitle(elapsed);
     if (this.glide) this.#moveGlide(elapsed);
+    this.pinReveal.value = this.arePinsComing ? this.reveal.value : 1;
     if (this.simulation) {
       const { earth, duration } = this.simulation;
       this.#turnEarth(time);
@@ -649,7 +654,7 @@ export class OrbitScene {
       if (label.hidden) return;
       label.textContent = name;
       label.style.transform = `translate(${onLeft ? `calc(${point.x - 11}px - 100%)` : `${point.x + 11}px`}, ${point.y - 8}px)`;
-      label.style.opacity = i === null || i >= this.satelliteCount && i < this.#firstStation ? 1 : this.reveal.value; // pins are there before the rest
+      label.style.opacity = i === null || i >= this.satelliteCount && i < this.#firstStation ? this.pinReveal.value : this.reveal.value;
       label.style.color = i === null ? "" : i === a ? COLORS.a : i === b ? COLORS.b : "";
     });
   }

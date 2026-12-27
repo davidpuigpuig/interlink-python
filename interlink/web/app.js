@@ -411,6 +411,7 @@ async function openPath(shared) {
   tellProgress(CALCULATING);
   await changePins(shared.pins.map((pin) => ({ ...pin, selected: true })));
   if (!isCurrent()) return;
+  if (!sim) scene.setPins([]); // they come in with the satellites, already in their colours
   [listed, selected] = [satellites, new Set(satellites)];
   showList();
   await attempt($("run"), async () => {
@@ -433,6 +434,7 @@ async function openPath(shared) {
         await findPaths();
       }
     } finally {
+      if (!sim) scene.setPins(pins); // it failed
       if (isCurrent()) { opening = null; await reveal(); }
     }
     if (!areBothHere) {
