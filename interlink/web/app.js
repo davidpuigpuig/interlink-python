@@ -59,7 +59,7 @@ let a = 0, b = 1, pairRequest = 0, pinRequest = 0; // a and b are indices of sat
 let stations = [];         // Starlink's on the ground. In every index they come after the pins, and the planned ones last
 let route = null;          // hops of the path on screen, and when its message is sent and delivered
 let otherRoute = null;     // hops of the other one, when two ways are compared
-let messages = [];         // those on their way, the fastest first: {hops, color, arrivesAt}. Two when both ways race
+let messages = [];         // those on their way, the fastest first: {name, hops, color, arrivesAt}. Two when both ways race
 let sentAt = 0, deliveredAt = 0; // in a race, the last one is delivered
 let pathMark = null;       // the same for the time bar
 let rangeIsDefault = true; // the page filled in the laser range, not the user or a saved simulation
@@ -929,7 +929,7 @@ function showWays(found, ready) {
   const choose = (way, { isRace = false } = {}) => {
     for (const each of ways) $(`route-${each}`).setAttribute("aria-pressed", each === way);
     const other = found[ways.find((each) => each !== way)] ?? null;
-    messages = (isRace ? ways : [way]).map((each) => ({ hops: found[each], color: WAY_COLORS[each], arrivesAt: arrival(each) })).sort((one, next) => one.arrivesAt - next.arrivesAt);
+    messages = (isRace ? ways : [way]).map((each) => ({ name: $(`route-${each}`).querySelector("span").textContent, hops: found[each], color: WAY_COLORS[each], arrivesAt: arrival(each) })).sort((one, next) => one.arrivesAt - next.arrivesAt);
     showRoute(found[way], other, ready);
   };
   for (const way of ["space", "ground"]) {
@@ -1035,15 +1035,20 @@ function advance(elapsed) {
   if (time >= sim.duration) setPlaying(false);
 }
 
-/** Show the time of each message that arrived while the time ran from `before`, and the difference when all have. */
+/** Show the time of each message that arrived while the time ran from `before` and, in a race, who wins. */
 function landMessages(before) {
   if (!messages.some(({ arrivesAt }) => before < arrivesAt && arrivesAt <= time)) return;
-  for (const message of messages) {
-    if (message.arrivesAt <= time && !arrivals.has(message)) arrivals.land(message, { text: duration(message.arrivesAt - sentAt), color: COLORS[message.color] });
+  const [first] = messages, isRace = messages.length > 1, gap = duration(deliveredAt - first.arrivesAt), isTie = isRace && !Number.parseFloat(gap);
+  if (!arrivals.areShown) arrivals.side = scene.freeSide(route.at(-1).receiver);
+  for (const message of messages.filter((each) => each.arrivesAt <= time && !arrivals.has(each))) {
+    const isFirst = message === first;
+    if (isTie && !isFirst) { arrivals.landQuietly(message); continue; }
+    arrivals.land(message, {
+      title: isTie ? "Tie" : isRace ? `${message.name} ${isFirst ? "wins" : "loses"}` : "", time: duration(message.arrivesAt - sentAt), gap: isFirst ? "" : `+${gap}`,
+      color: isTie ? "" : COLORS[message.color],
+    });
   }
-  if (time < deliveredAt) return;
-  const gap = duration(deliveredAt - messages[0].arrivesAt);
-  arrivals.finish({ isRace: messages.length > 1, gap: Number.parseFloat(gap) ? gap : null });
+  if (time >= deliveredAt) arrivals.finish();
 }
 
 function setPlaying(value) {
@@ -1159,7 +1164,7 @@ function frame(now) {
   const bold = active
     ? [...(otherRoute ?? []).map((hop) => (isRace ? litHop(hop) : boldHop(hop, "unused", "unused"))), ...route.map(litHop)]
     : pair && isShown(a) && isShown(b) ? [{ a, b, color: isOpen(sight[b]) ? "open" : "blocked" }] : []; // a replacement is on its way
-  scene.draw(time, { a: isShown(a) ? a : null, b: isShown(b) ? b : null, links, bold, lit: isLarge() || isPin(a) ? [...inSight, ...farInSight] : [], messages: active ? messages.map(placeOf) : [], named: active && !arrivals.areShown ? [...route, ...(isRace ? otherRoute.filter((hop) => hop.cable_km) : [])].flatMap((hop) => [hop.sender, hop.receiver]) : [] }); // the names would cross the times that float up
+  scene.draw(time, { a: isShown(a) ? a : null, b: isShown(b) ? b : null, links, bold, lit: isLarge() || isPin(a) ? [...inSight, ...farInSight] : [], messages: active ? messages.map(placeOf) : [], named: active && !arrivals.areShown ? [...route, ...(isRace ? otherRoute.filter((hop) => hop.cable_km) : [])].flatMap((hop) => [hop.sender, hop.receiver]) : [], unnamed: arrivals.areShown ? route.at(-1).receiver : null }); // the names would cross the times that float up
   if (messages.length) arrivals.moveTo(scene.onScreen(route.at(-1).receiver));
 }
 

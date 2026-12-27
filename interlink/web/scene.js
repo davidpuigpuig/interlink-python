@@ -135,6 +135,7 @@ void main() {
 const MESSAGE_SIZE = 52; // with its glow, in pixels
 const MESSAGE_GAP = 15; // pixels between two messages that go together, so that both are seen
 const HORIZON_FADE = 0.02; // radians to each side of the horizon
+const TEXT_BESIDE = { from: 18, to: 190, above: 110, fits: 110 }; // the times beside a destination, as in style.css, and the least room for them. In pixels
 const LANDED_SIZE = 1.9; // how large it gets while it fades at its destination
 const MESSAGE_VERTEX = `
 varying vec2 vPoint; uniform vec3 place; uniform float size; uniform vec2 shift; uniform float viewHeight;
@@ -542,9 +543,9 @@ export class OrbitScene {
   }
 
   /** links: [{a, b, open}], bold: [{a, b, color, cable}], messages: up to two, [{from, to, progress, cable, color, landing}].
-   *  A cable follows the ground. landing goes from 0 to 1 while a message fades into its destination. named: the satellites and stations of the path, which get a label.
+   *  A cable follows the ground. landing goes from 0 to 1 while a message fades into its destination. named: the satellites and stations of the path, which get a label. unnamed: one that has none for now.
    *  lit: satellites to mark as in sight. All are indices of satellites or pins; a or b is null when hidden. */
-  draw(time, { a, b, links, bold, lit = [], messages = [], named = [] }) {
+  draw(time, { a, b, links, bold, lit = [], messages = [], named = [], unnamed = null }) {
     const now = performance.now(), elapsed = Math.min(now - (this.drawnAt ?? now), LONGEST_FRAME_MS);
     this.drawnAt = now;
     this.controls.update();
@@ -571,7 +572,7 @@ export class OrbitScene {
     this.#drawPins(a, b);
     this.renderer.render(this.scene, this.camera);
     if (this.isEarthLoaded) this.canvas.classList.add("ready"); // it fades in with the Earth already drawn
-    this.#drawLabels(a, b, named);
+    this.#drawLabels(a, b, named, unnamed);
   }
 
   #moveMessages(messages) {
@@ -615,6 +616,22 @@ export class OrbitScene {
 
   /** Where a satellite, pin or station is on the screen, {x, y, visible}. */
   onScreen(index) { return this.#screenPosition(this.current[index]); }
+
+  /** The side of a place, "left" or "right", where a text beside it covers the least of the bold lines and fits on the screen. */
+  freeSide(index) {
+    const { x, y } = this.onScreen(index), { left, right } = this.insets, covered = { left: 0, right: 0 };
+    if (x - left < TEXT_BESIDE.fits) covered.left = Infinity;
+    if (this.canvas.clientWidth - right - x < TEXT_BESIDE.fits) covered.right = Infinity;
+    for (const [from, to] of this.boldSegments) {
+      const [start, end] = [from, to].map((world) => this.#screenPosition(world));
+      const steps = Math.ceil(Math.hypot(end.x - start.x, end.y - start.y) / 4); // a point every 4 pixels
+      for (let n = 0; n <= steps; n++) {
+        const across = start.x + ((end.x - start.x) * n) / steps - x, down = start.y + ((end.y - start.y) * n) / steps - y;
+        if (Math.abs(across) > TEXT_BESIDE.from && Math.abs(across) < TEXT_BESIDE.to && down > -TEXT_BESIDE.above && down < 0) covered[across < 0 ? "left" : "right"]++;
+      }
+    }
+    return covered.left < covered.right ? "left" : "right";
+  }
 
   #colorOf(i, a, b) { return i === a ? rgb.a : i === b ? rgb.b : rgb.other; }
 
@@ -697,6 +714,7 @@ export class OrbitScene {
       const points = Array.from({ length: CABLE_POINTS + 1 }, (_, n) => this.#alongCable(a, b, n / CABLE_POINTS));
       return points.slice(1).map((point, n) => [points[n], point, color]);
     });
+    this.boldSegments = segments;
     if (segments.length !== this.boldCount) {
       this.boldLinks.geometry.dispose();
       this.boldLinks.geometry = new LineSegmentsGeometry();
@@ -706,8 +724,8 @@ export class OrbitScene {
     this.boldLinks.geometry.setColors(segments.flatMap(([, , name]) => [...rgb[name].toArray(), ...rgb[name].toArray()]));
   }
 
-  #drawLabels(a, b, named) {
-    const labelled = this.pins.map(({ pin, world }, n) => ({ name: pin.name, world, i: this.simulation ? this.satelliteCount + n : null }));
+  #drawLabels(a, b, named, unnamed) {
+    let labelled = this.pins.map(({ pin, world }, n) => ({ name: pin.name, world, i: this.simulation ? this.satelliteCount + n : null }));
     if (this.simulation) {
       const chosen = this.shownSatellites.length <= 12 ? this.shownSatellites : [...new Set([a, b, ...named, this.hovered])].filter((i) => i !== null && i < this.satelliteCount);
       labelled.push(...chosen.map((i) => ({ name: this.simulation.satellites[i].name, world: this.current[i], i })));
@@ -716,6 +734,7 @@ export class OrbitScene {
         if (each) labelled.push({ name: `${each.station.name}${each.station.planned ? " (planned)" : ""}`, world: each.world, i, onLeft: true }); // a pin is often close, with its name on the right
       }
     }
+    if (unnamed !== null) labelled = labelled.filter(({ i }) => i !== unnamed);
     while (this.labels.children.length < labelled.length) this.labels.append(document.createElement("span"));
     [...this.labels.children].forEach((label, n) => {
       const { name, world, i, onLeft } = labelled[n] ?? {}, point = world && this.#screenPosition(world);
