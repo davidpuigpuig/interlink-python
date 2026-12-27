@@ -1,4 +1,4 @@
-// The chart of the pair, with a slider above it like the one of the time bar. A drag anywhere on it moves the time, always over the whole simulation.
+// The chart of the pair, with the handle of the time on the line between seeing each other and not. A drag anywhere on it moves the time, always over the whole simulation.
 
 import { EDGE, drawQuality } from "./charts.js";
 
@@ -20,8 +20,8 @@ export class PairChart {
     this.duration = duration;
     slider.max = duration;
     slider.value = time;
-    drawQuality(canvas, values, progress, labels);
-    handle.style.transform = `translateX(${progress * canvas.clientWidth}px)`;
+    const { zero } = drawQuality(canvas, values, progress, labels);
+    handle.style.transform = `translate(${progress * canvas.clientWidth}px, ${zero}px)`;
   }
 
   #seekTo(event) {

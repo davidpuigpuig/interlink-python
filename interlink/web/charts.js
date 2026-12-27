@@ -26,7 +26,7 @@ function prepare(canvas, height) {
   return { context, width };
 }
 
-/** Draws values over time, green above zero and red below. Its labels add `offset` to the values. */
+/** Draws values over time, green above zero and red below. Its labels add `offset` to the values. Returns how far down the zero is. */
 export function drawQuality(canvas, values, progress, { unit, offset = 0 }) {
   const height = 110, { context, width } = prepare(canvas, height);
   let low = 0, high = 0;
@@ -50,10 +50,11 @@ export function drawQuality(canvas, values, progress, { unit, offset = 0 }) {
   }
   context.fillStyle = MUTED;
   context.fillRect(0, zero - 0.5, width, 1);
-  context.fillText(label(high), 5, 6);
-  if (low < 0) context.fillText(label(low), 5, height - 6);
+  context.fillText(label(high), EDGE + 4, 6); // clear of the handle at the start
+  if (low < 0) context.fillText(label(low), EDGE + 4, height - 6);
   context.fillStyle = TEXT;
   context.fillRect(progress * width - 1, 0, 2, height);
+  return { zero };
 }
 
 /** Draws the rows in view: height pixels, starting scroll pixels below the first. rowAt(i) returns {name, spans, selected, inRoute, faded}.

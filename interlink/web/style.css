@@ -106,9 +106,9 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 #status { white-space: nowrap; font-size: 25px; line-height: 1.1; font-weight: 700; font-stretch: 112%; margin-top: 6px; } #status.open { color: var(--open); } #status.blocked { color: var(--blocked); }
 dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; } dt { color: var(--muted); font-size: 12px; } dd { font-weight: 600; }
 dl.rows { grid-template-columns: 1fr; gap: 4px; } .rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .rows dt { min-width: 0; font-size: 13px; overflow-wrap: anywhere; } .rows dd { flex: none; }
-/* The slider sticks out of the chart by half a handle on each side, so the handle centre is always on the white line. The pointer goes to the whole block. */
-#pair-chart { display: grid; grid: 24px 110px / minmax(0, 1fr); align-items: center; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-#pair-chart .scrub { grid-area: 1 / 1; width: calc(100% + 2 * var(--edge)); pointer-events: none; } #pair-chart .handle { grid-area: 1 / 1; } #chart { width: 100%; height: 110px; }
+/* The handle sits on the zero line. The slider is there for the keyboard, without a bar of its own, and the pointer goes to the whole block. */
+#pair-chart { display: grid; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; } #pair-chart > * { grid-area: 1 / 1; } #chart { width: 100%; height: 110px; }
+#pair-chart .scrub { width: 100%; margin: 0; background: none; pointer-events: none; } #pair-chart .handle { margin-top: calc(-1 * var(--edge)); }
 #windows button, #route button { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: none; color: var(--muted); font-weight: 400; padding: 4px 0; text-align: left; white-space: normal; }
 #route button span:last-child { flex: none; } #windows button:hover, #route button:hover { color: var(--text); } #windows .current, #route .current { color: var(--text); }
 /* --air: the extra room around the button and between the parts of its answer. */
@@ -142,7 +142,7 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 .zoom { grid-area: 1 / 1; font-size: 12px; line-height: 18px; } .zoom .hint { color: var(--muted); opacity: 0; transition: opacity .15s; }
 .zoom .whole { display: none; padding: 0; background: none; color: var(--text); font-size: 12px; font-weight: 500; line-height: 18px; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
 .ruler.zoomed .whole { display: inline; } .ruler.zoomed .hint { display: none; }
-@media (hover: hover) { :is(.ruler, #pair-chart):hover { --track: #46588f; } .ruler:hover .hint { opacity: 1; } }
+@media (hover: hover) { .ruler:hover { --track: #46588f; } .ruler:hover .hint { opacity: 1; } }
 #open-links { grid-area: 2 / 1; }
 /* Only the rows in view are drawn: the space gives the scroll its length and the canvas stays in place. */
 #gantt { position: sticky; top: 42px; }
