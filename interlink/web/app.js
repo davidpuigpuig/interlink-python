@@ -975,7 +975,6 @@ function fitScene() {
   const covered = (id, size) => ($(id).hidden ? 0 : $(id)[size]);
   if (isNarrow()) {
     const { right, bottom } = fitDeck();
-    document.body.style.setProperty("--covered", `${bottom}px`);
     scene.setInsets({ left: 0, right, bottom, fits: true });
   } else scene.setInsets({ left: covered("setup", "offsetWidth"), right: covered("inspector", "offsetWidth"), bottom: covered("timeline", "offsetHeight"), fits: false });
 }

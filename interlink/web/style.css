@@ -22,13 +22,13 @@ section { display: flex; flex-direction: column; gap: 7px; }
 .panel section { flex: none; }
 /* The lists give way so that the simulation below them is in view, down to a few rows. The groups to start with have nothing to give. */
 .panel section.grow { flex: 1 1 auto; min-height: 270px; } .panel section.grow:has(#groups:not([hidden])) { flex-shrink: 0; }
-/* Pages side by side, with a tab for each. The mark behind the tabs moves with the finger: swipe-tabs.js sets --at. */
+/* Pages side by side, with a tab for each. swipe-tabs.js moves the mark behind the tabs with the finger. */
 .swipe-tabs { position: relative; z-index: 0; display: grid; grid-template-columns: 1fr 1fr; } .swipe-tabs button { padding: 8px 12px; background: none; color: var(--muted); font-weight: 500; }
 .swipe-tabs button:hover { filter: none; }
 /* While pressed, a fainter mark of the same shape, instead of the rectangle that phones draw over what is tapped. */
 :is(.swipe-tabs, #guide nav) button { -webkit-tap-highlight-color: transparent; transition: background-color .15s; } :is(.swipe-tabs, #guide nav) button:not([aria-pressed=true]):active { background: #1a285080; }
 .swipe-tabs [aria-pressed=true] { color: var(--text); font-weight: 650; }
-.swipe-tabs::before { content: ""; position: absolute; grid-area: 1 / 1 / 2 / 2; inset: 0; z-index: -1; border-radius: 5px; background: var(--field); translate: calc(var(--at, 0) * 100%) 0; }
+.swipe-tabs span { position: absolute; grid-area: 1 / 1 / 2 / 2; inset: 0; z-index: -1; border-radius: 5px; background: var(--field); }
 .swipe-pages { display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; } @media (prefers-reduced-motion: no-preference) { .swipe-pages { scroll-behavior: smooth; } }
 .swipe-pages > * { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
 /* The two lists go from edge to edge of the panel, so one leaves before the other comes in. */
@@ -266,8 +266,9 @@ dialog::backdrop { background: #03071499; }
   html, body { overscroll-behavior: none; } /* pulling down would load the page again, and lose the simulation */
   #stage { position: absolute; inset: var(--bar) 0 auto; height: calc(100dvh - var(--bar)); }
   #code { position: fixed; right: 14px; bottom: 20px; margin: 0; } /* level with the info icon */
-  /* The deck has the timeline and the From and To panel side by side. deck.js sets its height. */
-  #deck { position: fixed; inset: auto 0 0; z-index: 1; height: var(--height); display: flex; flex-direction: column; border-radius: 14px 14px 0 0; background: var(--solid-panel); overflow: hidden; transition: opacity .9s .5s, translate 1.1s .5s cubic-bezier(.2, .7, .2, 1), visibility 0s .5s; }
+  /* The deck has the timeline and the From and To panel side by side. It is as high as From and To needs, and on the timeline its lower part stays under the edge of the screen.
+     It only moves up and down, because a new height at each step of a swipe would make the swipe jerky: see deck.js. */
+  #deck { position: fixed; inset: auto 0 calc(-1 * var(--rise)); z-index: 1; height: calc(var(--low) + var(--rise)); display: flex; flex-direction: column; border-radius: 14px 14px 0 0; background: var(--solid-panel); overflow: hidden; transition: opacity .9s .5s, translate 1.1s .5s cubic-bezier(.2, .7, .2, 1), visibility 0s .5s; }
   #deck:has(> #deck-pages > #timeline[hidden]) { display: none; } .is-opening #deck { opacity: 0; visibility: hidden; translate: 0 40px; transition: none; }
   #deck-tabs { flex: none; display: grid; padding: 8px 8px 0; } #deck-pages { flex: 1; min-height: 0; display: flex; }
   #deck-pages > .panel { border-radius: 0; background: none; } #timeline { order: -1; align-self: flex-start; } #inspector { overscroll-behavior: auto contain; } /* sideways, the finger moves the deck */
@@ -298,7 +299,7 @@ dialog::backdrop { background: #03071499; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
   #guide { position: fixed; inset: var(--bar) 0 0; border-radius: 0; z-index: 4; }
   #guide-pages { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } @media (prefers-reduced-motion: no-preference) { #guide-pages { scroll-behavior: smooth; } }
-  #tabs { position: fixed; bottom: calc(var(--covered, 0px) + 12px); left: 0; margin: 0; z-index: 3; transition: bottom .9s .5s; } .has-swiped #tabs { transition: none; } #tabs button { padding: 12px 13px; }
+  #tabs { position: fixed; bottom: calc(var(--low, 0px) + 12px); left: 0; margin: 0; z-index: 3; transition: bottom .9s .5s; } #tabs button { padding: 12px 13px; }
   /* One tab on each edge: the info on the left and the warnings, mirrored, on the right. The globe between them still turns. */
   #tabs { display: flex; width: 100%; pointer-events: none; } #tabs button { pointer-events: auto; }
   #tabs #open-warnings { margin-left: auto; border-radius: 8px 0 0 8px; } #warning-count { left: auto; right: calc(100% - 10px); } #warnings { max-width: min(340px, calc(100vw - 110px)); } /* clear of both tabs */
