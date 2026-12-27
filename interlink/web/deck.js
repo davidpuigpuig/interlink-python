@@ -14,6 +14,7 @@ export function fitDeck() {
   const isUnder = !$("timeline").hidden && !beside.matches;
   const low = isUnder ? $("deck-tabs").offsetHeight + $("timeline").offsetHeight : 0;
   const rise = isUnder ? Math.max(0, Math.round(ENDS_SHARE * $("stage").clientHeight) - low) : 0;
+  $("mini-time").inert = swiped($("deck-pages")) < 0.5; // under the deck, or on its way there
   document.body.style.setProperty("--low", `${low}px`);
   document.body.style.setProperty("--rise", `${rise}px`);
   return { right: beside.matches ? $("deck").offsetWidth : 0, bottom: low + rise * swiped($("deck-pages")) };
@@ -28,7 +29,7 @@ export function showInDeck(element) {
 export function setUpDeck(onFit) {
   setUpSwipeTabs($("deck-tabs"), $("deck-pages"), { isOn: isNarrow, onMove: onFit });
   for (const id of ["deck", "tabs"]) moveWithPages($("deck-pages"), $(id), "translateY(calc(-1 * var(--rise, 0px)))");
-  moveWithPages($("deck-pages"), $("mini-time"), "translateY(calc(-1 * var(--rise, 0px) - 54px))", { visibility: ["hidden", "visible"] }); // its height and the space under the tabs
+  moveWithPages($("deck-pages"), $("mini-time"), "translateY(calc(-1 * var(--rise, 0px) - 54px))"); // its height and the space under the tabs
   $("inspector").addEventListener("focusin", ({ target }) => {
     if (isNarrow() && target.matches("[role=combobox]")) target.closest(".end").scrollIntoView({ block: "start" }); // room for its list, above the keyboard
   });

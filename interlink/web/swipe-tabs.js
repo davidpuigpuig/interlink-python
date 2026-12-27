@@ -32,10 +32,10 @@ export function swiped(pages) {
   return pages.clientWidth ? Math.min(Math.max(pages.scrollLeft / pages.clientWidth, 0), last) : 0;
 }
 
-/** Move an element as the pages move, from its place on the first to `transform` on the last, with `others` as more keyframes. The browser does it together with
+/** Move an element as the pages move, from its place on the first to `transform` on the last. The browser does it together with
  *  the scroll, so it keeps up with the finger even when drawing the globe takes long. One without ScrollTimeline does it after each scroll. */
-export function moveWithPages(pages, element, transform, others = {}) {
-  const frames = { transform: ["translate(0)", transform], ...others };
+export function moveWithPages(pages, element, transform) {
+  const frames = { transform: ["translate(0)", transform] }; // nothing else, or the browser would no longer do it with the scroll
   if ("ScrollTimeline" in window) {
     element.animate(frames, { fill: "both", timeline: new ScrollTimeline({ source: pages, axis: "x" }) });
     return;
