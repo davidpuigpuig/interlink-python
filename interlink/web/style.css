@@ -21,6 +21,15 @@ body {
 section { display: flex; flex-direction: column; gap: 7px; }
 .panel section { flex: none; }
 .panel section.grow { flex: 1 0 auto; }
+/* Pages side by side, with a tab for each. The mark behind the tabs moves with the finger: swipe-tabs.js sets --at. */
+.swipe-tabs { position: relative; z-index: 0; display: grid; grid-template-columns: 1fr 1fr; } .swipe-tabs button { padding: 8px 12px; background: none; color: var(--muted); font-weight: 500; }
+.swipe-tabs button:hover { filter: none; } .swipe-tabs [aria-pressed=true] { color: var(--text); font-weight: 650; }
+.swipe-tabs::before { content: ""; position: absolute; grid-area: 1 / 1 / 2 / 2; inset: 0; z-index: -1; border-radius: 5px; background: var(--field); translate: calc(var(--at, 0) * 100%) 0; }
+.swipe-pages { display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; } @media (prefers-reduced-motion: no-preference) { .swipe-pages { scroll-behavior: smooth; } }
+.swipe-pages > * { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+/* The two lists go from edge to edge of the panel, so one leaves before the other comes in. */
+#list-tabs { margin-bottom: 3px; } #list-pages { flex: 1 0 auto; margin: -3px -14px; } #list-pages > section { flex: 0 0 100%; padding: 3px 14px; }
+.list-head { min-height: 23px; justify-content: space-between; } .list-head:has(> span:empty) { display: none; }
 /* A fine line between the parts of a panel, with more room around it than there is inside them. */
 :is(#setup, #inspector) { --apart: 18px; gap: var(--apart); } :is(#setup, #inspector) > section ~ section { padding-top: var(--apart); border-top: 1px solid #2b3b6b99; }
 #run-area { display: flex; flex-direction: column; gap: 14px; }
@@ -30,7 +39,7 @@ h2 { font-size: 15px; font-weight: 650; margin: 0; }
 p, dl, dd, ul, ol { margin: 0; padding: 0; } ul, ol { list-style: none; }
 label { color: var(--muted); font-size: 13px; }
 .row { display: flex; align-items: center; gap: 8px; } .between { justify-content: space-between; } .push { margin-left: auto; }
-#count { white-space: nowrap; } #count, #open-links { color: var(--muted); font-size: 13px; }
+.list-head, #open-links { color: var(--muted); font-size: 13px; }
 input:not([type=checkbox], [type=range]), select, textarea {
   width: 100%; min-width: 0; font: inherit; color: var(--text); background: var(--field); border: 1px solid transparent; border-radius: 5px; padding: 6px 8px;
 }
@@ -78,10 +87,10 @@ input[type=checkbox] { accent-color: var(--open); margin: 0; }
 #calendar .days .outside { color: var(--muted); opacity: .55; } #calendar .days .today { font-weight: 750; text-decoration: underline; text-underline-offset: 4px; }
 #calendar .days [aria-pressed=true] { background: var(--text); color: #0c1633; font-weight: 650; opacity: 1; }
 #calendar .days + .row { margin-top: 10px; gap: 6px; color: var(--muted); font-size: 13px; }
-#pins { max-height: 168px; overflow-y: auto; margin-left: -7px; padding-left: 7px; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; } @media (max-height: 800px) { #pins { max-height: 70px; } }
-#pins li { display: flex; align-items: center; gap: 6px; } #pins input { flex: 1; padding: 3px 6px; margin-left: -7px; background: none; } #pins input:hover { background: var(--field); }
-#pins span { flex: none; color: var(--muted); font-size: 12px; } #pin-place input { font-size: 13px; } #cities { max-height: none; } #stations-field { font-size: 13px; } #ground #stations { width: auto; margin: 0; accent-color: #ff8a4c; }
-#ground .inline input[type=number] { width: 60px; margin-left: auto; } #add-pin { padding: 5px 10px; }
+#pins { max-height: 168px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+#pins li { display: flex; align-items: center; } #pins input:not([type=checkbox]) { flex: 1; margin-left: 1px; padding: 2px 6px; background: none; font-size: 13px; text-overflow: ellipsis; } #pins input:not([type=checkbox]):hover { background: var(--field); }
+#pins span { flex: none; color: var(--muted); font-size: 12px; } #pin-place input { font-size: 13px; } #cities { position: static; max-height: none; margin-top: 4px; } #stations-field { gap: 8px; font-size: 13px; } #ground #stations { width: auto; margin: 0; accent-color: #ff8a4c; }
+#ground .inline input[type=number] { width: 60px; margin-left: auto; }
 #file-tools { margin: -6px -6px -4px; } #file-tools button { font-size: 13px; font-weight: 400; }
 #list-tools { display: grid; grid-template-columns: auto auto; justify-content: space-between; justify-items: start; gap: 0; margin: 0 -6px; }
 #run-note, #list-count, #list-empty, #rows-count, #rows-empty { color: var(--muted); font-size: 13px; line-height: 1.35; }
@@ -161,10 +170,12 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 #welcome-title { display: none; margin: 0 0 30px; font-size: clamp(34px, 5.4vw, 84px); font-stretch: 115%; font-weight: 750; line-height: 1.04; letter-spacing: -.02em; text-wrap: balance; } #welcome.titled #welcome-title { display: block; }
 #welcome-text { text-wrap: balance; font-size: 19px; font-weight: 600; margin-bottom: 12px; text-shadow: 0 0 8px var(--space); } #welcome-text:empty { display: none; }
 #welcome-text.failed { color: #ffb3bb; font-size: 16px; } #welcome button { font-size: 16px; padding: 10px 22px; } #welcome-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-/* The panels come in with the first satellites. */
+/* The panels come in with the first satellites. On a narrow screen both are in the deck, which comes in as one. */
+@media (min-width: 1001px) {
   #inspector, #timeline { transition: opacity .9s .5s, translate 1.1s .5s cubic-bezier(.2, .7, .2, 1), visibility 0s .5s; }
   .is-opening :is(#inspector, #timeline) { opacity: 0; visibility: hidden; transition: none; }
   .is-opening #inspector { translate: 40px 0; } .is-opening #timeline { translate: 0 40px; }
+}
 #welcome-bar { width: 220px; height: 2px; margin: 0 auto; overflow: hidden; background: var(--rule); } #welcome-bar::after { content: ""; display: block; width: 35%; height: 100%; background: var(--route); animation: to-and-fro 1.4s ease-in-out infinite alternate; }
 @keyframes to-and-fro { from { transform: translateX(0); } to { transform: translateX(186%); } }
 
@@ -240,13 +251,23 @@ dialog::backdrop { background: #03071499; }
 }
 
 /* Only a narrow screen needs these. */
-#open-panel, #shade, #place-on-globe { display: none; }
+#open-panel, #shade, #place-on-globe, #deck-tabs { display: none; }
+#deck, #deck-pages { display: contents; }
 
 @media (max-width: 1000px) {
-  /* The globe fills the first screen, between the bar and the timeline. The top of the right panel shows below them. */
-  body { --bar: 56px; --peek: 36px; display: grid; grid: "timeline" minmax(calc(100svh - var(--peek)), auto) "inspector" auto / minmax(0, 1fr); gap: 0; height: auto; padding: 0; overflow: visible; }
-  #stage { position: absolute; inset: var(--bar) 0 auto; height: calc(100svh - var(--bar)); }
-  #timeline { align-self: end; margin: calc(var(--bar) + 200px) 10px 10px; } #inspector { margin: 0 10px 10px; } #code { grid-area: timeline; z-index: 1; margin-bottom: calc(20px - var(--peek)); } /* level with the info icon */
+  /* The page does not scroll: the globe is always in view, between the bar and the deck. */
+  body { --bar: 56px; }
+  html, body { overscroll-behavior: none; } /* pulling down would load the page again, and lose the simulation */
+  #stage { position: absolute; inset: var(--bar) 0 auto; height: calc(100dvh - var(--bar)); }
+  #code { position: fixed; right: 14px; bottom: 20px; margin: 0; } /* level with the info icon */
+  /* The deck has the timeline and the From and To panel side by side. deck.js sets its height. */
+  #deck { position: fixed; inset: auto 0 0; z-index: 1; height: var(--height); display: flex; flex-direction: column; border-radius: 14px 14px 0 0; background: var(--solid-panel); overflow: hidden; transition: opacity .9s .5s, translate 1.1s .5s cubic-bezier(.2, .7, .2, 1), visibility 0s .5s; }
+  #deck:has(> #deck-pages > #timeline[hidden]) { display: none; } .is-opening #deck { opacity: 0; visibility: hidden; translate: 0 40px; transition: none; }
+  #deck-tabs { flex: none; display: grid; padding: 8px 8px 0; } #deck-pages { flex: 1; min-height: 0; display: flex; }
+  #deck-pages > .panel { border-radius: 0; background: none; } #timeline { order: -1; align-self: flex-start; } #inspector { overscroll-behavior: contain; }
+  /* While choosing an end, the keyboard covers the lower part of the screen, so the list goes up over the globe. */
+  #deck:has(#inspector .options:not([hidden])) { z-index: 8; height: calc(100% - var(--bar)); }
+  #find-route { scroll-margin-top: 14px; }
   #messages { position: fixed; top: calc(var(--bar) + 10px); z-index: 7; } body:has(#guide:not([hidden])):not(.has-panel) #messages { z-index: 3; } /* the guide covers them, as on a wide screen */
   #open-panel { position: fixed; inset: 0 0 auto; z-index: 6; height: var(--bar); display: flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 0; background: var(--solid-panel); color: var(--muted); font-size: 13px; font-weight: 400; text-align: left; }
   #open-panel:hover { filter: none; } #open-panel strong { display: block; color: var(--text); font-size: 20px; font-weight: 750; line-height: 1.1; } #open-panel b { color: var(--text); font-weight: 650; }
@@ -260,21 +281,27 @@ dialog::backdrop { background: #03071499; }
   body:not(.has-panel) :is(#setup, #shade) { opacity: 0; visibility: hidden; transition-delay: 0s, 0s, .25s; } body:not(.has-panel) #setup { translate: 0 -16px; } .has-panel #open-panel svg { rotate: 180deg; }
   #group-buttons { display: grid; grid-template-columns: 1fr 1fr; } #group-buttons button { padding-block: 10px; } #place-on-globe { display: block; margin: 4px 0 0 -6px; }
   #pathfinder { --air: 16px; gap: 10px; } #pathfinder input { width: 100px; } #route:not(:empty) { max-height: none; }
-  input:not([type=checkbox], [type=range]), select, .pair .end input, #pin-place input { font-size: 16px; } /* Safari on iPhone zooms in on smaller ones */
+  input:not([type=checkbox], [type=range]), select, .pair .end input, #pin-place input { font-size: 16px; } #pins input:not([type=checkbox]):focus { font-size: 16px; } /* Safari on iPhone zooms in on smaller ones */
   /* The timeline stays short, and a finger on its rows moves the page. The large one has them all. */
   #rows { max-height: 122px; overflow: hidden; } #timeline .controls { gap: 6px 8px; } #timeline .controls label { font-size: 0; gap: 0; } #timeline select { font-size: 14px; } #timeline .controls label.push { margin-left: 0; }
   #clock { order: 1; font-size: 14px; } #record { order: 2; margin-left: auto; font-size: 13px; } #expand-rows { order: 3; } @media (max-width: 600px) { #expand-rows { order: 0; margin-left: auto; } }
-  #satellites { flex: none; max-height: 260px; } #groups { flex: none; } .panel section.grow { flex: none; }
+  #satellites { flex: none; max-height: 260px; } #pins { max-height: 260px; } #groups { flex: none; } .panel section.grow { flex: none; }
   #welcome { left: 50%; width: 92%; } #welcome.titled { top: 5svh; } #welcome-title { margin-bottom: 16px; font-size: clamp(26px, 8vw, 54px); } #welcome button { max-width: 100%; font-size: 14px; padding: 8px 16px; white-space: normal; text-wrap: balance; }
   dialog, #timeline-window { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
   #big-rows { --names: 180px; } #big-names .share { display: none; } #big-names button { gap: 5px; padding-right: 6px; font-size: 13px; } #big-names .to { margin-left: auto; } #big-names label { padding: 0 12px 0 10px; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
   #guide { position: fixed; inset: var(--bar) 0 0; border-radius: 0; z-index: 4; }
-  html:has(#guide:not([hidden])) { overflow: hidden; } /* or a finger past the end of the text moves the page behind, which shows below the guide while the browser hides its address bar */
   #guide-pages { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } @media (prefers-reduced-motion: no-preference) { #guide-pages { scroll-behavior: smooth; } }
-  #tabs { position: absolute; top: calc(100svh - var(--covered, 0px) - 12px); left: 0; margin: 0; z-index: 3; transform: translateY(-100%); transition: top .9s .5s; } #tabs button { padding: 12px 13px; }
+  #tabs { position: fixed; bottom: calc(var(--covered, 0px) + 12px); left: 0; margin: 0; z-index: 3; transition: bottom .9s .5s; } .has-swiped #tabs { transition: none; } #tabs button { padding: 12px 13px; }
   /* One tab on each edge: the info on the left and the warnings, mirrored, on the right. The globe between them still turns. */
   #tabs { display: flex; width: 100%; pointer-events: none; } #tabs button { pointer-events: auto; }
   #tabs #open-warnings { margin-left: auto; border-radius: 8px 0 0 8px; } #warning-count { left: auto; right: calc(100% - 10px); } #warnings { max-width: min(340px, calc(100vw - 110px)); } /* clear of both tabs */
   .picker nav, .picker nav div { display: flex; gap: 4px; } .picker nav { overflow-x: auto; } .picker h3 { display: none; } .picker nav button { width: auto; white-space: nowrap; background: var(--field); }
+}
+
+/* A phone on its side has no height to share, so the deck goes beside the globe. */
+@media (max-width: 1000px) and (max-height: 500px) {
+  #deck { inset: var(--bar) 0 0 auto; width: 46%; height: auto; border-radius: 14px 0 0; } #deck:has(#inspector .options:not([hidden])) { height: auto; }
+  body:has(#timeline:not([hidden])) :is(#tabs, #messages) { width: 54%; }
+  body:has(#timeline:not([hidden])) #messages { left: 0; transform: none; padding: 0 10px; }
 }

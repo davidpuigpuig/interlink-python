@@ -8,12 +8,14 @@ import { catalogNumber, recordKey } from "./records.js";
 import { GroundList } from "./ground-list.js";
 import { GrowingList } from "./growing-list.js";
 import { ListWindow } from "./list-window.js";
-import { isNarrow, openPanel, setUpPanel, showGlobe } from "./top-panel.js";
+import { isNarrow, openPanel, setUpPanel } from "./top-panel.js";
+import { fitDeck, setUpDeck, showInDeck } from "./deck.js";
 import { TimelineWindow } from "./timeline-window.js";
 import { TimeRuler } from "./time-ruler.js";
 import { PairChart } from "./pair-chart.js";
 import { TimeView } from "./time-view.js";
 import { setUpGuide } from "./guide.js";
+import { setUpSwipeTabs } from "./swipe-tabs.js";
 import { confirmRemoval } from "./confirm-removal.js";
 import { readSimulation, simulationText } from "./simulation-file.js";
 import { readShareText, satellitesOf, shareText } from "./share-link.js";
@@ -43,7 +45,9 @@ let listed = [];           // the working list of satellite records
 let selected = new Set();  // those of the list that are ticked: shown now if they were simulated, and part of the next run
 let sim = null;            // latest simulation. A large one has no windows of its own
 let simRecords = [];       // the record of each simulated satellite, by index. Pins come after them
-let pins = [];             // points on the ground: {name, lat, lon}
+let listedPins = [];       // points on the ground: {name, lat, lon, dish, selected}
+let pins = [];             // those that are ticked. The rest are not in the simulation
+const lostEnds = new Map(); // where each pin that was unticked goes back to: 0 for From, 1 for To
 let unusable = [];         // records the latest simulation left out
 let sight = [];            // windows from a to each satellite and pin, by index
 let farSight = [];         // the same from b, when both ends are pins
@@ -89,7 +93,7 @@ function createScene() {
 
 const isPin = (index) => index >= simRecords.length;
 
-/** Whether a simulated satellite is ticked. Hidden ones leave the view, the timeline, the routes and the files. Pins always show. */
+/** Whether a simulated satellite is ticked. Hidden ones leave the view, the timeline, the routes and the files. The pins in it are all ticked. */
 function isShown(index) { return isPin(index) || selected.has(simRecords[index]); }
 const hiddenSatellites = () => simRecords.flatMap((record, i) => (selected.has(record) ? [] : [i]));
 
@@ -154,7 +158,7 @@ const list = new GrowingList($("satellites"), (record) => {
 
 const listWindow = new ListWindow({ getList: () => ({ listed, selected }), onSelect: select, onRemove: removeFromList });
 
-const groundList = new GroundList({ getPins: () => pins, onChange: changePins, onPlacing: (onPlace) => { scene.placePins(onPlace); showWelcome(); if (!onPlace) notify(""); $("city").placeholder = isNarrow() ? "Type a city" : "Type a city or click on the globe"; }, onCity: (city) => scene.turnTo(city) });
+const groundList = new GroundList({ getPins: () => listedPins, onChange: changePins, onPlacing: (onPlace) => { scene.placePins(onPlace); showWelcome(); if (!onPlace) notify(""); $("city").placeholder = isNarrow() ? "Type a city" : "Type a city or click on the globe"; }, onCity: (city) => scene.turnTo(city) });
 
 const view = new TimeView(() => (lastDetail = 0));
 const ruling = { onSeek: seek, onHold: (value) => (isHeld = value), onPath: () => playPath({ pauses: !playing }), getTime: () => time };
@@ -310,7 +314,7 @@ const numberIn = (id) => ($(id).value === "" ? null : Number($(id).value));
 function saveSimulation() {
   const settings = { ...Object.fromEntries(Object.entries(SETTINGS).map(([key, id]) => [key, numberIn(id)])), transfer_s: transferS() };
   const start = startMinute();
-  const text = simulationText({ start: `${start}Z`, ...settings, pins, satellites: listed, selected });
+  const text = simulationText({ start: `${start}Z`, ...settings, pins: listedPins, satellites: listed, selected });
   download(new Blob([text], { type: "application/json" }), `simulation-${start.replace(":", "")}.json`);
 }
 
@@ -350,7 +354,7 @@ async function loadGroup(id) {
 /** Over the globe while it has no satellites: the title and how to start or, while the first ones load, how it is going.
  *  With pins on the ground the Earth is in the centre, without the title, so that they can be seen. */
 function showWelcome(failure = "") {
-  if (!progress) isTitled = !listed.length && !pins.length && !groundList.isPlacing;
+  if (!progress) isTitled = !listed.length && !listedPins.length && !groundList.isPlacing;
   const isShown = !listed.length || progress !== "";
   $("welcome").classList.toggle("gone", !isShown);
   $("welcome").inert = !isShown;
@@ -405,7 +409,7 @@ async function openPath(shared) {
   for (const [name, id] of Object.entries(LINK_SETTINGS)) $(id).value = name in shared.settings ? shared.settings[name] ?? "" : $(id).defaultValue;
   rangeIsDefault = !("range" in shared.settings);
   tellProgress(CALCULATING);
-  await changePins(shared.pins.map((pin) => ({ ...pin })));
+  await changePins(shared.pins.map((pin) => ({ ...pin, selected: true })));
   if (!isCurrent()) return;
   [listed, selected] = [satellites, new Set(satellites)];
   showList();
@@ -533,7 +537,6 @@ async function run({ chooseEnds = currentEnds } = {}) {
   $("rows").scrollTop = 0;
   scene.setSimulation(sim);
   openPanel(false);
-  showGlobe();
   if (pins.length) $("link-mode").value = "from";
   for (const select of [fromSelect, toSelect]) select.setSatellites(sim.satellites);
   view.reset(sim.duration);
@@ -650,9 +653,11 @@ async function withPins(simulation, count) {
   return { ...simulation, ...found, minElevation, satellites };
 }
 
-/** Replace the pins, which needs no new run. One just added becomes an end of the path: the first, or the second if that is a pin. */
+/** Replace the pins, which needs no new run. One just added becomes an end of the path: the first, or the second if that is a pin.
+ *  One that was an end when it was unticked is that end again once ticked, unless another pin took its place. */
 async function changePins(wanted, added) {
-  pins = wanted;
+  listedPins = wanted;
+  pins = wanted.filter(({ selected }) => selected);
   groundList.show();
   showWelcome();
   if (!sim) { scene.setPins(pins); return; }
@@ -661,11 +666,14 @@ async function changePins(wanted, added) {
     const found = await withPins(sim, simRecords.length), indexOf = (pin) => found.satellites.findIndex((each) => each.pin === pin);
     const kept = [a, b].map((i) => (isPin(i) ? indexOf(sim.satellites[i].pin) : i)); // -1 when it was removed
     if (added) kept[isPin(a) ? 1 : 0] = indexOf(added);
+    for (const [pin, end] of lostEnds) if (pins.includes(pin) && !isPin([a, b][end])) kept[end] = indexOf(pin);
     const others = [...found.satellites.keys()].filter((i) => i >= simRecords.length || isShown(i)).reverse(); // pins first
     const first = kept[0] >= 0 ? kept[0] : others.find((i) => i !== kept[1]) ?? 0;
     const second = kept[1] >= 0 && kept[1] !== first ? kept[1] : others.find((i) => i !== first) ?? 1;
     const ends = await loadEnds(found, first, second);
     if (sim.id !== id || request !== pinRequest) return;
+    pins.forEach((pin) => lostEnds.delete(pin));
+    [a, b].forEach((i, end) => { if (isPin(i) && !sim.satellites[i].pin.selected) lostEnds.set(sim.satellites[i].pin, end); });
     sim = found;
     takeEnds(first, second, ends);
     scene.setSimulation(sim, { keepView: true });
@@ -701,6 +709,7 @@ function pickRow({ index, record }) {
 async function choosePair(i, j) {
   if (i === j) j = i === a ? b : a;       // picking the other end swaps the pair
   if (i === j) return;
+  lostEnds.clear(); // the user chose others
   const wanted = sim.id, request = ++pairRequest;
   await attempt(null, async () => {
     const ends = await loadEnds(sim, i, j);
@@ -946,12 +955,11 @@ function showRoute(hops, unused, ready) {
   summary.append(text);
   $("copy-link").hidden = false;
   playPath({ pauses: true });
-  showGlobe();
   view.showPath(sentAt, deliveredAt);
   $("route").replaceChildren(summary, ...hops.map((hop) => {
     const item = document.createElement("li"), button = Object.assign(document.createElement("button"), { type: "button" });
     button.append(element("span", `${nameOf(hop.sender)} to ${nameOf(hop.receiver)}${hop.cable_km ? ", by cable" : ""}`), element("span", total < SHORT_ROUTE_S ? `+${duration(hop.start_s - ready)}` : clockAt(hop.start_s).slice(11, 19)));
-    button.addEventListener("click", () => { seek(hop.start_s); showGlobe(); });
+    button.addEventListener("click", () => seek(hop.start_s));
     item.append(button);
     return item;
   }));
@@ -966,9 +974,9 @@ async function downloadSteps(pairWanted, filename) {
 function fitScene() {
   const covered = (id, size) => ($(id).hidden ? 0 : $(id)[size]);
   if (isNarrow()) {
-    const timeline = $("timeline"), bottom = timeline.hidden ? 0 : Math.max(0, $("stage").offsetTop + $("stage").offsetHeight - timeline.offsetTop);
+    const { right, bottom } = fitDeck();
     document.body.style.setProperty("--covered", `${bottom}px`);
-    scene.setInsets({ left: 0, right: 0, bottom, fits: true });
+    scene.setInsets({ left: 0, right, bottom, fits: true });
   } else scene.setInsets({ left: covered("setup", "offsetWidth"), right: covered("inspector", "offsetWidth"), bottom: covered("timeline", "offsetHeight"), fits: false });
 }
 
@@ -1146,6 +1154,8 @@ function toggleRecording() {
 
 setUpGuide();
 setUpPanel();
+setUpDeck(fitScene);
+setUpSwipeTabs($("list-tabs"), $("list-pages"), { isOn: () => true });
 $("urgent-warnings-close").addEventListener("click", closeUrgentWarnings);
 $("warnings").addEventListener("beforetoggle", ({ newState }) => {
   if (newState !== "open") return;
@@ -1171,7 +1181,7 @@ clearTitle({ isSmooth: false });
 const openPicker = () => picker.open(new Set(listed.map(recordKey)));
 $("add").addEventListener("click", openPicker);
 $("welcome-add").addEventListener("click", () => (isNarrow() ? openPanel(true) : openPicker()));
-$("place-on-globe").addEventListener("click", () => { openPanel(false); showGlobe(); notify("Tap the globe to put a pin there.", { passing: true }); });
+$("place-on-globe").addEventListener("click", () => { openPanel(false); notify("Tap the globe to put a pin there.", { passing: true }); });
 $("expand-list").addEventListener("click", () => listWindow.open());
 $("expand-rows").addEventListener("click", () => { timelineWindow.open(wholeTimeline()); lastDetail = 0; });
 $("rows").addEventListener("scroll", () => (lastDetail = 0));
@@ -1188,11 +1198,11 @@ $("simulation-file").addEventListener("change", () => attempt(null, async () => 
   $("simulation-file").value = "";
   openSimulation(text);
 }));
-$("elevation").addEventListener("change", () => changePins(pins));
+$("elevation").addEventListener("change", () => changePins(listedPins));
 $("now").addEventListener("click", () => (startField.date = new Date()));
 $("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), () => run()); });
 $("swap").addEventListener("click", () => choosePair(b, a));
-$("find-route").addEventListener("click", () => attempt($("find-route"), findPaths));
+$("find-route").addEventListener("click", () => attempt($("find-route"), async () => { await findPaths(); showInDeck($("find-route")); }));
 $("copy-link").addEventListener("click", () => attempt($("copy-link"), copyLink));
 $("welcome-example").addEventListener("click", () => openPath(pathToOpen ?? EXAMPLE));
 addEventListener("hashchange", () => { if (new URLSearchParams(location.hash.slice(1)).has("v")) location.reload(); }); // a link opened over this page
