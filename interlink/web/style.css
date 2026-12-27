@@ -229,6 +229,7 @@ dialog::backdrop { background: #03071499; }
 #guide article { display: flex; flex-direction: column; gap: 16px; max-width: 700px; } #guide article > p { max-width: 66ch; } #guide article > p:first-child { font-size: 18px; line-height: 1.5; }
 #guide article > p:not(:first-child), #guide li { color: #cbd4f2; } #guide strong { color: var(--text); }
 #guide ul { display: grid; gap: 10px; }
+.on-narrow { display: none; } /* the guide names what is on the screen, and a narrow one has other things in other places */
 #guide .arrows { width: 14px; height: 14px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 @container (max-width: 640px) {
   #guide article .compare { grid-template-columns: 1fr; }
@@ -297,6 +298,7 @@ dialog::backdrop { background: #03071499; }
   dialog, #timeline-window { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
   #big-rows { --names: 180px; } #big-names .share { display: none; } #big-names button { gap: 5px; padding-right: 6px; font-size: 13px; } #big-names .to { margin-left: auto; } #big-names label { padding: 0 12px 0 10px; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
+  .on-wide { display: none; } .on-narrow { display: inline; }
   #guide { position: fixed; inset: var(--bar) 0 0; border-radius: 0; z-index: 4; }
   #guide-pages { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } @media (prefers-reduced-motion: no-preference) { #guide-pages { scroll-behavior: smooth; } }
   #tabs { position: fixed; bottom: calc(var(--low, 0px) + 12px); left: 0; margin: 0; z-index: 3; transition: bottom .9s .5s; } #tabs button { padding: 12px 13px; }

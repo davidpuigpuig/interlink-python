@@ -121,17 +121,17 @@
         <h3></h3>
         <div class="text"><article>
           <p>The quickest way to start is the example over the globe: a message from Barcelona to Tokyo through Starlink.</p>
-          <p>Your list is in the <strong>Satellites</strong> tab. While it is empty, one click on a group brings in all its satellites from CelesTrak, a public catalogue. <strong>Add satellites</strong> lets you choose which ones, or paste your own orbits. If CelesTrak is not answering, the last orbits saved on an earlier visit are used, or the web site's own copy if there are none, and a warning says how old they are. The yellow triangle beside the globe keeps the warnings about your simulation.</p>
+          <p><span class="on-wide">Your list is in the <strong>Satellites</strong> tab, on the left.</span><span class="on-narrow">Your list is under the bar at the top: tap it and choose <strong>Satellites</strong>.</span> While it is empty, choosing a group brings in all its satellites from CelesTrak, a public catalogue. <strong>Add satellites</strong> lets you choose which ones, or paste your own orbits. If CelesTrak is not answering, the last orbits saved on an earlier visit are used, or the web site's own copy if there are none, and a warning says how old they are. The yellow triangle at the edge of the globe keeps the warnings about your simulation.</p>
           <ul>
             <li><strong>Ticked</strong> satellites are shown and take part in everything.</li>
             <li><strong>Unticked</strong> ones stay in the list but disappear from the 3D view, the timeline, the paths and the files. Tick them to bring them back.</li>
             <li><strong>Keep selected</strong> deletes the ones that are not ticked. <strong>Remove selected</strong> deletes the ones that are.</li>
             <li>The <svg class="arrows" viewBox="0 0 16 16" role="img" aria-label="expand"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg> button opens a larger view of the list or the timeline, to search or to pick from many.</li>
           </ul>
-          <p>You can simulate any number. They all move in the 3D view, the timeline shows what the one in <strong>From</strong> sees, and <strong>Find path</strong> can use them all. With more than 150 there are too many pairs to compare each satellite with every other, so two things change:</p>
+          <p>You can simulate any number. They all move in the 3D view, the timeline shows what the satellite or pin in <strong>From</strong> sees, and <strong>Find path</strong> can use them all. With more than 150 there are too many pairs to compare each satellite with every other, so two things change:</p>
           <ul>
-            <li><strong>Links</strong> cannot draw every pair in sight, only this pair or those of the first. With two pins, it draws the satellites each one sees, or none.</li>
-            <li>The CSV of windows has those of the first, and there is no CSV with all the pairs.</li>
+            <li>The menu of links in the timeline cannot draw every pair in sight, only this pair or those of the one in <strong>From</strong>. With two pins, it draws the satellites each one sees, or none.</li>
+            <li>The CSV of windows has those of the one in <strong>From</strong>, and there is no CSV with all the pairs.</li>
           </ul>
         </article></div>
       </section>
@@ -204,7 +204,7 @@
       <section id="guide-ground">
         <h3></h3>
         <div class="text"><article>
-          <p>A pin is a place on the ground that sends or receives messages. Press <strong>Add a pin</strong> in the <strong>Ground</strong> tab, beside Satellites, then click on the globe or type the name of a city. Click on its name to change it.</p>
+          <p>A pin is a place on the ground that sends or receives messages. <span class="on-wide">Press <strong>Add a pin</strong> in the <strong>Ground</strong> tab, beside Satellites, then click on the globe or type the name of a city. Click on its name to change it.</span><span class="on-narrow">Tap the bar at the top, choose <strong>Ground</strong> and tap <strong>Add a pin</strong>. Then type the name of a city, or tap <strong>Choose it on the globe</strong> and then the place. Tap the name of a pin in the list to change it.</span></p>
           <ul>
             <li>The first pin goes to <strong>From</strong> and the second to <strong>To</strong>. Either end of a path can be a pin or a satellite.</li>
             <li>Pins turn with the Earth, so the satellites they see change all the time.</li>
@@ -217,8 +217,13 @@
       <section id="guide-window">
         <h3></h3>
         <div class="text"><article>
-          <p>A visibility window is a stretch of time in which two satellites see each other without a break. It opens when the line between them clears the Earth, and closes when the Earth gets in the way again.</p>
-          <svg viewBox="0 0 420 190" role="img" aria-label="A line of sight that comes and goes over time, and below it the bar of the timeline, green while the two satellites see each other.">
+          <p>A visibility window is a stretch of time in which two satellites (or a pin on the ground and a satellite) see each other without a break.</p>
+          <ul>
+            <li><strong>Satellite to satellite</strong>: it opens when the line between them clears the Earth and the margin, and closes when they get in the way again.</li>
+            <li><strong>Ground to satellite</strong>: it opens when the satellite rises above the minimum elevation, and closes when it drops below it.</li>
+            <li><strong>Ground to ground</strong>: there are none, because the Earth is always in between. Messages between two pins go through satellites.</li>
+          </ul>
+          <svg viewBox="0 0 420 190" role="img" aria-label="A line of sight that comes and goes over time, and below it the bar of the timeline, green while the two ends see each other.">
             <line class="axis" x1="30" y1="62" x2="390" y2="62"/>
             <polyline class="blocked" points="30,89.3 31,88.4 32.1,87.5 33.1,86.6 34.2,85.6 35.2,84.6 36.3,83.6 37.3,82.5 38.4,81.4 39.4,80.3 40.5,79.2 41.5,78 42.6,76.8 43.6,75.7 44.6,74.4 45.7,73.2 46.7,72 47.8,70.8 48.8,69.5 49.9,68.3 50.9,67 52,65.8 53,64.5 54.1,63.2 55.1,62"/>
             <polyline class="open" points="55.1,62 58.3,58.2 61.5,54.5 64.7,51 67.9,47.7 71.2,44.7 74.4,42 77.6,39.6 80.8,37.6 84,36.1 87.2,34.9 90.4,34.2 93.6,34 96.8,34.2 100,34.9 103.3,36.1 106.5,37.6 109.7,39.6 112.9,42 116.1,44.7 119.3,47.7 122.5,51 125.7,54.5 128.9,58.2 132.1,62"/>
@@ -246,7 +251,7 @@
       <section id="guide-margin">
         <h3></h3>
         <div class="text"><article>
-          <p>The margin is how high above the ground a link must pass to count. Near the ground, air and weather bend and weaken a signal, so a line that only just misses the Earth is not a good link.</p>
+          <p>The margin is how high above the ground a link between satellites must pass to count. Near the ground, air and weather bend and weaken a signal, so a line that only just misses the Earth is not a good link.</p>
           <svg viewBox="0 58 420 177" role="img" aria-label="Two links near the ground. The one that stays above the margin counts as in sight. The one that dips into the margin counts as blocked.">
             <path class="air" d="M0 175.2A745 745 0 0 1 420 175.2V235H0Z"/>
             <path class="earth" d="M0 222.2A700 700 0 0 1 420 222.2V235H0Z"/>
@@ -267,6 +272,7 @@
           </svg>
           <p>With 20 km, a line that passes 15 km above the ground is blocked, and one that passes 25 km above it is in sight. A larger margin gives fewer and shorter windows. With 0, only the Earth itself blocks.</p>
           <p><strong>Clearance</strong> is the height left over above the margin. Below zero, the link is blocked.</p>
+          <p>A link with a pin starts on the ground, so the margin does not apply to it. The minimum elevation does the same job there, and you see <strong>Elevation</strong> instead of <strong>Clearance</strong>.</p>
         </article></div>
       </section>
       <section id="guide-time">
@@ -308,10 +314,10 @@
       <section id="guide-hops">
         <h3></h3>
         <div class="text"><article>
-          <p>When two satellites cannot see each other, a message can go through others. Each jump is a hop. <strong>Find path</strong> looks for the path that arrives first, starting at the moment shown in the timeline. Click on the time it gives to play the path again.</p>
+          <p>When the two ends, satellites or pins, cannot see each other, a message can go through other satellites. Each jump is a hop. <strong>Find path</strong> looks for the path that arrives first, starting at the moment shown in the timeline. <span class="on-wide">Click on</span><span class="on-narrow">Tap</span> the time it gives to play the path again.</p>
           <p><strong>Copy a link to this path</strong> saves the satellites, the pins and your settings in a link, to share or to keep. It opens with the orbits and the time of that moment, because old orbits would be wrong, so the path can change. Satellites from your own TLE do not fit in a link: use <strong>Save to a file</strong>.</p>
           <p>That time is one way. A ping goes there and back, so it takes about twice as long, and a real one takes even longer because of routers and wifi.</p>
-          <p>The timeline zooms in on the path, with a line at each hop, so you can also drag through it by hand. A click on its yellow mark plays it from the start. When playback reaches the path it slows down by itself, and then goes back to your speed. If the message has to wait for a link, the wait goes by fast and each hop plays in slow motion. <strong>Slow motion</strong> runs a few milliseconds each second, so the satellites look still while the clock counts.</p>
+          <p>The timeline zooms in on the path, with a line at each hop, so you can also drag through it by hand. <span class="on-wide">A click</span><span class="on-narrow">A tap</span> on its yellow mark plays it from the start. When playback reaches the path it slows down by itself, and then goes back to your speed. If the message has to wait for a link, the wait goes by fast and each hop plays in slow motion. <strong>Slow motion</strong> runs a few milliseconds each second, so the satellites look still while the clock counts.</p>
           <p>Between two pins, the message goes up from the first, passes through one or more satellites and comes down to the second. Other pins do not pass it on. Neither do the modules and ships docked to the station at either end, because they are one craft, although the catalogue lists them one by one.</p>
           <p>The page shows the links that are possible, not each operator's real network. Any satellite here can pass a message on to another in sight, even if the real one has no equipment for it.</p>
           <svg viewBox="0 0 420 250" role="img" aria-label="A cannot see B, so the message goes from A to a third satellite and from there to B.">
@@ -330,7 +336,7 @@
             <text x="298" y="54" class="route" text-anchor="middle">Hop 2</text>
             <text x="210" y="170" text-anchor="middle">Earth</text>
           </svg>
-          <p><strong>Delay per hop</strong> is how long a satellite or a pin takes to pass the message on, in milliseconds. The time light needs to cover the distance is added to it, about 18 ms for 5,400 km. The two ends must see each other all that time. If no link is open, the message waits in the satellite that has it.</p>
+          <p><strong>Delay per hop</strong> is how long a satellite or a pin takes to pass the message on, in milliseconds. The time light needs to cover the distance is added to it, about 18 ms for 5,400 km. The two ends must see each other all that time. If no link is open, the message waits in the satellite or pin that has it.</p>
           <p>It starts at 1 ms, a processing time <a href="https://arxiv.org/pdf/2208.11225" target="_blank" rel="noopener">quoted in studies of satellite networks</a>. A busy network adds queues, and that same study counts 10 ms in all. To send large amounts of data, use a longer one: the thesis behind this page uses 100 s, which is 100,000 ms.</p>
           <p><strong>Max laser range</strong> is the longest distance a hop can cover. It limits the hops between satellites, not the visibility windows or the links with a pin. Empty means no limit, so only the Earth stops a hop: at about 5,300 km for Starlink, 8,000 km for OneWeb and 83,000 km between geostationary satellites.</p>
           <p>When every satellite is Starlink it starts at 5,400 km, the longest link <a href="https://hackaday.com/2024/02/05/starlinks-inter-satellite-laser-links-are-setting-new-record-with-42-million-gb-per-day/" target="_blank" rel="noopener">reported for them</a>. For the rest it starts empty. If you set one, satellites far apart in height need a long range: from Starlink to GPS there are at least 19,000 km.</p>
@@ -339,7 +345,7 @@
       <section id="guide-cable">
         <h3></h3>
         <div class="text"><article>
-          <p>With Starlink and a pin as the destination, <strong>Find path</strong> looks for two paths, one through space and one by cable, and compares when they arrive. Click on either one to play it on the globe, as many times as you like.</p>
+          <p>With Starlink and a pin as the destination, <strong>Find path</strong> looks for two paths, one through space and one by cable, and compares when they arrive. <span class="on-wide">Click on</span><span class="on-narrow">Tap</span> either one to play it on the globe, as many times as you like.</p>
           <div class="compare">
             <section>
               <h4>Through space</h4>
