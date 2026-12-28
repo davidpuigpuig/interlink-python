@@ -270,12 +270,23 @@ dialog::backdrop { background: #03071499; }
   #guide-close { top: 14px; right: 14px; }
 }
 #guide .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } #guide .compare section { gap: 10px; } #guide .compare section.wide { grid-column: 1 / -1; display: grid; column-gap: 24px; grid-template-columns: subgrid; align-items: start; } #guide .wide h4 { grid-column: 1 / -1; } #guide h4 { margin: 0; font-size: 16px; font-weight: 650; } #guide .compare p { color: #cbd4f2; font-size: 15px; line-height: 1.5; }
-#guide .compare .formula { color: var(--muted); font-size: 13px; line-height: 1.7; } #guide .margin { fill: none; stroke: var(--muted); stroke-dasharray: 3 4; } #guide .cone { fill: #3ddc9726; } #guide .angle { fill: none; stroke: var(--text); stroke-width: 1.5; } #guide .point { fill: var(--text); }
-#guide article svg:not(.arrows) { width: 100%; border-radius: 8px; background: var(--space); font-size: 13px; } #guide text { fill: var(--muted); }
-#guide svg :is(line, polyline) { fill: none; stroke-width: 2; stroke-linecap: round; } #guide .earth { fill: #1d3f86; } #guide .air { fill: #1d3f8659; } #guide .bar { fill: var(--rule); } #guide .window { fill: var(--open); }
-#guide .sat { fill: var(--text); } #guide .sat.a { fill: var(--sat-a); } #guide .sat.b { fill: var(--sat-b); } #guide .faint { opacity: .4; }
-#guide :is(line, polyline).open { stroke: var(--open); } #guide :is(line, polyline).blocked { stroke: var(--blocked); } #guide :is(line, polyline).route { stroke: var(--route); } #guide path:is(.cable, .direct) { fill: none; stroke: var(--cable); stroke-width: 2; } #guide path.direct { stroke: var(--direct); } #guide .station, #guide text.cable { fill: #ff8a4c; } #guide text.open { fill: var(--open); } #guide text.blocked { fill: var(--blocked); } #guide text.route { fill: var(--route); }
-#guide line.axis { stroke: var(--muted); stroke-width: 1; } #guide line.guide { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 4; } #guide line.measure { stroke: var(--text); stroke-width: 1.5; } #guide .note { font-size: 11px; }
+#guide .compare .formula { color: var(--muted); font-size: 13px; line-height: 1.7; }
+/* The drawings: fine lines and the colours of the globe. A colour class sets color, and each part takes it as its line or its fill. */
+#drawing-parts { position: absolute; }
+#guide .figure { width: 100%; overflow: hidden; font-size: 13px; --line: #cbd4f2; } #guide .broad { font-size: 11px; }
+@container (max-width: 640px) { #guide .broad { font-size: 18px; } } /* a wide drawing shrinks more than its words can */
+.figure .open { color: var(--open); } .figure .blocked { color: var(--blocked); } .figure .route { color: var(--route); } .figure .cable { color: var(--cable); } .figure .direct { color: var(--direct); } .figure .a { color: var(--sat-a); } .figure .b { color: var(--sat-b); } .figure .far { color: var(--muted); opacity: .45; }
+.figure text { fill: var(--line); stroke: var(--solid-panel); stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; font-weight: 450; }
+.figure text:is(.open, .blocked, .route, .cable, .direct) { fill: currentColor; font-weight: 600; } .figure .name { font-weight: 600; } .figure .quiet { fill: var(--muted); }
+.figure :is(.link, .ghost, .edge) { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; } .figure .ghost { stroke-width: 1.1; stroke-dasharray: 5 4; } .figure .edge { stroke-width: .9; opacity: .7; }
+.figure :is(.fine, .chain, .size, .box) { fill: none; stroke: var(--line); stroke-width: .9; } .figure .chain { stroke: var(--muted); stroke-dasharray: 7 3 1.5 3; } .figure .size { marker: url(#draw-arrow); } .figure .size.out { marker-start: none; } #draw-arrow { fill: #edf1ff; }
+.figure .dot { fill: currentColor; } .figure .moment { fill: var(--solid-panel); stroke: var(--line); stroke-width: 1.1; } .figure .moment.open { fill: currentColor; stroke: currentColor; } .figure .filled { fill: currentColor; } .figure .lost { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 3 2.5; }
+.figure .area.open { fill: url(#draw-hatch-open); } .figure .area.blocked { fill: url(#draw-hatch-blocked); }
+#drawing-parts pattern path { stroke: #8ea6ea; stroke-width: .55; } #drawing-parts pattern .open { stroke: var(--open); stroke-width: .7; opacity: .6; } #drawing-parts pattern .blocked { stroke: var(--blocked); stroke-width: .7; opacity: .6; }
+/* A copy made with <use> only sees selectors without ancestors, so these have none. */
+.draw-disc { fill: #132149; } .draw-air { fill: #16254f; } .draw-shade { fill: url(#draw-hatch); opacity: .8; } .draw-fade { fill: url(#draw-fading); } #draw-fading stop { stop-color: var(--solid-panel); }
+.draw-grid, .draw-coast, .draw-limb { fill: none; stroke: #c3d0fb; stroke-width: .8; stroke-linejoin: round; } .draw-grid { stroke: #7f97dc; stroke-width: .5; opacity: .55; } .draw-limb { stroke: #dfe6ff; stroke-width: 1.2; }
+:is(#draw-satellite, #draw-pin, #draw-station, #draw-stop) { fill: var(--solid-panel); stroke: currentColor; stroke-width: 1.1; stroke-linejoin: round; } .draw-body { fill: currentColor; stroke: none; }
 #confirm-removal { width: min(420px, 90vw); height: fit-content; border-radius: 14px; } #confirm-removal form { display: grid; gap: 12px; padding: 20px; }
 #confirm-removal h2 { font-size: 19px; font-weight: 700; } #confirm-removal p { color: var(--muted); } #confirm-yes { background: #a3253a; color: #fff; }
 
