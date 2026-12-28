@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 60 60">
+  <!-- No background, so the lines are dark on light tabs and light on dark ones. -->
+  <style>.lines { stroke: #0f1a38 } @media (prefers-color-scheme: dark) { .lines { stroke: #edf1ff } }</style>
+  <clipPath id="sides"><path d="M8 24h14v16H8zM42 24h14v16H42z"/></clipPath>
+  <clipPath id="ends"><path d="M24 8h16v14H24zM24 42h16v14H24z"/></clipPath>
+  <mask id="cut-sides" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><path fill="#fff" d="M0 0h64v64H0z"/><g fill="none" stroke="#000" stroke-width="10" clip-path="url(#sides)"><ellipse cx="32" cy="32" rx="36" ry="13.5" transform="rotate(45 32 32)"/></g></mask>
+  <mask id="cut-ends" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><path fill="#fff" d="M0 0h64v64H0z"/><g fill="none" stroke="#000" stroke-width="10" clip-path="url(#ends)"><ellipse cx="32" cy="32" rx="36" ry="13.5" transform="rotate(-45 32 32)"/></g></mask>
+  <g fill="none" stroke-width="4.6" class="lines"><g mask="url(#cut-sides)"><ellipse cx="32" cy="32" rx="36" ry="13.5" transform="rotate(-45 32 32)"/></g><g mask="url(#cut-ends)"><ellipse cx="32" cy="32" rx="36" ry="13.5" transform="rotate(45 32 32)"/></g></g>
+  <circle cx="32" cy="32" r="7.5" fill="#ffc53d"/>
+</svg>
