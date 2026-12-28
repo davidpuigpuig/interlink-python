@@ -218,8 +218,10 @@ a { color: var(--muted); font-size: 13px; text-underline-offset: 3px; }
 .message { pointer-events: auto; max-width: 520px; display: flex; align-items: flex-start; gap: 6px; padding: 9px 8px 9px 14px; border-radius: var(--r); background: #5a3c00; color: #ffeec2; } #urgent-warnings { background: var(--route); color: var(--on-route); } #urgent-warnings p + p { margin-top: 6px; }
 #notice.error { background: #6b1522; color: #ffe1e4; } .message .remove { color: inherit; padding: 3px 7px; } .message .remove:hover { background: #ffffff24; }
 #welcome { position: absolute; left: calc(50% + 140px); bottom: 6%; width: min(100% - 340px, 1000px); transform: translateX(-50%); text-align: center; z-index: 1; pointer-events: none; transition: opacity .6s, translate .9s, visibility .6s; }
-#welcome button { pointer-events: auto; } #welcome.titled { top: 9%; bottom: auto; } #welcome.gone { opacity: 0; visibility: hidden; translate: 0 -40px; }
-#welcome-title { display: none; margin: 0; /* app.js sets the space below */ font-size: clamp(34px, 5.4vw, 84px); font-weight: 300; line-height: 1.04; letter-spacing: -.035em; text-wrap: balance; } #welcome.titled #welcome-title { display: block; }
+#welcome button { pointer-events: auto; } #welcome.gone { opacity: 0; visibility: hidden; translate: 0 -40px; }
+#welcome.titled { --globe-top: 47%; --top: 9%; top: var(--top); bottom: auto; height: calc(var(--globe-top) - var(--top)); display: grid; grid-template-rows: auto minmax(24px, 1fr) auto auto auto minmax(0, 1fr); } /* the buttons halfway between the title and the globe, before any script runs. --globe-top follows LOW_CENTRE and LOW_ZOOM in scene.js */
+#welcome-title { grid-row: 1; } #welcome-text { grid-row: 3; } #welcome-bar { grid-row: 4; } #welcome-buttons { grid-row: 5; }
+#welcome-title { display: none; margin: 0; font-size: clamp(34px, 5.4vw, 84px); font-weight: 300; line-height: 1.04; letter-spacing: -.035em; text-wrap: balance; } #welcome.titled #welcome-title { display: block; }
 #welcome-text { text-wrap: balance; font-size: 19px; font-weight: 600; margin-bottom: 12px; text-shadow: 0 0 8px var(--space); } #welcome-text:empty { display: none; }
 #welcome-text.failed { color: #ffb3bb; font-size: 16px; } #welcome button { font-size: 16px; padding: 10px 22px; } #welcome-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 /* The panels come in with the first satellites. On a narrow screen both are in the deck, which comes in as one. */
@@ -356,7 +358,7 @@ dialog::backdrop { background: var(--shade); }
   #rows { max-height: 122px; overflow: hidden; } #timeline .controls { gap: 6px 8px; } #timeline .controls label { font-size: 0; gap: 0; } #timeline select { font-size: 14px; } #timeline .controls label.push { margin-left: 0; }
   #clock { order: 1; font-size: 14px; } #record { order: 2; margin-left: auto; font-size: 13px; } #expand-rows { order: 3; } @media (max-width: 600px) { #expand-rows { order: 0; margin-left: auto; } }
   #satellites { flex: 0 1 auto; min-height: 74px; max-height: 260px; } #pins { max-height: 260px; } #groups { flex: none; } .panel section.grow { flex-grow: 0; }
-  #welcome { left: 50%; width: 92%; } #welcome.titled { top: 5svh; } #welcome-title { font-size: clamp(26px, 8vw, 54px); } #welcome button { max-width: 100%; font-size: 14px; padding: 8px 16px; white-space: normal; text-wrap: balance; }
+  #welcome { left: 50%; width: 92%; } #welcome.titled { --globe-top: calc(96% - .637 * min(100vw, 100dvh - var(--bar))); --top: 5svh; } #welcome-title { font-size: clamp(26px, 8vw, 54px); } #welcome button { max-width: 100%; font-size: 14px; padding: 8px 16px; white-space: normal; text-wrap: balance; }
   dialog, #timeline-window { width: 100vw; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
   #big-rows { --names: 180px; } #big-names .share { display: none; } #big-names button { gap: 5px; padding-right: 6px; font-size: 13px; } #big-names .to { margin-left: auto; } #big-names label { padding: 0 12px 0 10px; } #big-clock { font-size: 11px; }
   .picker { grid: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px; gap: 12px; }
@@ -368,7 +370,7 @@ dialog::backdrop { background: var(--shade); }
   #tabs button { padding: 12px 13px; }
   /* One tab on each edge: the info on the left and the warnings, mirrored, on the right. The globe between them still turns. */
   #tabs { display: flex; width: 100%; overflow-x: clip; pointer-events: none; } #tabs button { pointer-events: auto; }
-  #tabs #open-warnings { margin-left: auto; border-width: 1px 0 1px 1px; border-radius: var(--r-pop) 0 0 var(--r-pop); } #warning-count { left: auto; right: calc(100% - 10px); } #warnings { max-width: min(340px, calc(100vw - 110px)); } /* clear of both tabs */
+  #tabs #open-warnings { margin-left: auto; border: 1px solid var(--hair); border-right: 0; border-radius: var(--r-pop) 0 0 var(--r-pop); } #warning-count { left: auto; right: calc(100% - 10px); } #warnings { max-width: min(340px, calc(100vw - 110px)); } /* clear of both tabs */
   /* While From and To is in view, the time in a thin strip between both tabs. It waits under the edge of the deck, which it follows as the tabs do, and comes out with the swipe: see deck.js. */
   #mini-time { position: fixed; inset: auto 12px -42px 54px; z-index: 1; height: 42px; display: flex; align-items: center; padding-right: 6px; translate: 0 calc(-1 * var(--low, 0px)); transition: translate var(--glide), opacity .3s 2s; }
   body:has(#open-warnings:not([hidden])) #mini-time { right: 64px; } body:has(#timeline[hidden]) #mini-time { display: none; } .is-opening #mini-time { translate: 0; opacity: 0; transition: none; }

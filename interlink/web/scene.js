@@ -162,7 +162,8 @@ void main() {
   #include <colorspace_fragment>
 }`;
 // Under the title: how much larger, and its centre as a share of the height. It keeps a gap below the buttons, also a share of the
-// height. Without room for that it gets smaller, and from the smallest size on it goes lower.
+// height. Without room for that it gets smaller, and from the smallest size on it goes lower. style.css (--globe-top) repeats where
+// its top edge is, to place the buttons before this file loads.
 const LOW_ZOOM = 1.55, SMALLEST_LOW_ZOOM = 1.24, LOW_CENTRE = 0.96, TITLE_GAP = 0.08, SMALLEST_TITLE_GAP_PX = 40;
 const TITLE_EASE_MS = 150;
 const FILL = 1.3; // with fits, the height of the view at a zoom of 1 over the free space: the satellites nearly touch its sides
@@ -391,20 +392,11 @@ export class OrbitScene {
     this.#place();
   }
 
-  /** Where the Earth starts under the title when nothing pushes it lower, in pixels from the top. */
-  get lowTop() {
-    const { clientWidth: width, clientHeight: height } = this.container; // after a resize of the window, this.size is still the old one
-    return LOW_CENTRE * height - LOW_ZOOM * this.#radius(this.insets.fits ? (FILL * Math.min(width, height)) / height : 1, height);
-  }
-
-  /** Of the Earth, in pixels, seen from HOME. */
-  #radius(zoom, height) { return (zoom * height) / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / Math.sqrt(HOME.lengthSq() - 1); }
-
   /** Put the centre of the Earth where the panels leave room, or low under the title. */
   #place() {
     const { width, height } = this.size, { left, right, bottom, fits } = this.insets, { low, open } = this.now;
     const zoom = fits ? FILL * Math.min(width - right * open, height - bottom * open) / height : 1;
-    const radius = this.#radius(zoom, height);
+    const radius = (zoom * height) / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / Math.sqrt(HOME.lengthSq() - 1); // of the Earth, in pixels, seen from HOME
     const top = this.titleBottomNow + Math.max(TITLE_GAP * height, SMALLEST_TITLE_GAP_PX);
     const lowZoom = THREE.MathUtils.clamp((LOW_CENTRE * height - top) / radius, SMALLEST_LOW_ZOOM, LOW_ZOOM);
     const lowCentre = Math.max(LOW_CENTRE * height, top + lowZoom * radius);
