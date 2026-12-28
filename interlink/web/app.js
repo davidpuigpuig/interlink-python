@@ -37,6 +37,7 @@ const SHORT_ROUTE_S = 10; // hops of a shorter one are timed from the moment it 
 const LIGHT_KM_S = 299792.458;
 const IS_STARLINK = /^STARLINK\b/i;
 const EARTH_RADIUS_KM = 6371; // the mean one, for distances over the ground
+const LEAST_TITLE_GAP = 24; // pixels, between the title and its buttons
 const FOLLOW_SECONDS = 1; // zoomed in, the time bar follows the time. If it would cross it faster than this, it zooms out
 const STALE_MS = 14 * 86400e3;
 const DETAILS_MS = 80; // between two updates of the figures and the links
@@ -1018,10 +1019,15 @@ function fitScene() {
   } else scene.setInsets({ left: covered("setup", "offsetWidth"), right: covered("inspector", "offsetWidth"), bottom: covered("timeline", "offsetHeight"), fits: false });
 }
 
-/** Keep the globe below the title and its buttons. While something loads it stays where it was, since the buttons are back after a failure. */
+/** Put the buttons halfway between the title and the globe, and keep the globe below them when there is little room. While something
+ *  loads all stays where it was, since the buttons are back after a failure. */
 function clearTitle({ isSmooth }) {
-  const welcome = $("welcome");
-  if (isTitled && !progress) scene.setTitleBottom(welcome.offsetTop + welcome.offsetHeight, { isSmooth });
+  if (!isTitled || progress) return;
+  const welcome = $("welcome"), title = $("welcome-title"), titleBottom = welcome.offsetTop + title.offsetHeight;
+  const buttons = welcome.offsetHeight - title.offsetHeight - parseFloat(getComputedStyle(title).marginBottom); // with the message of a failure, if there is one
+  const gap = Math.max(LEAST_TITLE_GAP, Math.round((scene.lowTop - titleBottom - buttons) / 2));
+  title.style.marginBottom = `${gap}px`;
+  scene.setTitleBottom(titleBottom + gap + buttons, { isSmooth });
 }
 
 // ---------- time

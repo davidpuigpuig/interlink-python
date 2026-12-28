@@ -12,7 +12,7 @@ const beside = matchMedia("(max-width: 1000px) and (max-height: 500px)"); // as 
  *  Returns the space the deck takes from the globe on the right and at the bottom now, in pixels. */
 export function fitDeck() {
   const isUnder = !$("timeline").hidden && !beside.matches;
-  const low = isUnder ? $("deck-tabs").offsetHeight + $("timeline").offsetHeight : 0;
+  const low = isUnder ? $("deck-pages").offsetTop + $("timeline").offsetHeight : 0;
   const rise = isUnder ? Math.max(0, Math.round(ENDS_SHARE * $("stage").clientHeight) - low) : 0;
   $("mini-time").inert = swiped($("deck-pages")) < 0.5; // under the deck, or on its way there
   document.body.style.setProperty("--low", `${low}px`);

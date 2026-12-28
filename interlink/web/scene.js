@@ -191,7 +191,7 @@ export class OrbitScene {
     container.prepend(this.canvas);
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color("#060b1c");
+    this.scene.background = new THREE.Color("#03090c");
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.01, 400);
     this.camera.position.copy(HOME);
     this.controls = new OrbitControls(this.camera, this.canvas);
@@ -391,11 +391,20 @@ export class OrbitScene {
     this.#place();
   }
 
+  /** Where the Earth starts under the title when nothing pushes it lower, in pixels from the top. */
+  get lowTop() {
+    const { clientWidth: width, clientHeight: height } = this.container; // after a resize of the window, this.size is still the old one
+    return LOW_CENTRE * height - LOW_ZOOM * this.#radius(this.insets.fits ? (FILL * Math.min(width, height)) / height : 1, height);
+  }
+
+  /** Of the Earth, in pixels, seen from HOME. */
+  #radius(zoom, height) { return (zoom * height) / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / Math.sqrt(HOME.lengthSq() - 1); }
+
   /** Put the centre of the Earth where the panels leave room, or low under the title. */
   #place() {
     const { width, height } = this.size, { left, right, bottom, fits } = this.insets, { low, open } = this.now;
     const zoom = fits ? FILL * Math.min(width - right * open, height - bottom * open) / height : 1;
-    const radius = (zoom * height) / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / Math.sqrt(HOME.lengthSq() - 1); // of the Earth, in pixels, seen from HOME
+    const radius = this.#radius(zoom, height);
     const top = this.titleBottomNow + Math.max(TITLE_GAP * height, SMALLEST_TITLE_GAP_PX);
     const lowZoom = THREE.MathUtils.clamp((LOW_CENTRE * height - top) / radius, SMALLEST_LOW_ZOOM, LOW_ZOOM);
     const lowCentre = Math.max(LOW_CENTRE * height, top + lowZoom * radius);

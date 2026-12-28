@@ -106,4 +106,4 @@ The code is under the MIT licence, in `LICENSE`. The data, images, font and libr
 
 Starlink stations: [starlink-ground-stations](https://huggingface.co/datasets/juliensimon/starlink-ground-stations) by Julien Simon (CC BY 4.0). Cities: GeoNames (CC BY 4.0).
 Orbital data: CelesTrak. Earth images: NASA Blue Marble and Black Marble, as packaged by three-globe (MIT).
-3D library: three.js (MIT). Font: Archivo (SIL OFL). Licences are next to the files.
+3D library: three.js (MIT). Fonts: Red Hat Display and Red Hat Text (SIL OFL). Licences are next to the files.
