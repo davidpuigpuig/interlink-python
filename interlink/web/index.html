@@ -463,7 +463,13 @@
           <p>The cable time is an estimate. Light in glass fibre travels at <a href="https://ar5iv.labs.arxiv.org/html/1811.10737" target="_blank" rel="noopener">about 204,000 km/s</a>, a third slower than in space. Real cables are not straight and their routes are not in one public map, so we take 1.4 times the shortest distance over the ground. Delays in the equipment along the cable are not counted.</p>
           <p>The height of the satellites decides the race. Up to a geostationary satellite and down again there are at least 72,000 km, about 240 ms, so the cable always wins: even to the other side of the world it takes about 140 ms. Low satellites, such as those of Iridium, OneWeb and Starlink, can win over long distances.</p>
           <p>With few satellites, the message may have to wait on the ground until one comes into sight, or on board until the satellite sees the next. That takes minutes or hours, so there is no race to watch: the cable wins, and the time through space, waits included, floats up beside it. <span class="on-wide">Click on</span><span class="on-narrow">Tap</span> <strong>Through space</strong> in the Pathfinder to watch that trip.</p>
-          <p>Outside Starlink this is a supposition: that both places have a dish, and that every satellite can pass messages on. The real ones may not. GPS, for example, carries no messages from its users.</p>
+          <p>Outside Starlink we suppose that both places have a dish and that every satellite can pass messages on. For most, that is only a theoretical exercise:</p>
+          <ul>
+            <li><strong>Iridium</strong> does it for real: its satellites pass calls and data <a href="https://www.eoportal.org/satellite-missions/iridium-next" target="_blank" rel="noopener">from one to another</a>.</li>
+            <li><strong>OneWeb</strong> carries internet, but its satellites <a href="https://blog.apnic.net/2025/09/10/measuring-the-oneweb-satellite-network/" target="_blank" rel="noopener">have no links between them</a>. Going up to one and down again is realistic; hops between them are not.</li>
+            <li><strong>Geostationary</strong> satellites often relay signals between two places, but seldom from one satellite to another.</li>
+            <li><strong>GPS</strong> and the rest of the navigation groups, the weather satellites and the space stations are there for other things.</li>
+          </ul>
           <p>With Starlink, each pin in <strong>From</strong> and <strong>To</strong> can be one of two things. The choice belongs to the pin, so it goes with it when you swap them.</p>
           <ul>
             <li><strong>Starlink dish</strong>: a Starlink user, linked straight to the satellites.</li>
@@ -529,6 +535,7 @@
   <section id="pathfinder">
     <h2>Pathfinder</h2>
     <p>Send a message between these two, passing it on through satellites.</p>
+    <p id="theory" hidden></p>
     <label class="inline" title="Time to pass the message on, besides the time light needs">Delay per hop, ms <input type="number" id="transfer" min="0" step="any" value="1"></label>
     <label class="inline">Max laser range, km <input type="number" id="range" min="1" step="any" placeholder="No limit"></label>
     <button type="button" id="find-route">Find path</button>

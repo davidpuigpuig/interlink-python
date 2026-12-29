@@ -37,6 +37,9 @@ const WAY_COLORS = { space: "route", ground: "cable", direct: "direct" }; // of 
 const SHORT_ROUTE_S = 10; // hops of a shorter one are timed from the moment it is sent
 const LIGHT_KM_S = 299792.458;
 const IS_STARLINK = /^STARLINK\b/i;
+const HAS_LINKS = /^(STARLINK|IRIDIUM)\b/i; // these pass messages from one satellite to another
+const IS_ONEWEB = /^ONEWEB\b/i;
+const DAY_S = 86164, GEO_MARGIN_S = 2400; // a geostationary satellite goes around with the Earth
 const EARTH_RADIUS_KM = 6371; // the mean one, for distances over the ground
 const FOLLOW_SECONDS = 1; // zoomed in, the time bar follows the time. If it would cross it faster than this, it zooms out
 const STALE_MS = 14 * 86400e3;
@@ -239,6 +242,7 @@ function applySelection() {
     showStations();
     showDishes();
     showDefaultRange();
+    showTheory();
     $("inspector").hidden = $("timeline").hidden = !areEndsShown;
     const routeBroken = foundHops.some((hop) => !isShown(hop.sender) || !isShown(hop.receiver));
     if (routeBroken) clearRoute();
@@ -264,6 +268,18 @@ const canUseCable = isAllStarlink;
 
 /** Until someone changes it, the laser range is the one known for Starlink, and no limit for the rest. */
 function showDefaultRange() { if (rangeIsDefault) $("range").value = isAllStarlink() ? STARLINK_RANGE_KM : ""; }
+
+/** Say, very small, when the real satellites on screen do not pass messages on as the path supposes. */
+function showTheory() {
+  const known = simRecords.flatMap((record, i) => (selected.has(record) && !HAS_LINKS.test(record.name) ? [{ name: record.name, period: sim.satellites[i].period_s }] : []));
+  const isRelay = ({ name, period }) => IS_ONEWEB.test(name) || Math.abs(period - DAY_S) < GEO_MARGIN_S;
+  const text = !known.length ? ""
+    : !known.every(isRelay) ? `Only a theoretical exercise: ${known.length === shownCount ? "these satellites are" : "some of these satellites are"} not made to pass messages on like this.`
+    : known.every(({ name }) => IS_ONEWEB.test(name)) ? "OneWeb carries internet, but its satellites have no links between them: hops from one to another are only theoretical."
+    : "Many satellites like these relay signals between two places, but hops from one to another are mostly theoretical.";
+  $("theory").textContent = text;
+  $("theory").hidden = !text;
+}
 
 function showStations() {
   $("stations-field").hidden = !hasStarlink();
