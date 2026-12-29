@@ -67,7 +67,7 @@
         </div>
         <div class="row list-head"><span id="pin-count"></span></div>
         <ul id="pins"></ul>
-        <label class="inline" id="stations-field" hidden><input type="checkbox" id="stations" checked>Starlink stations (unofficial list)</label>
+        <label class="inline" id="stations-field" hidden><input type="checkbox" id="stations" checked><span id="stations-name"></span></label>
         <label class="inline" id="elevation-field" title="How high above the horizon a satellite must be to link with a pin" hidden>Min elevation, degrees <input type="number" id="elevation" min="0" max="89" step="any" value="10"></label>
       </section>
     </div>
@@ -238,7 +238,7 @@
             <li>An <strong>unticked</strong> pin stays in the list but disappears from the globe and the paths. Tick it to bring it back.</li>
             <li>You can add, hide, rename and remove pins without running the simulation again.</li>
           </ul>
-          <p><strong>Min elevation</strong> is how high above the horizon a satellite must be to link with a pin: 0 is the horizon and 90 is straight up. A higher number leaves fewer satellites in view, for less time. It starts at 10 degrees. Starlink dishes had a limit of 25 until 2026, when lower angles were <a href="https://driveteslacanada.ca/news/spacex-approval-connect-starlink-satellites-closer-horizon/" target="_blank" rel="noopener">approved for its lower satellites</a>.</p>
+          <p><strong>Min elevation</strong> is how high above the horizon a satellite must be to link with a pin: 0 is the horizon and 90 is straight up. A higher number leaves fewer satellites in view, for less time. It starts at 10 degrees, and at 50 when every satellite is OneWeb, whose dishes only follow satellites <a href="https://docdb.cept.org/download/1313" target="_blank" rel="noopener">50 to 60 degrees up</a> or higher. Starlink dishes had a limit of 25 until 2026, when lower angles were <a href="https://driveteslacanada.ca/news/spacex-approval-connect-starlink-satellites-closer-horizon/" target="_blank" rel="noopener">approved for its lower satellites</a>.</p>
         </article></div>
       </section>
       <section id="guide-window">
@@ -411,7 +411,7 @@
       <section id="guide-cable">
         <h3></h3>
         <div class="text"><article>
-          <p>When the destination is a pin, <strong>Find path</strong> sends a message along every way there is, all at once and each with its colour: yellow <strong>Through space</strong>, white <strong>Direct cable</strong> if it starts at a pin too, and orange <strong>Down to cable</strong> only with Starlink, the one whose stations are known here. The first to arrive wins. Its time floats up beside the destination, and the others say how much later they came. <span class="on-wide">Click on</span><span class="on-narrow">Tap</span> any of them in the Pathfinder to play only that one. <strong>Find path</strong> runs the race again, from the moment shown in the timeline.</p>
+          <p>When the destination is a pin, <strong>Find path</strong> sends a message along every way there is, all at once and each with its colour: yellow <strong>Through space</strong>, white <strong>Direct cable</strong> if it starts at a pin too, and orange <strong>Down to cable</strong> only with Starlink. The first to arrive wins. Its time floats up beside the destination, and the others say how much later they came. <span class="on-wide">Click on</span><span class="on-narrow">Tap</span> any of them in the Pathfinder to play only that one. <strong>Find path</strong> runs the race again, from the moment shown in the timeline.</p>
           <div class="compare">
             <section>
               <h4>Through space</h4>
@@ -461,15 +461,22 @@
             </section>
           </div>
           <p>The cable time is an estimate. Light in glass fibre travels at <a href="https://ar5iv.labs.arxiv.org/html/1811.10737" target="_blank" rel="noopener">about 204,000 km/s</a>, a third slower than in space. Real cables are not straight and their routes are not in one public map, so we take 1.4 times the shortest distance over the ground. Delays in the equipment along the cable are not counted.</p>
-          <p>The height of the satellites decides the race. Up to a geostationary satellite and down again there are at least 72,000 km, about 240 ms, so the cable always wins: even to the other side of the world it takes about 140 ms. Low satellites, such as those of Iridium, OneWeb and Starlink, can win over long distances.</p>
+          <p>The height of the satellites decides the race. Up to a geostationary satellite and down again there are at least 72,000 km, about 240 ms, so the cable always wins: even to the other side of the world it takes about 140 ms. Low satellites, such as those of Iridium and Starlink, can win over long distances. OneWeb runs neck and neck with the cable, because its messages go most of the way by cable too.</p>
           <p>With few satellites, the message may have to wait on the ground until one comes into sight, or on board until the satellite sees the next. That takes minutes or hours, so there is no race to watch: the cable wins, and the time through space, waits included, floats up beside it. <span class="on-wide">Click on</span><span class="on-narrow">Tap</span> <strong>Through space</strong> in the Pathfinder to watch that trip.</p>
-          <p>Outside Starlink we suppose that both places have a dish and that every satellite can pass messages on. For most, that is only a theoretical exercise:</p>
+          <p>Outside Starlink and OneWeb we suppose that both places have a dish and that every satellite can pass messages on. For most, that is only a theoretical exercise:</p>
           <ul>
             <li><strong>Iridium</strong> does it for real: its satellites pass calls and data <a href="https://www.eoportal.org/satellite-missions/iridium-next" target="_blank" rel="noopener">from one to another</a>.</li>
-            <li><strong>OneWeb</strong> carries internet, but its satellites <a href="https://blog.apnic.net/2025/09/10/measuring-the-oneweb-satellite-network/" target="_blank" rel="noopener">have no links between them</a>. Going up to one and down again is realistic; hops between them are not.</li>
             <li><strong>Geostationary</strong> satellites often relay signals between two places, but seldom from one satellite to another.</li>
             <li><strong>GPS</strong> and the rest of the navigation groups, the weather satellites and the space stations are there for other things.</li>
           </ul>
+          <p><strong>OneWeb</strong> is shown as it works. Its satellites carry internet but <a href="https://blog.apnic.net/2025/09/10/measuring-the-oneweb-satellite-network/" target="_blank" rel="noopener">have no links between them</a>:</p>
+          <ul>
+            <li>The message goes up from a dish to one satellite, straight down to a ground station that the same satellite sees, and on by cable to its destination.</li>
+            <li>Of all the stations in sight, it takes the one that makes the whole path fastest. The real network also counts how busy each one is, so it may choose another.</li>
+            <li>If no satellite over the dish sees a station, there is <strong>no service</strong> until one does. It happens in the middle of the oceans, and in places far from any station.</li>
+            <li>A station follows satellites from 10 degrees above the horizon, whatever <strong>Min elevation</strong> says, which is for the dish.</li>
+          </ul>
+          <p>When the destination is a satellite, the hops from one OneWeb to another are only theoretical.</p>
           <p>With Starlink, each pin in <strong>From</strong> and <strong>To</strong> can be one of two things. The choice belongs to the pin, so it goes with it when you swap them.</p>
           <ul>
             <li><strong>Starlink dish</strong>: a Starlink user, linked straight to the satellites.</li>
@@ -485,7 +492,8 @@
           <p>Through space, a place with only internet uses the station that makes the whole path fastest, which is not always the nearest one.</p>
           <p>When the message starts at a place with only internet, it is on the cable already and has no reason to go up and come straight down. So <strong>Down to cable</strong> does not run, and the race is between <strong>Through space</strong> and <strong>Direct cable</strong>.</p>
           <p>With Starlink, between cities less than about 900 km apart, the direct cable usually wins: the other two have to climb to a satellite and come down again. Farther than that, going through space usually wins, and by more the farther you go, because light is faster there and the way is straighter.</p>
-          <p><strong>Starlink stations</strong> are the small diamonds on the globe: solid when working, hollow when only planned. Paths use only the working ones. The list is unofficial. SpaceX does not publish one, so <a href="https://huggingface.co/datasets/juliensimon/starlink-ground-stations" target="_blank" rel="noopener">volunteers compile it</a> from licence filings and sightings, and some stations may be missing, closed or slightly out of place. This copy is from June 2026.</p>
+          <p><strong>Starlink stations</strong> are the small diamonds on the globe: solid when working, hollow when not in service yet. Paths use only the working ones. The list is unofficial. SpaceX does not publish one, so <a href="https://huggingface.co/datasets/juliensimon/starlink-ground-stations" target="_blank" rel="noopener">volunteers compile it</a> from licence filings and sightings, and some stations may be missing, closed or slightly out of place. This copy is from June 2026.</p>
+          <p><strong>OneWeb stations</strong> look the same, and their list is unofficial too. It has the 40 places named by <a href="https://pan.uvic.ca/~clarkzjw/static/tma25.pdf" target="_blank" rel="noopener">a study of the University of Victoria</a> in 2025. Each one is drawn at the nearest town, not at its exact site, and some may be out of place. The two in India are hollow: they are built, but in September 2026 they were <a href="https://www.whalesbook.com/news/English/telecom/Eutelsat-OneWeb-Urges-India-Security-Clearance-for-Satellite-Launch/6a972da288c82d94671fa78a" target="_blank" rel="noopener">still waiting for permission</a>.</p>
         </article></div>
       </section>
     </div>
@@ -537,7 +545,7 @@
     <p>Send a message between these two, passing it on through satellites.</p>
     <p id="theory" hidden></p>
     <label class="inline" title="Time to pass the message on, besides the time light needs">Delay per hop, ms <input type="number" id="transfer" min="0" step="any" value="1"></label>
-    <label class="inline">Max laser range, km <input type="number" id="range" min="1" step="any" placeholder="No limit"></label>
+    <label class="inline" id="range-field">Max laser range, km <input type="number" id="range" min="1" step="any" placeholder="No limit"></label>
     <button type="button" id="find-route">Find path</button>
     <div id="route-choice" role="group" aria-label="Way" hidden>
       <button type="button" id="route-space" title="Play only this one from the start"><span>Through space</span><strong></strong><small></small><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 6.2a5.2 5.2 0 1 1-.3 3M3 2.8v3.6h3.6"/></svg></button>

@@ -13,6 +13,7 @@ from interlink.cable_routing import fastest_cable_route, working_stations  # noq
 from interlink.elements import from_record  # noqa: E402
 from interlink.ground import Pin  # noqa: E402
 from interlink.large_routing import fastest_laser_route  # noqa: E402
+from interlink.relay_routing import ONEWEB_STATIONS, fastest_relay_route  # noqa: E402
 from interlink.routing import fastest_route  # noqa: E402
 from interlink.simulation import simulate  # noqa: E402
 
@@ -42,8 +43,10 @@ for case in cases:
         free, limited = fastest_route(ground, a, b, 10, ready), fastest_laser_route(ground, a, b, 10, ready, RANGE_KM)
         ways = [(cable_from, cable_to) for cable_from in (False, True) for cable_to in (None, "first", "any") if a > last or not cable_from]
         by_cable = [(way, fastest_cable_route(ground, working_stations(), a, b, 0.001, ready, RANGE_KM, *way)) for way in ways]
+        relay = fastest_relay_route(ground, working_stations(ONEWEB_STATIONS), a, b, 0.001, ready)
         pin_routes.append({"a": a, "b": b, "ready_s": ready, "arrival_s": free and free[-1].end_s, "limited_arrival_s": limited and limited[-1].end_s,
-                           "cable": [{"from": way[0], "to": way[1], "hops": hops and [vars(hop) for hop in hops]} for way, hops in by_cable]})
+                           "cable": [{"from": way[0], "to": way[1], "hops": hops and [vars(hop) for hop in hops]} for way, hops in by_cable],
+                           "relay": relay and [vars(hop) for hop in relay]})
     reference.append({
         "name": case["name"], "records": records, "start": start, "hours": hours, "step_s": step_s,
         "last_positions_km": simulation.positions_km[:, -1].round(6).tolist(),

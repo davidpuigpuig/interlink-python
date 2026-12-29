@@ -21,6 +21,7 @@ from .elements import ElementsError, from_record, parse_tle_text
 from .export import steps_csv
 from .ground import Pin
 from .large_routing import fastest_laser_route
+from .relay_routing import ONEWEB_STATIONS, fastest_relay_route
 from .routing import Hop, fastest_route
 from .simulation import ALL_PAIRS_LIMIT, Simulation, SimulationError, simulate, simulate_large
 
@@ -112,7 +113,7 @@ def index():
 
 @app.get("/api/sources")
 def sources():
-    return jsonify(groups=celestrak.GROUPS, all_pairs_limit=ALL_PAIRS_LIMIT, stations=STARLINK_STATIONS,
+    return jsonify(groups=celestrak.GROUPS, all_pairs_limit=ALL_PAIRS_LIMIT, stations={"starlink": STARLINK_STATIONS, "oneweb": ONEWEB_STATIONS},
                    cable={"km_s": CABLE_KM_S, "detour": CABLE_DETOUR})
 
 
@@ -245,6 +246,17 @@ def cable_route(simulation_id: str):
         abort(400, "Only a pin can be linked by cable.")
     hidden = _hidden(simulation, body) | docked_to(simulation, a, b)
     return _hops(fastest_cable_route(simulation, working_stations(), a, b, *_route_settings(body), cable_from, cable_to, hidden))
+
+
+@app.post("/api/simulations/<simulation_id>/relay-route")
+def relay_route(simulation_id: str):
+    """A path through one satellite, down to one of OneWeb's stations and on by cable. Their indices come after the pins."""
+    simulation, body = _simulation(simulation_id), request.get_json()
+    a, b = _pair(simulation, body)
+    if not simulation.is_pin(b):
+        abort(400, "Only a pin can be linked by cable.")
+    transfer_s, ready_s, _ = _route_settings(body)
+    return _hops(fastest_relay_route(simulation, working_stations(ONEWEB_STATIONS), a, b, transfer_s, ready_s, _hidden(simulation, body)))
 
 
 @app.post("/api/simulations/<simulation_id>/windows.csv")

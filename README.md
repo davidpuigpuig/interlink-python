@@ -35,11 +35,11 @@ The maximum laser range limits the hops of a path, not the visibility windows. E
 
 ## Pins on the ground
 
-Add a pin, then click on the globe or type the name of a city. Pins can be renamed, or unticked to hide them, and adding, changing or removing one needs no new run. Either end of a path can be a pin or a satellite. From pin to pin, the message goes up, through satellites, and down: it does not use other pins on the way. A satellite links with a pin when it is above the minimum elevation, 10 degrees to start with. The laser range does not limit these links.
+Add a pin, then click on the globe or type the name of a city. Pins can be renamed, or unticked to hide them, and adding, changing or removing one needs no new run. Either end of a path can be a pin or a satellite. From pin to pin, the message goes up, through satellites, and down: it does not use other pins on the way. A satellite links with a pin when it is above the minimum elevation, 10 degrees to start with, or 50 when every satellite is OneWeb. The laser range does not limit these links.
 
 ## Space against cable
 
-Between two pins, Find path sends a message **Through space** and another by **Direct cable**, the whole way by cable with no satellites, and compares them. This works with any constellation, supposing a dish at both pins. If the message has to wait more than a second for a satellite, there is no race to show: the cable wins, and the page gives the time through space with the waits included.
+Between two pins, Find path sends a message **Through space** and another by **Direct cable**, the whole way by cable with no satellites, and compares them. This works with any constellation, supposing a dish at both pins, except with OneWeb, below. If the message has to wait more than a second for a satellite, there is no race to show: the cable wins, and the page gives the time through space with the waits included.
 
 
 With Starlink satellites loaded, the globe shows the known Starlink ground stations: solid when working, hollow when planned. The list is unofficial, compiled by volunteers, and dates from June 2026.
@@ -49,6 +49,14 @@ In From and To, each pin has a **Starlink dish** or **Only internet**, such as a
 With only Starlink satellites shown and a pin as the destination, there is one more way: **Down to cable** leaves space at the first satellite that sees a working station and goes on by cable. When the message starts at a place with only internet, there is no Down to cable: it would go up and come straight down.
 
 Cable times are an estimate: 1.4 times the distance over the ground, at 204,000 km/s. Both constants are in `interlink/cable_routing.py`.
+
+## OneWeb
+
+OneWeb's satellites have no links between them. With only OneWeb shown and a pin as the destination, **Through space** goes up to one satellite, straight down to a ground station that the same satellite sees, and on by cable. Of all the satellites and stations in sight, it takes the fastest. When no satellite sees both the pin and a station there is no service, and the page says when it comes back.
+
+A dish links with satellites at least 50 degrees high, which can be changed in Min elevation. ECC Report 271 gives 50 to 60 for OneWeb. A station links from 10 degrees, inside the 5 to 15 that OneWeb gives. That constant is in `interlink/relay_routing.py`.
+
+The list of stations is unofficial: the 40 places named in *Measuring the OneWeb Satellite Network* (Zhao et al., TMA 2025), each with the coordinates of its town, or the nearest one, in GeoNames. That is usually within 35 km of the site, or 0.25 ms of cable. The two in India are built but were not in service in September 2026, so paths do not use them. The least certain is Toluca.
 
 ## Hiding satellites
 
@@ -86,6 +94,7 @@ Untick a satellite to take it out of the 3D view, the timeline, the paths and th
 | `interlink/docked.py` | Parts of one station, which do not relay for each other |
 | `interlink/links.py` | Links open at a moment, for large simulations |
 | `interlink/cable_routing.py` | Fastest path down to a Starlink station and on by cable |
+| `interlink/relay_routing.py` | Path through one OneWeb satellite, down to a station and on by cable |
 | `interlink/celestrak.py` | Live groups, cached for 2 hours. When CelesTrak fails, the last copy in `cache/` is used, with a warning that says its age. The same, without a warning, when it refuses to send a group again within 2 hours |
 | `interlink/export.py` | CSV of every time step |
 | `interlink/server.py` | JSON API and static files |
@@ -107,6 +116,6 @@ The code is under the MIT licence, in `LICENSE`. The data, images, font and libr
 
 ## Credits
 
-Starlink stations: [starlink-ground-stations](https://huggingface.co/datasets/juliensimon/starlink-ground-stations) by Julien Simon (CC BY 4.0). Cities: GeoNames (CC BY 4.0).
+Starlink stations: [starlink-ground-stations](https://huggingface.co/datasets/juliensimon/starlink-ground-stations) by Julien Simon (CC BY 4.0). OneWeb stations: places from [Zhao et al., TMA 2025](https://pan.uvic.ca/~clarkzjw/static/tma25.pdf), coordinates from GeoNames (CC BY 4.0). Cities: GeoNames (CC BY 4.0).
 Orbital data: CelesTrak. Earth images: NASA Blue Marble and Black Marble, as packaged by three-globe (MIT).
 3D library: three.js (MIT). Fonts: Red Hat Display and Red Hat Text (SIL OFL). Licences are next to the files.

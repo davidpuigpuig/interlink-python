@@ -72,6 +72,11 @@ export const findRoute = async (id, a, b, transfer, ready, rangeKm, hidden) =>
 export const findCableRoute = async (id, a, b, transfer, ready, rangeKm, { cableFrom, cableTo }, hidden) =>
   (await post(`api/simulations/${id}/cable-route`, { a, b, transfer_s: transfer, ready_s: ready, range_km: rangeKm, cable_from: cableFrom, cable_to: cableTo, hidden })).hops;
 
+/** A path for satellites without links between them, only OneWeb's: up from a, a pin, or straight from a satellite, down to a station that the
+ *  same satellite sees, and on by cable to b, a pin. The working stations come after the pins in the hops, and the last hop has `cable_km`. */
+export const findRelayRoute = async (id, a, b, transfer, ready, hidden) =>
+  (await post(`api/simulations/${id}/relay-route`, { a, b, transfer_s: transfer, ready_s: ready, hidden })).hops;
+
 /** Windows of every pair or, in a large simulation, from satellite a to the others. */
 export const windowsBlob = (id, a, hidden) => file(`api/simulations/${id}/windows.csv`, "blob", { a, hidden });
 

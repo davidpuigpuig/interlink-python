@@ -17,7 +17,8 @@ from interlink.docked import docked_to
 from interlink.elements import ElementsError, from_record, parse_tle_text
 from interlink.ground import Pin, elevation_deg, over_ground_km, pin_positions_km
 from interlink.large_routing import fastest_laser_route
-from interlink.routing import fastest_route
+from interlink.relay_routing import ONEWEB_STATIONS, STATION_ELEVATION_DEG, fastest_relay_route
+from interlink.routing import LIGHT_KM_S, fastest_route
 from interlink.server import app
 from interlink.simulation import ALL_PAIRS_LIMIT, Excluded, Simulation, SimulationError, simulate, simulate_large
 from interlink.visibility import EARTH_RADIUS_KM, clearance_km, windows
@@ -510,3 +511,60 @@ def test_cable_route_through_the_api():
     assert client.post(f"{base}/cable-route", json=ask | {"cable_to": "any", "b": 0}).status_code == 400
     assert client.post(f"{base}/cable-route", json=ask | {"cable_from": None}).status_code == 400
     assert client.get("/api/sources").json["cable"] == {"km_s": CABLE_KM_S, "detour": CABLE_DETOUR}
+
+
+# OneWeb: one satellite, a station and a cable
+
+@pytest.mark.parametrize("name", ["Barcelona", "satellite"])
+def test_a_message_through_one_satellite_takes_the_best_station_it_sees(name):
+    normal, stations = run_preset("iridium").with_pins([BARCELONA, TOKYO], 30), working_stations(ONEWEB_STATIONS)
+    count, step_s = len(normal.satellites), float(normal.times_s[1])
+    whole = normal.with_pins([BARCELONA, TOKYO, *stations], 0)
+    ids = np.arange(len(stations)) + count + 2
+    cable_s = np.array([CABLE_DETOUR * over_ground_km(station, TOKYO) / CABLE_KM_S for station in stations])
+    source, at_once, waits = count if name == "Barcelona" else 3, 0, 0
+    for k in range(0, len(normal.times_s) - 1, 15):
+        best = np.inf  # tried by hand at this moment
+        for i in range(count) if source == count else [source]:
+            if source == count and whole.link_quality(count, np.array([i]))[0, k] <= 30:
+                continue
+            up_s = 0.001 + whole.distances_km(count, i, k * step_s) / LIGHT_KM_S if source == count else 0
+            sees = whole.link_quality(i, ids)[:, k] > STATION_ELEVATION_DEG
+            down_s = 0.001 + whole.distances_km(i, ids, np.full(len(ids), k * step_s)) / LIGHT_KM_S
+            best = min(best, float(np.where(sees, up_s + down_s + cable_s, np.inf).min()))
+        hops = fastest_relay_route(normal, stations, source, count + 1, 0.001, k * step_s)
+        if best < np.inf:
+            assert hops[-1].end_s - k * step_s == pytest.approx(best, abs=1e-4)
+            at_once += 1
+        elif hops:
+            assert hops[0].start_s > k * step_s
+            waits += 1
+        if hops:
+            assert len(hops) == (3 if source == count else 2) and (hops[0].sender, hops[-1].receiver) == (source, count + 1)
+            assert all(one.receiver == two.sender and one.end_s == two.start_s for one, two in zip(hops, hops[1:]))  # nothing waits in space
+    assert at_once > 5 and waits > 5
+
+
+def test_a_message_without_a_station_in_sight_does_not_arrive():
+    normal = run_preset("iridium").with_pins([BARCELONA, TOKYO], 10)
+    count, near = len(normal.satellites), [each for each in working_stations(ONEWEB_STATIONS) if over_ground_km(each, BARCELONA) < 3000]
+    far = [each for each in working_stations(ONEWEB_STATIONS) if over_ground_km(each, BARCELONA) > 15000]
+    ask = (count, count + 1, 0.001, 0)
+    assert far and fastest_relay_route(normal, far, *ask) is None
+    hops = fastest_relay_route(normal, near, *ask)
+    other = fastest_relay_route(normal, near, *ask, hidden=[hops[0].receiver])
+    assert other is None or other[0].receiver != hops[0].receiver
+    with pytest.raises(ValueError, match="Only a pin"):
+        fastest_relay_route(normal, near, count, 0, 0.001, 0)
+
+
+def test_relay_route_through_the_api():
+    client, records = app.test_client(), PRESETS["iridium"]["satellites"]
+    body = {"satellites": records, "start": PRESETS["iridium"]["start"] + "+00:00", "hours": 3, "step_s": 60, "margin_km": 20}
+    base, count = f"/api/simulations/{client.post('/api/simulations', json=body).json['id']}", len(records)
+    client.post(f"{base}/pins", json={"pins": [vars(BARCELONA), vars(TOKYO)], "min_elevation_deg": 10})
+    ask = {"a": count, "b": count + 1, "transfer_s": 0.001, "ready_s": 0}
+    assert client.post(f"{base}/relay-route", json=ask).json["hops"][-1]["cable_km"] > 0
+    assert client.post(f"{base}/relay-route", json=ask | {"b": 0}).status_code == 400
+    stations = client.get("/api/sources").json["stations"]
+    assert len(stations["starlink"]) > 200 and len(stations["oneweb"]) == 40

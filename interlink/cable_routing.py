@@ -31,8 +31,8 @@ HORIZON_GROWTH = 2
 STARLINK_STATIONS = json.loads(Path(__file__).with_name("starlink-stations.json").read_text(encoding="utf-8"))
 
 
-def working_stations() -> list[Pin]:
-    return [Pin(each["name"], each["lat"], each["lon"]) for each in STARLINK_STATIONS if not each["planned"]]
+def working_stations(stations: list[dict] = STARLINK_STATIONS) -> list[Pin]:
+    return [Pin(each["name"], each["lat"], each["lon"]) for each in stations if not each["planned"]]
 
 
 def fastest_cable_route(

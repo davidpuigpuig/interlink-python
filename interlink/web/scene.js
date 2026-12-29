@@ -341,8 +341,9 @@ export class OrbitScene {
     this.scene.add(this.pinPoints);
   }
 
-  /** Ground stations, [{name, lat, lon, planned}]. In every index they come after the pins. */
+  /** Ground stations, [{name, lat, lon, planned}], instead of the current ones. In every index they come after the pins. */
   setStations(stations) {
+    if (this.stationMarks) { this.earth.remove(this.stationMarks); this.stationMarks.geometry.dispose(); this.stationMarks.material.dispose(); }
     this.stations = stations.map((station) => ({ station, onEarth: onGlobe(station), world: new THREE.Vector3() }));
     const geometry = new THREE.InstancedBufferGeometry(), perStation = (values, size) => new THREE.InstancedBufferAttribute(new Float32Array(values), size);
     geometry.setAttribute("position", new THREE.PlaneGeometry(2.4, 2.4).attributes.position).setIndex([0, 2, 1, 2, 3, 1]); // with room for a soft edge
@@ -355,6 +356,9 @@ export class OrbitScene {
     this.stationMarks.frustumCulled = false;
     this.stationMarks.visible = false;
     this.earth.add(this.stationMarks);
+    if (!this.simulation) return;
+    this.current.splice(this.#firstStation, Infinity, ...this.stations.map(({ world }) => world));
+    this.hovered = null;
   }
 
   showStations(areShown) { this.stationMarks.visible = areShown; }
@@ -775,7 +779,7 @@ export class OrbitScene {
       labelled.push(...chosen.map((i) => ({ name: this.simulation.satellites[i].name, world: this.current[i], i })));
       for (const i of new Set([...named, this.hovered])) {
         const each = i === null ? undefined : this.stations[i - this.#firstStation];
-        if (each) labelled.push({ name: `${each.station.name}${each.station.planned ? " (planned)" : ""}`, world: each.world, i, onLeft: true }); // a pin is often close, with its name on the right
+        if (each) labelled.push({ name: `${each.station.name}${each.station.planned ? " (not in service)" : ""}`, world: each.world, i, onLeft: true }); // a pin is often close, with its name on the right
       }
     }
     labelled = labelled.filter(({ i }) => !unnamed.includes(i));
