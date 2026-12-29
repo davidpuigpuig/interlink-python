@@ -68,7 +68,7 @@
         <div class="row list-head"><span id="pin-count"></span></div>
         <ul id="pins"></ul>
         <label class="inline" id="stations-field" hidden><input type="checkbox" id="stations" checked><span id="stations-name"></span></label>
-        <label class="inline" id="elevation-field" title="How high above the horizon a satellite must be to link with a pin" hidden>Min elevation, degrees <input type="number" id="elevation" min="0" max="89" step="any" value="10"></label>
+        <label class="inline" id="elevation-field" title="How high above the horizon a satellite must be to link with a pin">Min elevation, degrees <input type="number" id="elevation" min="0" max="89" step="any" value="10"></label>
       </section>
     </div>
   </section>
@@ -231,12 +231,13 @@
       <section id="guide-ground">
         <h3></h3>
         <div class="text"><article>
-          <p>A pin is a place on the ground that sends or receives messages. <span class="on-wide">Press <strong>Add a pin</strong> in the <strong>Ground</strong> tab, beside Satellites, then click on the globe or type the name of a city. Click on its name to change it.</span><span class="on-narrow">Tap the bar at the top, choose <strong>Ground</strong> and tap <strong>Add a pin</strong>. Then type the name of a city, or tap <strong>Choose it on the globe</strong> and then the place. Tap the name of a pin in the list to change it.</span></p>
+          <p>A pin is a place on the ground that sends or receives messages. The <strong>Ground</strong> tab, <span class="on-wide">beside Satellites,</span><span class="on-narrow">in the bar at the top,</span> already has ten cities, from Barcelona to Nairobi: tick one to use it.</p>
+          <p><span class="on-wide">For any other place, press <strong>Add a pin</strong>, then click on the globe or type the name of a city. Click on its name to change it.</span><span class="on-narrow">For any other place, tap <strong>Add a pin</strong>. Then type the name of a city, or tap <strong>Choose it on the globe</strong> and then the place. Tap the name of a pin in the list to change it.</span></p>
           <ul>
-            <li>The first pin goes to <strong>From</strong> and the second to <strong>To</strong>. Either end of a path can be a pin or a satellite.</li>
+            <li>The first pin you tick or add goes to <strong>From</strong> and the second to <strong>To</strong>. Either end of a path can be a pin or a satellite.</li>
             <li>Pins turn with the Earth, so the satellites they see change all the time.</li>
             <li>An <strong>unticked</strong> pin stays in the list but disappears from the globe and the paths. Tick it to bring it back.</li>
-            <li>You can add, hide, rename and remove pins without running the simulation again.</li>
+            <li>You can add and hide pins, and rename and remove your own, without running the simulation again.</li>
           </ul>
           <p><strong>Min elevation</strong> is how high above the horizon a satellite must be to link with a pin: 0 is the horizon and 90 is straight up. A higher number leaves fewer satellites in view, for less time. It starts at 10 degrees, and at 50 when every satellite is OneWeb, whose dishes only follow satellites <a href="https://docdb.cept.org/download/1313" target="_blank" rel="noopener">50 to 60 degrees up</a> or higher. Starlink dishes had a limit of 25 until 2026, when lower angles were <a href="https://driveteslacanada.ca/news/spacex-approval-connect-starlink-satellites-closer-horizon/" target="_blank" rel="noopener">approved for its lower satellites</a>.</p>
         </article></div>

@@ -363,11 +363,11 @@ export class OrbitScene {
 
   showStations(areShown) { this.stationMarks.visible = areShown; }
 
-  /** Turn the view to a place on the ground. */
+  /** Turn the view to a place on the ground, little by little unless the user prefers less motion. A glide on its way goes there. */
   turnTo(place) {
     this.earth.updateMatrixWorld();
-    const { position } = this.camera, distance = position.length();
-    position.copy(onGlobe(place).applyAxisAngle(this.earth.up, this.earth.rotation.y)).setLength(distance);
+    const from = this.camera.position.clone(), to = onGlobe(place).applyAxisAngle(this.earth.up, this.earth.rotation.y).setLength(from.length());
+    this.glide = { elapsed: 0, before: { ...this.now }, from, to, sun: null, isInstant: matchMedia("(prefers-reduced-motion: reduce)").matches };
   }
 
   /** While set, a click on the globe runs onPlace({lat, lon}) instead of choosing a satellite. */

@@ -35,7 +35,7 @@ The maximum laser range limits the hops of a path, not the visibility windows. E
 
 ## Pins on the ground
 
-Add a pin, then click on the globe or type the name of a city. Pins can be renamed, or unticked to hide them, and adding, changing or removing one needs no new run. Either end of a path can be a pin or a satellite. From pin to pin, the message goes up, through satellites, and down: it does not use other pins on the way. A satellite links with a pin when it is above the minimum elevation, 10 degrees to start with, or 50 when every satellite is OneWeb. The laser range does not limit these links.
+Ten cities are always in the list: tick one to use it. For any other place, add a pin, then click on the globe or type the name of a city. The pins you add can be renamed and removed, and any pin can be unticked to hide it. None of this needs a new run. Either end of a path can be a pin or a satellite. From pin to pin, the message goes up, through satellites, and down: it does not use other pins on the way. A satellite links with a pin when it is above the minimum elevation, 10 degrees to start with, or 50 when every satellite is OneWeb. The laser range does not limit these links.
 
 ## Space against cable
 

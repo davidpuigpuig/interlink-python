@@ -6,6 +6,7 @@ import { Picker } from "./picker.js";
 import { GroupList } from "./group-list.js";
 import { catalogNumber, recordKey } from "./records.js";
 import { GroundList } from "./ground-list.js";
+import { withCities, withoutIdleCities } from "./ready-cities.js";
 import { GrowingList } from "./growing-list.js";
 import { OthersButton, endLabel } from "./ends-first.js";
 import { ListWindow } from "./list-window.js";
@@ -54,9 +55,10 @@ let listed = [];           // the working list of satellite records
 let selected = new Set();  // those of the list that are ticked: shown now if they were simulated, and part of the next run
 let sim = null;            // latest simulation. A large one has no windows of its own
 let simRecords = [];       // the record of each simulated satellite, by index. Pins come after them
-let listedPins = [];       // points on the ground: {name, lat, lon, dish, selected}
-let pins = [];             // those that are ticked. The rest are not in the simulation
+let listedPins = withCities([]); // points on the ground: {name, lat, lon, dish, selected}
+let pins = [];             // those that are ticked, the first ticked first. The rest are not in the simulation
 const lostEnds = new Map(); // where each pin that was unticked goes back to: 0 for From, 1 for To
+const arriving = new Set(); // pins just ticked, which take the place of a satellite in From or To
 let unusable = [];         // records the latest simulation left out
 let sight = [];            // windows from a to each satellite and pin, by index
 let farSight = [];         // the same from b, when both ends are pins
@@ -393,7 +395,7 @@ const numberIn = (id) => ($(id).value === "" ? null : Number($(id).value));
 function saveSimulation() {
   const settings = { ...Object.fromEntries(Object.entries(SETTINGS).map(([key, id]) => [key, numberIn(id)])), transfer_s: transferS() };
   const start = startMinute();
-  const text = simulationText({ start: `${start}Z`, ...settings, pins: listedPins, satellites: listed, selected });
+  const text = simulationText({ start: `${start}Z`, ...settings, pins: withoutIdleCities(listedPins), satellites: listed, selected });
   download(new Blob([text], { type: "application/json" }), `simulation-${start.replace(":", "")}.json`);
 }
 
@@ -408,7 +410,7 @@ function openSimulation(text) {
   rangeIsDefault = elevationIsDefault = false;
   ({ satellites: listed, selected } = setup);
   progress = nextProgress();
-  changePins(setup.pins);
+  changePins(withCities(setup.pins));
   showList();
   runIfPossible({ chooseEnds: () => [-1, -1] });
 }
@@ -433,7 +435,7 @@ async function loadGroup(id) {
 /** Over the globe while it has no satellites: the title and how to start or, while the first ones load, how it is going.
  *  With pins on the ground the Earth is in the centre, without the title, so that they can be seen. */
 function showWelcome(failure = "") {
-  if (!progress) isTitled = !listed.length && !listedPins.length && !groundList.isPlacing;
+  if (!progress) isTitled = !listed.length && !pins.length && !groundList.isPlacing;
   const isShown = !listed.length || progress !== "";
   $("welcome").classList.toggle("gone", !isShown);
   $("welcome").inert = !isShown;
@@ -497,7 +499,7 @@ async function openPath(shared) {
   rangeIsDefault = !("range" in shared.settings);
   elevationIsDefault = !("elevation" in shared.settings);
   tellProgress(CALCULATING);
-  await changePins(shared.pins.map((pin) => ({ ...pin, selected: true })));
+  await changePins(withCities(shared.pins.map((pin) => ({ ...pin, selected: true }))));
   if (!isCurrent()) return;
   if (!sim) scene.setPins([]); // they come in with the satellites, already in their colours
   [listed, selected] = [satellites, new Set(satellites)];
@@ -746,30 +748,41 @@ async function withPins(simulation, count) {
 }
 
 /** Replace the pins, which needs no new run. One just added becomes an end of the path: the first, or the second if that is a pin.
- *  One that was an end when it was unticked is that end again once ticked, unless another pin took its place. */
-async function changePins(wanted, added) {
+ *  One that was an end when it was unticked is that end again once ticked, unless another pin took its place. Any other one just ticked
+ *  only takes the place of a satellite, From before To. */
+async function changePins(wanted, { added, ticked } = {}) {
   listedPins = wanted;
-  pins = wanted.filter(({ selected }) => selected);
+  const isWanted = (pin) => pin.selected && wanted.includes(pin);
+  pins = [...new Set([...pins, ...wanted])].filter(isWanted);
   groundList.show();
   showWelcome();
   if (!sim) { scene.setPins(pins); return; }
+  if (ticked) arriving.add(ticked);
   const request = ++pinRequest, { id } = sim;
   await attempt(null, async () => {
     const found = await withPins(sim, simRecords.length), indexOf = (pin) => found.satellites.findIndex((each) => each.pin === pin);
     const kept = [a, b].map((i) => (isPin(i) ? indexOf(sim.satellites[i].pin) : i)); // -1 when it was removed
     if (added) kept[isPin(a) ? 1 : 0] = indexOf(added);
     for (const [pin, end] of lostEnds) if (pins.includes(pin) && !isPin([a, b][end])) kept[end] = indexOf(pin);
+    let isNew = Boolean(added);
+    for (const pin of arriving) {
+      const end = kept.findIndex((i) => !isPin(i)), index = indexOf(pin);
+      if (end < 0 || index < 0 || kept.includes(index)) continue;
+      kept[end] = index;
+      isNew = true;
+    }
     const others = [...found.satellites.keys()].filter((i) => i >= simRecords.length || isShown(i)).reverse(); // pins first
     const first = kept[0] >= 0 ? kept[0] : others.find((i) => i !== kept[1]) ?? 0;
     const second = kept[1] >= 0 && kept[1] !== first ? kept[1] : others.find((i) => i !== first) ?? 1;
     const ends = await loadEnds(found, first, second);
     if (sim.id !== id || request !== pinRequest) return;
+    arriving.clear();
     pins.forEach((pin) => lostEnds.delete(pin));
     [a, b].forEach((i, end) => { if (isPin(i) && !sim.satellites[i].pin.selected) lostEnds.set(sim.satellites[i].pin, end); });
     sim = found;
     takeEnds(first, second, ends);
     scene.setSimulation(sim, { keepView: true });
-    if (added) $("link-mode").value = "from"; // what the pins see, instead of every link
+    if (isNew) $("link-mode").value = "from"; // what the pins see, instead of every link
     for (const select of [fromSelect, toSelect]) select.setSatellites(sim.satellites);
     showPair();
     applySelection();
@@ -1401,6 +1414,7 @@ attempt(null, async () => {
   picker = new Picker({ groups: sources.groups, loadGroup, parseTle: api.parseTle, onAdd: addToList });
   groupList = new GroupList({ groups: sources.groups, loadGroup, onLoad: addToList });
   startField.date = new Date();
+  groundList.show();
   showList();
   await openAddress();
 });

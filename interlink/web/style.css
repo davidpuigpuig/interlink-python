@@ -30,6 +30,7 @@ section { display: flex; flex-direction: column; gap: 7px; }
 .panel section { flex: none; }
 /* The lists give way so that the simulation below them is in view, down to a few rows. The groups to start with have nothing to give. */
 .panel section.grow { flex: 1 1 auto; min-height: 270px; } .panel section.grow:has(#groups:not([hidden])) { flex-shrink: 0; }
+.panel section.grow:has(#groups:not([hidden])):has(#pin-place[hidden]) #ground { contain: size; } /* the groups set the height, and the list of pins scrolls in it */
 /* Pages side by side, with a tab for each. swipe-tabs.js moves the mark behind the tabs with the finger. */
 .swipe-tabs { border: 1px solid var(--hair); border-radius: var(--r); position: relative; z-index: 0; display: grid; grid-template-columns: 1fr 1fr; } .swipe-tabs button { padding: 8px 12px; background: none; color: var(--muted); font-weight: 500; }
 .swipe-tabs button:hover { filter: none; }
@@ -115,6 +116,7 @@ input[type=checkbox]:checked { border-color: #3ddc9799; } input[type=checkbox]:c
 #calendar .days + .row { margin-top: 10px; gap: 6px; color: var(--muted); font-size: 13px; }
 #pins { flex: 0 1 auto; min-height: 50px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 #pins li { display: flex; align-items: center; } #pins input:not([type=checkbox]) { flex: 1; margin-left: 1px; padding: 2px 6px; background: none; border-color: transparent; font-size: 13px; text-overflow: ellipsis; } #pins input:not([type=checkbox]):hover { background: var(--field); }
+#pins label { flex: 1; min-width: 0; padding: 3px 8px; font-size: 13px; color: var(--text); cursor: pointer; } #pins .city { padding-right: 21px; } /* where the others have their cross */
 #pins span:not(.end-label) { flex: none; color: var(--muted); font-size: 12px; } #pin-place input { font-size: 13px; } #cities { position: static; max-height: none; margin-top: 4px; } #stations-field { gap: 8px; font-size: 13px; } #ground #stations { width: 14px; }
 #ground .inline input[type=number] { width: 60px; margin-left: auto; }
 #file-tools { margin: -6px -6px -4px; } #file-tools button { font-size: 13px; font-weight: 400; }
