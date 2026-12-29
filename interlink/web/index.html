@@ -411,7 +411,7 @@
       <section id="guide-cable">
         <h3></h3>
         <div class="text"><article>
-          <p>With Starlink and a pin as the destination, <strong>Find path</strong> looks for up to three paths and sends a message along all of them at once, each with its colour: yellow <strong>Through space</strong>, orange <strong>Down to cable</strong>, and white <strong>Direct cable</strong>. The first to arrive wins. Its time floats up beside the destination, and the others say how much later they came. <span class="on-wide">Click on</span><span class="on-narrow">Tap</span> any of them in the Pathfinder to play only that one. <strong>Find path</strong> runs the race again, from the moment shown in the timeline.</p>
+          <p>When the destination is a pin, <strong>Find path</strong> sends a message along every way there is, all at once and each with its colour: yellow <strong>Through space</strong>, white <strong>Direct cable</strong> if it starts at a pin too, and orange <strong>Down to cable</strong> only with Starlink, the one whose stations are known here. The first to arrive wins. Its time floats up beside the destination, and the others say how much later they came. <span class="on-wide">Click on</span><span class="on-narrow">Tap</span> any of them in the Pathfinder to play only that one. <strong>Find path</strong> runs the race again, from the moment shown in the timeline.</p>
           <div class="compare">
             <section>
               <h4>Through space</h4>
@@ -461,6 +461,9 @@
             </section>
           </div>
           <p>The cable time is an estimate. Light in glass fibre travels at <a href="https://ar5iv.labs.arxiv.org/html/1811.10737" target="_blank" rel="noopener">about 204,000 km/s</a>, a third slower than in space. Real cables are not straight and their routes are not in one public map, so we take 1.4 times the shortest distance over the ground. Delays in the equipment along the cable are not counted.</p>
+          <p>The height of the satellites decides the race. Up to a geostationary satellite and down again there are at least 72,000 km, about 240 ms, so the cable always wins: even to the other side of the world it takes about 140 ms. Low satellites, such as those of Iridium, OneWeb and Starlink, can win over long distances.</p>
+          <p>With few satellites, the message may have to wait on the ground until one comes into sight, or on board until the satellite sees the next. That takes minutes or hours, so there is no race to watch: the cable wins, and the time through space, waits included, floats up beside it. <span class="on-wide">Click on</span><span class="on-narrow">Tap</span> <strong>Through space</strong> in the Pathfinder to watch that trip.</p>
+          <p>Outside Starlink this is a supposition: that both places have a dish, and that every satellite can pass messages on. The real ones may not. GPS, for example, carries no messages from its users.</p>
           <p>With Starlink, each pin in <strong>From</strong> and <strong>To</strong> can be one of two things. The choice belongs to the pin, so it goes with it when you swap them.</p>
           <ul>
             <li><strong>Starlink dish</strong>: a Starlink user, linked straight to the satellites.</li>
@@ -475,7 +478,7 @@
           </ul>
           <p>Through space, a place with only internet uses the station that makes the whole path fastest, which is not always the nearest one.</p>
           <p>When the message starts at a place with only internet, it is on the cable already and has no reason to go up and come straight down. So <strong>Down to cable</strong> does not run, and the race is between <strong>Through space</strong> and <strong>Direct cable</strong>.</p>
-          <p>Between cities less than about 900 km apart, the direct cable usually wins: the other two have to climb to a satellite and come down again. Farther than that, going through space usually wins, and by more the farther you go, because light is faster there and the way is straighter.</p>
+          <p>With Starlink, between cities less than about 900 km apart, the direct cable usually wins: the other two have to climb to a satellite and come down again. Farther than that, going through space usually wins, and by more the farther you go, because light is faster there and the way is straighter.</p>
           <p><strong>Starlink stations</strong> are the small diamonds on the globe: solid when working, hollow when only planned. Paths use only the working ones. The list is unofficial. SpaceX does not publish one, so <a href="https://huggingface.co/datasets/juliensimon/starlink-ground-stations" target="_blank" rel="noopener">volunteers compile it</a> from licence filings and sightings, and some stations may be missing, closed or slightly out of place. This copy is from June 2026.</p>
         </article></div>
       </section>

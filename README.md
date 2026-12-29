@@ -37,13 +37,16 @@ The maximum laser range limits the hops of a path, not the visibility windows. E
 
 Add a pin, then click on the globe or type the name of a city. Pins can be renamed, or unticked to hide them, and adding, changing or removing one needs no new run. Either end of a path can be a pin or a satellite. From pin to pin, the message goes up, through satellites, and down: it does not use other pins on the way. A satellite links with a pin when it is above the minimum elevation, 10 degrees to start with. The laser range does not limit these links.
 
-## Starlink stations and cable
+## Space against cable
+
+Between two pins, Find path sends a message **Through space** and another by **Direct cable**, the whole way by cable with no satellites, and compares them. This works with any constellation, supposing a dish at both pins. If the message has to wait more than a second for a satellite, there is no race to show: the cable wins, and the page gives the time through space with the waits included.
+
 
 With Starlink satellites loaded, the globe shows the known Starlink ground stations: solid when working, hollow when planned. The list is unofficial, compiled by volunteers, and dates from June 2026.
 
 In From and To, each pin has a **Starlink dish** or **Only internet**, such as a data centre. A place with only internet goes by cable to or from the station that makes the whole path fastest.
 
-When the destination is a pin, Find path compares up to three paths. **Through space** goes by laser for as long as it helps. **Down to cable** leaves space at the first satellite that sees a working station and goes on by cable. **Direct cable** goes the whole way by cable, with no satellites, between two pins. When the message starts at a place with only internet, there is no Down to cable: it would go up and come straight down.
+With only Starlink satellites shown and a pin as the destination, there is one more way: **Down to cable** leaves space at the first satellite that sees a working station and goes on by cable. When the message starts at a place with only internet, there is no Down to cable: it would go up and come straight down.
 
 Cable times are an estimate: 1.4 times the distance over the ground, at 204,000 km/s. Both constants are in `interlink/cable_routing.py`.
 

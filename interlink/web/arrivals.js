@@ -23,11 +23,12 @@ export class Arrivals {
   set side(side) { this.root.className = side; }
 
   /** Let the time of a message float up. The first one in a race goes higher, with room for
-   *  the others below. title, time and gap can be empty. */
-  land(message, { title, time, gap, color }) {
+   *  the others below. title, time and gap can be empty. isLate: it comes a moment after the rest. */
+  land(message, { title, time, gap, color, isLate }) {
     this.landed.set(message, performance.now());
     const line = document.createElement("p"), part = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
     line.style.color = color;
+    line.classList.toggle("late", isLate);
     if (title) line.append(part("span", title));
     if (time) line.append(part("strong", time));
     if (gap) line.append(part("em", gap));
