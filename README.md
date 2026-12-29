@@ -52,11 +52,11 @@ Cable times are an estimate: 1.4 times the distance over the ground, at 204,000 
 
 ## OneWeb
 
-OneWeb's satellites have no links between them. With only OneWeb shown and a pin as the destination, **Through space** goes up to one satellite, straight down to a ground station that the same satellite sees, and on by cable. Of all the satellites and stations in sight, it takes the fastest. When no satellite sees both the pin and a station there is no service, and the page says when it comes back.
+OneWeb's satellites have no links between them. With only OneWeb shown and a pin as the destination, **Through space** goes up to one satellite, straight down to a ground station that the same satellite sees, and on by cable. Of all the satellites and stations in sight, it takes the fastest. When no satellite sees both the pin and a station there is no service, and the page says when it comes back. In no selection does a OneWeb satellite pass a message to another satellite.
 
 A dish links with satellites at least 50 degrees high, which can be changed in Min elevation. ECC Report 271 gives 50 to 60 for OneWeb. A station links from 10 degrees, inside the 5 to 15 that OneWeb gives. That constant is in `interlink/relay_routing.py`.
 
-The list of stations is unofficial: the 40 places named in *Measuring the OneWeb Satellite Network* (Zhao et al., TMA 2025), each with the coordinates of its town, or the nearest one, in GeoNames. That is usually within 35 km of the site, or 0.25 ms of cable. The two in India are built but were not in service in September 2026, so paths do not use them. The least certain is Toluca.
+The list of stations is unofficial. The positions of the 44 come from the [map of the LEO-NET group](https://onlineacademiccommunity.uvic.ca/oneweb/) of the University of Victoria, as it was on 29 December 2026, rounded to 4 decimals. Three are not in service, so paths do not use them: the two in India, which were built but waiting for permission in September 2026, and the one planned in the Marshall Islands.
 
 ## Hiding satellites
 
@@ -116,6 +116,6 @@ The code is under the MIT licence, in `LICENSE`. The data, images, font and libr
 
 ## Credits
 
-Starlink stations: [starlink-ground-stations](https://huggingface.co/datasets/juliensimon/starlink-ground-stations) by Julien Simon (CC BY 4.0). OneWeb stations: places from [Zhao et al., TMA 2025](https://pan.uvic.ca/~clarkzjw/static/tma25.pdf), coordinates from GeoNames (CC BY 4.0). Cities: GeoNames (CC BY 4.0).
+Starlink stations: [starlink-ground-stations](https://huggingface.co/datasets/juliensimon/starlink-ground-stations) by Julien Simon (CC BY 4.0). OneWeb stations: positions from the [map of the LEO-NET group](https://onlineacademiccommunity.uvic.ca/oneweb/) of the University of Victoria, which states no licence. They are not covered by the MIT licence of this code. Cities: GeoNames (CC BY 4.0).
 Orbital data: CelesTrak. Earth images: NASA Blue Marble and Black Marble, as packaged by three-globe (MIT).
 3D library: three.js (MIT). Fonts: Red Hat Display and Red Hat Text (SIL OFL). Licences are next to the files.

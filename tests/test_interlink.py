@@ -567,4 +567,4 @@ def test_relay_route_through_the_api():
     assert client.post(f"{base}/relay-route", json=ask).json["hops"][-1]["cable_km"] > 0
     assert client.post(f"{base}/relay-route", json=ask | {"b": 0}).status_code == 400
     stations = client.get("/api/sources").json["stations"]
-    assert len(stations["starlink"]) > 200 and len(stations["oneweb"]) == 40
+    assert len(stations["starlink"]) > 200 and len(stations["oneweb"]) == 44

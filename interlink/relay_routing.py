@@ -21,7 +21,7 @@ from .simulation import Simulation
 from .visibility import windows
 
 STATION_ELEVATION_DEG = 10  # OneWeb gives 5 to 15 degrees for its stations
-# [{name, lat, lon, planned}], from public sources, at the nearest town (GeoNames, CC BY 4.0). Unofficial: see the README.
+# [{name, lat, lon, planned}], positions from the University of Victoria. Unofficial, and not under our licence: see the README.
 ONEWEB_STATIONS = json.loads(Path(__file__).with_name("oneweb-stations.json").read_text(encoding="utf-8"))
 
 

@@ -276,6 +276,17 @@ const canUseCable = () => isAll(IS_STARLINK);
  *  and on by cable. */
 const isRelayed = () => isAll(IS_ONEWEB) && isPin(b);
 
+const isOneWeb = (i) => !isPin(i) && IS_ONEWEB.test(simRecords[i].name);
+
+/** Whether the path would need a link between OneWeb's satellites and another, which they do not have. */
+const isCutOff = () => !isPin(a) && !isPin(b) && (isOneWeb(a) || isOneWeb(b));
+
+/** Satellites that do not pass the message on: the hidden ones, OneWeb's and, when an end is one of these, all the rest. */
+function idleSatellites() {
+  const isAlone = isOneWeb(a) || isOneWeb(b);
+  return simRecords.flatMap((record, i) => (!selected.has(record) || i !== a && i !== b && (isAlone || isOneWeb(i)) ? [i] : []));
+}
+
 /** Until someone changes it, the laser range is the one known for Starlink, and no limit for the rest. */
 function showDefaultRange() { if (rangeIsDefault) $("range").value = isAll(IS_STARLINK) ? STARLINK_RANGE_KM : ""; }
 
@@ -289,16 +300,15 @@ function showDefaultElevation(isOneWeb) {
 
 /** Say, very small, when the real satellites on screen do not pass messages on as the path supposes, or how OneWeb's do it. */
 function showTheory() {
-  const known = simRecords.flatMap((record, i) => (selected.has(record) && !HAS_LINKS.test(record.name) ? [{ name: record.name, period: sim.satellites[i].period_s }] : []));
-  const isRelay = ({ name, period }) => IS_ONEWEB.test(name) || Math.abs(period - DAY_S) < GEO_MARGIN_S;
-  const text = !known.length ? ""
-    : isRelayed() ? "OneWeb's satellites have no links between them: each one sends the message straight down to a ground station, and it goes on by cable."
-    : !known.every(isRelay) ? `Only a theoretical exercise: ${known.length === shownCount ? "these satellites are" : "some of these satellites are"} not made to pass messages on like this.`
-    : known.every(({ name }) => IS_ONEWEB.test(name)) ? "OneWeb carries internet, but its satellites have no links between them: hops from one to another are only theoretical."
+  const periods = simRecords.flatMap((record, i) => (selected.has(record) && !HAS_LINKS.test(record.name) && !isOneWeb(i) ? [sim.satellites[i].period_s] : []));
+  const text = isRelayed() ? "OneWeb's satellites have no links between them: each one sends the message straight down to a ground station, and it goes on by cable."
+    : isAll(IS_ONEWEB) ? "OneWeb's satellites have no links between them: each one only links with the ground."
+    : !periods.length ? simRecords.some((record, i) => selected.has(record) && isOneWeb(i)) ? "OneWeb's satellites have no links between them, so they do not pass this message on." : ""
+    : !periods.every((period) => Math.abs(period - DAY_S) < GEO_MARGIN_S) ? `Only a theoretical exercise: ${periods.length === shownCount ? "these satellites are" : "some of these satellites are"} not made to pass messages on like this.`
     : "Many satellites like these relay signals between two places, but hops from one to another are mostly theoretical.";
   $("theory").textContent = text;
   $("theory").hidden = !text;
-  $("range-field").hidden = isRelayed(); // there are no hops by laser
+  $("range-field").hidden = isAll(IS_ONEWEB); // there are no hops by laser
 }
 
 /** The stations of the network on screen. With both, Starlink's, unless only OneWeb's satellites are shown. */
@@ -317,7 +327,7 @@ function useNetwork(id) {
   scene.setStations(stations);
   const name = { starlink: "Starlink", oneweb: "OneWeb" }[id], working = stations.filter(({ planned }) => !planned).length;
   $("stations-name").textContent = `${name} stations (unofficial list)`;
-  $("stations-field").title = `${working} working and ${stations.length - working} ${id === "oneweb" ? "built but not in service" : "planned"}, which are hollow. From public filings and ${id === "oneweb" ? "research" : "enthusiasts"}, not from ${name}.`;
+  $("stations-field").title = `${working} working and ${stations.length - working} ${id === "oneweb" ? "not in service yet" : "planned"}, which are hollow. From ${id === "oneweb" ? "a map of the University of Victoria" : "public filings and enthusiasts"}, not from ${name}.`;
 }
 
 /** Whether an end of the path is a pin without a dish, only linked by cable. */
@@ -982,7 +992,7 @@ async function findPaths() {
   let space, ground = null;
   const direct = isPin(a) && isPin(b) ? directRoute(ready) : null;
   try {
-    space = await (relayed ? api.findRelayRoute(id, from, to, transferS(), ready, hidden) : cableFrom || cableTo ? api.findCableRoute(...ask, { cableFrom, cableTo }, hidden) : api.findRoute(...ask, hidden));
+    space = isCutOff() ? null : await (relayed ? api.findRelayRoute(id, from, to, transferS(), ready, hidden) : cableFrom || cableTo ? api.findCableRoute(...ask, { cableFrom, cableTo }, hidden) : api.findRoute(...ask, idleSatellites()));
     if (canUseCable() && isPin(b) && !cableFrom) ground = await api.findCableRoute(...ask, { cableFrom, cableTo: "first" }, hidden);
   } finally {
     $("find-route").textContent = "Find path";
@@ -997,9 +1007,11 @@ async function findPaths() {
 
 /** Why no message arrives through space. */
 function whyNoPath(range) {
+  if (isCutOff()) return "OneWeb's satellites have no links to other satellites, so no message can go from one to another. Put a pin in To.";
   const blind = (isRelayed() ? [[a, sight]] : [[a, sight], [b, farSight]]).find(([end, seen]) => isPin(end) && seen.length && !seen.some((spans, i) => !isPin(i) && isShown(i) && spans.length));
   if (blind) return `${nameOf(blind[0])} never sees any of these satellites high enough in the sky in this period, so no message can go through space. Try more hours, a lower Min elevation or another group.`;
   if (isRelayed()) return `No service: from now until the simulation ends, ${isPin(a) ? `no satellite sees both ${nameOf(a)} and a ground station` : `${nameOf(a)} sees no ground station`}.`;
+  if (isOneWeb(b)) return `${nameOf(b)} does not pass high enough over ${nameOf(a)} before the simulation ends, and no other satellite can pass the message on to it. Try more hours or another satellite.`;
   return `No path through space delivers the message before the simulation ends${range === null ? "" : `, with hops of ${km(range)} at most`}. A longer simulation may have one.`;
 }
 
