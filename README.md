@@ -39,7 +39,7 @@ Ten cities are always in the list: tick one to use it. For any other place, add 
 
 ## Space against cable
 
-Between two pins, Find path sends a message **Through space** and another by **Direct cable**, the whole way by cable with no satellites, and compares them. This works with any constellation, supposing a dish at both pins, except with OneWeb, below. If the message has to wait more than a second for a satellite, there is no race to show: the cable wins, and the page gives the time through space with the waits included.
+Between two pins, Find path sends a message **Through space** and another by **Direct cable**, the whole way by cable with no satellites, and compares them. This works with any constellation, supposing a dish at both pins. If the message has to wait more than a second for a satellite, there is no race to show: the cable wins, and the page gives the time through space with the waits included.
 
 
 With Starlink satellites loaded, the globe shows the known Starlink ground stations: solid when working, hollow when planned. The list is unofficial, compiled by volunteers, and dates from June 2026.
@@ -52,7 +52,7 @@ Cable times are an estimate: 1.4 times the distance over the ground, at 204,000 
 
 ## OneWeb
 
-OneWeb's satellites have no links between them. With only OneWeb shown and a pin as the destination, **Through space** goes up to one satellite, straight down to a ground station that the same satellite sees, and on by cable. Of all the satellites and stations in sight, it takes the fastest. When no satellite sees both the pin and a station there is no service, and the page says when it comes back. In no selection does a OneWeb satellite pass a message to another satellite.
+OneWeb's satellites have no links between them, so hops from one to another, **Through space**, are only a theoretical exercise, and the page says so. With only OneWeb shown and a pin as the destination, the real way runs too: **Down to cable** goes up to one satellite, straight down to a ground station that the same satellite sees, and on by cable. Of all the satellites and stations in sight, it takes the fastest. When no satellite sees both the pin and a station there is no service, and the page says when it comes back.
 
 A dish links with satellites at least 50 degrees high, which can be changed in Min elevation. ECC Report 271 gives 50 to 60 for OneWeb. A station links from 10 degrees, inside the 5 to 15 that OneWeb gives. That constant is in `interlink/relay_routing.py`.
 

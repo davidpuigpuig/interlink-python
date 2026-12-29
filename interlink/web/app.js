@@ -274,20 +274,9 @@ const isAll = (kind) => hasAny(kind) && simRecords.every((record) => kind.test(r
 /** Its stations serve only Starlink, so a path by cable needs every satellite shown to be one. */
 const canUseCable = () => isAll(IS_STARLINK);
 
-/** Whether the path goes as in the real OneWeb, whose satellites have no links between them: up to one, down to a station that the same one sees,
- *  and on by cable. */
+/** Whether the way down to cable is that of the real OneWeb, whose satellites have no links between them: up to one, down to a station that the
+ *  same one sees, and on by cable. Going through space is then only a theory. */
 const isRelayed = () => isAll(IS_ONEWEB) && isPin(b);
-
-const isOneWeb = (i) => !isPin(i) && IS_ONEWEB.test(simRecords[i].name);
-
-/** Whether the path would need a link between OneWeb's satellites and another, which they do not have. */
-const isCutOff = () => !isPin(a) && !isPin(b) && (isOneWeb(a) || isOneWeb(b));
-
-/** Satellites that do not pass the message on: the hidden ones, OneWeb's and, when an end is one of these, all the rest. */
-function idleSatellites() {
-  const isAlone = isOneWeb(a) || isOneWeb(b);
-  return simRecords.flatMap((record, i) => (!selected.has(record) || i !== a && i !== b && (isAlone || isOneWeb(i)) ? [i] : []));
-}
 
 /** Until someone changes it, the laser range is the one known for Starlink, and no limit for the rest. */
 function showDefaultRange() { if (rangeIsDefault) $("range").value = isAll(IS_STARLINK) ? STARLINK_RANGE_KM : ""; }
@@ -300,17 +289,16 @@ function showDefaultElevation(isOneWeb) {
   return true;
 }
 
-/** Say, very small, when the real satellites on screen do not pass messages on as the path supposes, or how OneWeb's do it. */
+/** Say, very small, when the real satellites on screen do not pass messages on as the path supposes. */
 function showTheory() {
-  const periods = simRecords.flatMap((record, i) => (selected.has(record) && !HAS_LINKS.test(record.name) && !isOneWeb(i) ? [sim.satellites[i].period_s] : []));
-  const text = isRelayed() ? "OneWeb's satellites have no links between them: each one sends the message straight down to a ground station, and it goes on by cable."
-    : isAll(IS_ONEWEB) ? "OneWeb's satellites have no links between them: each one only links with the ground."
-    : !periods.length ? simRecords.some((record, i) => selected.has(record) && isOneWeb(i)) ? "OneWeb's satellites have no links between them, so they do not pass this message on." : ""
+  const periods = simRecords.flatMap((record, i) => (selected.has(record) && !HAS_LINKS.test(record.name) ? [sim.satellites[i].period_s] : []));
+  const text = isRelayed() ? "OneWeb's satellites have no links between them, so going through space is only a theoretical exercise. Down to cable is how the real network works."
+    : isAll(IS_ONEWEB) ? "OneWeb's satellites have no links between them: hops from one to another are only a theoretical exercise."
+    : !periods.length ? ""
     : !periods.every((period) => Math.abs(period - DAY_S) < GEO_MARGIN_S) ? `Only a theoretical exercise: ${periods.length === shownCount ? "these satellites are" : "some of these satellites are"} not made to pass messages on like this.`
     : "Many satellites like these relay signals between two places, but hops from one to another are mostly theoretical.";
   $("theory").textContent = text;
   $("theory").hidden = !text;
-  $("range-field").hidden = isAll(IS_ONEWEB); // there are no hops by laser
 }
 
 /** The stations of the network on screen. With both, Starlink's, unless only OneWeb's satellites are shown. */
@@ -993,10 +981,10 @@ function directRoute(ready) {
   return end > sim.duration ? null : [{ sender: a, receiver: b, start_s: ready, end_s: end, cable_km: cableKm, isDirect: true }];
 }
 
-/** Search the paths and show them: through space, between two pins also by cable all the way and, for Starlink to a pin, down to a cable
- *  as soon as possible. Without a dish at the start the message is on the cable already, and has no reason to go up and straight down.
- *  Through space, an end without a dish goes by cable to or from a station, the one that makes the path fastest. Only Starlink has them:
- *  with the rest, every pin is supposed to have a dish, except the destination with OneWeb, which is always reached by cable. */
+/** Search the paths and show them: through space, between two pins also by cable all the way and, for Starlink and OneWeb to a pin,
+ *  down to a cable, as soon as possible with Starlink and through a single satellite with OneWeb. Without a dish at the start the message is on the cable already, and has no reason to go up and straight down.
+ *  Through space, an end without a dish goes by cable to or from a station, the one that makes the path fastest. With the rest
+ *  of the constellations, every pin is supposed to have a dish. */
 async function findPaths() {
   const [from, to, id, ready, range] = [a, b, sim.id, time, numberIn("range")];
   const cableFrom = isOnlyInternet(a), cableTo = isOnlyInternet(b) ? "any" : null, relayed = isRelayed();
@@ -1005,8 +993,9 @@ async function findPaths() {
   let space, ground = null;
   const direct = isPin(a) && isPin(b) ? directRoute(ready) : null;
   try {
-    space = isCutOff() ? null : await (relayed ? api.findRelayRoute(id, from, to, transferS(), ready, hidden) : cableFrom || cableTo ? api.findCableRoute(...ask, { cableFrom, cableTo }, hidden) : api.findRoute(...ask, idleSatellites()));
-    if (canUseCable() && isPin(b) && !cableFrom) ground = await api.findCableRoute(...ask, { cableFrom, cableTo: "first" }, hidden);
+    space = await (cableFrom || cableTo ? api.findCableRoute(...ask, { cableFrom, cableTo }, hidden) : api.findRoute(...ask, hidden));
+    if (relayed) ground = await api.findRelayRoute(id, from, to, transferS(), ready, hidden);
+    else if (canUseCable() && isPin(b) && !cableFrom) ground = await api.findCableRoute(...ask, { cableFrom, cableTo: "first" }, hidden);
   } finally {
     $("find-route").textContent = "Find path";
   }
@@ -1018,15 +1007,18 @@ async function findPaths() {
   else showWays({ space, ground, direct }, ready, range);
 }
 
+/** The end that no satellite ever rises high enough over, if there is one. */
+const blindEnd = () => [[a, sight], [b, farSight]].find(([end, seen]) => isPin(end) && seen.length && !seen.some((spans, i) => !isPin(i) && isShown(i) && spans.length))?.[0];
+
 /** Why no message arrives through space. */
 function whyNoPath(range) {
-  if (isCutOff()) return "OneWeb's satellites have no links to other satellites, so no message can go from one to another. Put a pin in To.";
-  const blind = (isRelayed() ? [[a, sight]] : [[a, sight], [b, farSight]]).find(([end, seen]) => isPin(end) && seen.length && !seen.some((spans, i) => !isPin(i) && isShown(i) && spans.length));
-  if (blind) return `${nameOf(blind[0])} never sees any of these satellites high enough in the sky in this period, so no message can go through space. Try more hours, a lower Min elevation or another group.`;
-  if (isRelayed()) return `No service: from now until the simulation ends, ${isPin(a) ? `no satellite sees both ${nameOf(a)} and a ground station` : `${nameOf(a)} sees no ground station`}.`;
-  if (isOneWeb(b)) return `${nameOf(b)} does not pass high enough over ${nameOf(a)} before the simulation ends, and no other satellite can pass the message on to it. Try more hours or another satellite.`;
+  const blind = blindEnd();
+  if (blind !== undefined) return `${nameOf(blind)} never sees any of these satellites high enough in the sky in this period, so no message can go through space. Try more hours, a lower Min elevation or another group.`;
   return `No path through space delivers the message before the simulation ends${range === null ? "" : `, with hops of ${km(range)} at most`}. A longer simulation may have one.`;
 }
+
+/** Why OneWeb takes no message down to a station now. waitS: until it does, or nothing if the simulation ends first. */
+const whyNoService = (waitS) => `No service${waitS ? " now" : ""}: ${isPin(a) ? `no satellite sees both ${nameOf(a)} and a ground station` : `${nameOf(a)} sees no ground station`}${waitS ? `. The next chance comes in ${duration(waitS)}.` : " before the simulation ends."}`;
 
 /** How long a message is held by a satellite or a pin until the next one comes into sight, in seconds. */
 const waitOf = (hops, ready) => hops.reduce((sum, hop, i) => sum + hop.start_s - (hops[i - 1]?.end_s ?? ready), 0);
@@ -1038,16 +1030,19 @@ function pingText(hops, ready) {
 }
 
 /** A button with the time of each way that was found. Pressing one shows its path and plays only that one from the start, also when it is the
- *  current one. With several, first they race each other. One that waits for satellites cannot win against a cable: it is not drawn, because
- *  they are not in place yet, and only its time is shown. */
+ *  current one. With several, first they race each other. One that waits for satellites and arrives after another that does not is not
+ *  drawn, because they are not in place yet, and only its time is shown. */
 function showWays(found, ready, range) {
   const ways = Object.keys(found).filter((way) => found[way]), arrival = (way) => found[way].at(-1).end_s;
-  const isLate = (way) => Boolean(found.direct && found[way]) && waitOf(found[way], ready) > LATE_S;
-  const messagesOf = (some) => some.map((way) => ({ name: $(`route-${way}`).querySelector("span").textContent, hops: found[way], color: WAY_COLORS[way], arrivesAt: found[way] ? arrival(way) : Infinity })).sort((one, next) => one.arrivesAt - next.arrivesAt);
+  const waits = (way) => waitOf(found[way], ready) > LATE_S;
+  const isLate = (way) => Boolean(found[way]) && waits(way) && ways.some((other) => !waits(other) && arrival(other) < arrival(way));
+  const relayed = isRelayed(), missing = ["space", ...(relayed ? ["ground"] : [])].filter((way) => !found[way]);
+  $("route-space").querySelector("span").textContent = relayed ? "Through space (theory)" : "Through space";
+  const messagesOf = (some) => some.map((way) => ({ isService: relayed && way === "ground", name: relayed && way === "space" ? "Space (theory)" : $(`route-${way}`).querySelector("span").textContent, hops: found[way], color: WAY_COLORS[way], arrivesAt: found[way] ? arrival(way) : Infinity })).sort((one, next) => one.arrivesAt - next.arrivesAt);
   const choose = (way, { isRace = false } = {}) => {
     for (const each of ways) $(`route-${each}`).setAttribute("aria-pressed", each === way);
     messages = messagesOf(isRace ? ways.filter((each) => !isLate(each)) : [way]);
-    latecomers = messagesOf(!isRace ? [] : found.space ? ways.filter(isLate) : [...ways.filter(isLate), "space"]);
+    latecomers = messagesOf(isRace ? [...ways.filter(isLate), ...missing] : []);
     showRoute(found[way], ways.filter((each) => each !== way && !isLate(each)).map((each) => found[each]), ready);
   };
   foundHops = ways.flatMap((way) => found[way]);
@@ -1065,12 +1060,13 @@ function showWays(found, ready, range) {
   $("route-choice").classList.toggle("many", areMany);
   $("route-choice").append(...(areMany ? ways.toSorted((one, next) => arrival(one) - arrival(next)) : ways).map((way) => $(`route-${way}`))); // a list of many goes by time
   $("route-choice").hidden = false;
-  const gap = second ? arrival(second) - arrival(fastest) : 0, tellsMore = !found.space || isLate("space");
-  $("route-note").textContent = !found.space ? whyNoPath(range)
-    : isLate("space") && isRelayed() ? `No service now: no satellite sees both ${nameOf(a)} and a ground station. The next one comes in ${duration(waitOf(found.space, ready))}, so the cable wins.`
-    : isLate("space") ? `The cable wins. Through space, the message waits ${duration(waitOf(found.space, ready))} for satellites to come into sight.`
-    : `${gap === 0 ? "Both arrive at the same time" : `${{ space: "Going through space", ground: "Going down", direct: "The cable" }[fastest]} is ${duration(gap)} faster`}.`;
-  $("route-note").hidden = !tellsMore && ways.length !== 2; // the list of three says it all
+  const gap = second ? arrival(second) - arrival(fastest) : 0, isBlind = missing.includes("space") && blindEnd() === a; // then nothing goes up
+  const troubles = [
+    missing.includes("space") ? whyNoPath(range) : isLate("space") ? `${fastest === "direct" ? "The cable wins. " : ""}Through space, the message waits ${duration(waitOf(found.space, ready))} for satellites to come into sight.` : "",
+    !relayed || isBlind ? "" : !found.ground ? whyNoService() : isLate("ground") ? whyNoService(waitOf(found.ground, ready)) : "",
+  ].filter(Boolean);
+  $("route-note").textContent = troubles.join(" ") || `${gap === 0 ? "Both arrive at the same time" : `${{ space: "Going through space", ground: "Going down", direct: "The cable" }[fastest]} is ${duration(gap)} faster`}.`;
+  $("route-note").hidden = !troubles.length && ways.length !== 2; // the list of three says it all
   choose(fastest, { isRace: true });
 }
 
@@ -1170,7 +1166,7 @@ function landMessages(before) {
     if (!isFirst && tiesFirst(message)) { arrivals.landQuietly(message); continue; }
     const result = areMany && !isFirst ? "" : isFirst ? " wins" : " loses"; // with many, the difference alone says it, in one line
     arrivals.land(message, {
-      title: isFirst && isTie ? "Tie" : second ? `${message.name}${result}` : "", time: areMany && !isFirst ? "" : never(message) ? (isRelayed() ? "No service" : "No path") : duration(message.arrivesAt - sentAt), gap: isFirst || isLate && !areMany ? "" : never(message) ? (isRelayed() ? "no service" : "no path") : `+${gapOf(message)}`,
+      title: isFirst && isTie ? "Tie" : second ? `${message.name}${result}` : "", time: areMany && !isFirst ? "" : never(message) ? (message.isService ? "No service" : "No path") : duration(message.arrivesAt - sentAt), gap: isFirst || isLate && !areMany ? "" : never(message) ? (message.isService ? "no service" : "no path") : `+${gapOf(message)}`,
       color: isFirst && isTie ? "" : COLORS[message.color], isLate,
     });
   }
