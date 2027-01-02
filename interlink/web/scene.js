@@ -170,7 +170,8 @@ const FILL = 1.3; // with fits, the height of the view at a zoom of 1 over the f
 const STAGES = { // low: the Earth is a horizon under the title. open: the panels are there, and what is simulated is drawn
   title: { low: 1, open: 0 }, plain: { low: 0, open: 0 }, simulation: { low: 0, open: 1 },
 };
-const GLIDE_MS = 2000, NEARLY = 0.9; // of the way
+const GLIDE_MS = 2400; // as --glide in style.css
+const NEARLY = 0.9; // of the way
 const STILL_S = 0.05; // in this time a satellite moves about 400 m, which cannot be seen. Slow motion takes many frames for it
 const LONGEST_FRAME_MS = 50; // a frame that takes longer delays a movement instead of making it jump
 const PATH_FILL = 0.22; // how much of the room for the globe a short path takes, from its middle to its farthest place
@@ -258,7 +259,7 @@ export class OrbitScene {
 
   #moveGlide(elapsed) {
     const { before, from, to, isInstant } = this.glide, { stage } = this;
-    const progress = isInstant ? 1 : Math.min(this.glide.elapsed / GLIDE_MS, 1), eased = progress < 0.5 ? 4 * progress ** 3 : 1 - 4 * (1 - progress) ** 3;
+    const progress = isInstant ? 1 : Math.min(this.glide.elapsed / GLIDE_MS, 1), eased = THREE.MathUtils.smootherstep(progress, 0, 1); // it neither starts, turns to slowing down nor stops with a jolt
     this.glide.elapsed += elapsed;
     this.glide.eased = eased;
     for (const key of ["low", "open"]) this.now[key] = before[key] + (stage[key] - before[key]) * eased;
@@ -267,10 +268,7 @@ export class OrbitScene {
       const length = from.length() * (to.length() / from.length()) ** eased;
       this.camera.position.copy(turnTowards(from.clone().normalize(), to.clone().normalize(), eased)).setLength(length);
     }
-    if (progress === 1) {
-      this.glide = null;
-      if (stage.open) this.arePinsComing = false;
-    }
+    this.glide.isOver = progress === 1;
   }
 
   #addSky() {
@@ -596,7 +594,11 @@ export class OrbitScene {
       if (!isStill || links !== this.drawnLinks) this.#drawThinLinks(links);
       this.#drawBoldLinks(bold);
       this.#moveMessages(messages);
-      if (messages.length && this.following) this.#turnToMessages(elapsed);
+      if (messages.length && this.following && this.stage.open) this.#turnToMessages(elapsed); // not before the opening, which would then start in two steps
+    }
+    if (this.glide?.isOver) { // only now, or the turn to the messages would count twice in this frame
+      this.glide = null;
+      if (this.stage.open) this.arePinsComing = false;
     }
     this.camera.lookAt(this.controls.target);
     this.camera.updateMatrixWorld();

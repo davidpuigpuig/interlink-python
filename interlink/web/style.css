@@ -325,7 +325,7 @@ dialog::backdrop { background: var(--shade); }
 
 @media (max-width: 1000px) {
   /* The page does not scroll: the globe is always in view, between the bar and the deck. */
-  body { --bar: 56px; --glide: 2s cubic-bezier(.65, 0, .35, 1); } /* as the globe's in scene.js, so that all moves as one */
+  body { --bar: 56px; --glide: 2.4s cubic-bezier(.5, 0, .5, 1); } /* as the globe's in scene.js, so that all moves as one */
   html, body { overscroll-behavior: none; } /* pulling down would load the page again, and lose the simulation */
   #stage { position: absolute; inset: var(--bar) 0 auto; height: calc(100dvh - var(--bar)); }
   #code { position: fixed; right: 14px; bottom: 20px; margin: 0; } /* level with the info icon */
@@ -375,7 +375,7 @@ dialog::backdrop { background: var(--shade); }
   #tabs { display: flex; width: 100%; overflow-x: clip; pointer-events: none; } #tabs button { pointer-events: auto; }
   #tabs #open-warnings { margin-left: auto; border: 1px solid var(--hair); border-right: 0; border-radius: var(--r-pop) 0 0 var(--r-pop); } #warning-count { left: auto; right: calc(100% - 10px); } #warnings { max-width: min(340px, calc(100vw - 110px)); } /* clear of both tabs */
   /* While From and To is in view, the time in a thin strip between both tabs. It waits under the edge of the deck, which it follows as the tabs do, and comes out with the swipe: see deck.js. */
-  #mini-time { position: fixed; inset: auto 12px -42px 54px; z-index: 1; height: 42px; display: flex; align-items: center; padding-right: 6px; translate: 0 calc(-1 * var(--low, 0px)); transition: translate var(--glide), opacity .3s 2s; }
+  #mini-time { position: fixed; inset: auto 12px -42px 54px; z-index: 1; height: 42px; display: flex; align-items: center; padding-right: 6px; translate: 0 calc(-1 * var(--low, 0px)); transition: translate var(--glide), opacity .3s 2.4s; }
   body:has(#open-warnings:not([hidden])) #mini-time { right: 64px; } body:has(#timeline[hidden]) #mini-time { display: none; } .is-opening #mini-time { translate: 0; opacity: 0; transition: none; }
   #mini-time::before { content: ""; position: absolute; inset: 6px 0; z-index: -1; border-radius: var(--r-pop); background: #08161bb3; }
   #mini-play { flex: none; padding: 6px 10px; border: 0; background: none; } #mini-time .line { flex: 1; min-width: 0; height: 100%; display: grid; align-items: center; }
