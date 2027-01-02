@@ -83,6 +83,7 @@ let slowed = null;         // while the path plays at its own pace: {pauses, lim
 let keepsSpeed = false;    // the user chose another speed on the path, so it does not slow down until the next time
 let isHeld = false;        // the user holds the slider, so the time does not run
 let time = 0, playing = false, lastFrame = null, lastDetail = 0, shownTime = null;
+let searches = 0;          // searches of a path on their way. The time waits for them, because the message leaves when Find path is pressed
 let recorder = null;
 let groupNames = {};        // of CelesTrak, by id
 const groupRecords = new Map(); // the records of each group downloaded, by id
@@ -1018,11 +1019,13 @@ async function findPaths() {
   $("find-route").textContent = "Searching";
   let space, ground = null;
   const direct = isPin(a) && isPin(b) ? directRoute(ready) : null;
+  searches++;
   try {
     space = await (cableFrom || cableTo ? api.findCableRoute(...ask, { cableFrom, cableTo }, hidden) : api.findRoute(...ask, hidden));
     if (relayed) ground = await api.findRelayRoute(id, from, to, transferS(), ready, hidden);
     else if (canUseCable() && isPin(b) && !cableFrom) ground = await api.findCableRoute(...ask, { cableFrom, cableTo: "first" }, hidden);
   } finally {
+    searches--;
     $("find-route").textContent = "Find path";
   }
   if (sim.id !== id || a !== from || b !== to) return;
@@ -1297,7 +1300,7 @@ function frame(now) {
   if (!sim) { scene.draw(0, { links: [], bold: [] }); return; }
   view.move(now);
   if (!isOnPath()) { keepsSpeed = false; speedUp(); }
-  const isWaiting = progress !== "" || (scene.isFarOff && route !== null) || view.isZoomingOut; // the message leaves when the view is nearly there, and the time bar zooms out with the time still
+  const isWaiting = progress !== "" || searches > 0 || (scene.isFarOff && route !== null) || view.isZoomingOut; // the message leaves when the view is nearly there, and the time bar zooms out with the time still
   if (playing && !isHeld && !isWaiting) {
     const before = time;
     advance(elapsed);
