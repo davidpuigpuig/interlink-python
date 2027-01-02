@@ -614,15 +614,18 @@ async function completeEnds(simulation, count, [first, second]) {
 /** chooseEnds(records) gives the indices of both ends, or -1 for one to be filled in. Pins come after the records. */
 async function run({ chooseEnds = currentEnds } = {}) {
   const satellites = listed.filter((record) => selected.has(record));
-  let result, ends, lastEnds, first, second;
+  let result, ends, lastEnds, first, second, shownPercent;
   const isFirst = progress !== "";
   try {
     result = await api.runSimulation({
       satellites, start: `${startMinute()}+00:00`,
       hours: Number($("hours").value), step_s: Number($("step").value), margin_km: Number($("margin").value),
     }, (done) => {
-      tellRun(`Calculating ${Math.round(100 * done)}%`);
-      if (isFirst) tellProgress(`${CALCULATING}, ${Math.round(100 * done)}%`);
+      const percent = Math.round(100 * done);
+      if (percent === shownPercent) return; // it comes several times per frame
+      shownPercent = percent;
+      tellRun(`Calculating ${percent}%`);
+      if (isFirst) tellProgress(`${CALCULATING}, ${percent}%`);
     });
     const count = result.satellites.length, excluded = new Set(result.excluded.map(({ index }) => index));
     lastEnds = { From: simRecords[a], To: simRecords[b] };
@@ -1297,7 +1300,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const elapsed = lastFrame === null ? 0 : Math.min((now - lastFrame) / 1000, 0.1);
   lastFrame = now;
-  if (!sim) { scene.draw(0, { links: [], bold: [] }); return; }
+  if (!sim) { scene.draw(now, 0, { links: [], bold: [] }); return; }
   view.move(now);
   if (!isOnPath()) { keepsSpeed = false; speedUp(); }
   const isWaiting = progress !== "" || searches > 0 || (scene.isFarOff && route !== null) || view.isZoomingOut; // the message leaves when the view is nearly there, and the time bar zooms out with the time still
@@ -1314,12 +1317,12 @@ function frame(now) {
   }
   if (isDue && areEndsShown) showDetails();
   if (isDue) lastDetail = now;
-  if (!areEndsShown) { scene.draw(time, { a: null, b: null, links: [], bold: [] }); return; }
+  if (!areEndsShown) { scene.draw(now, time, { a: null, b: null, links: [], bold: [] }); return; }
   const active = routeActive(), isRace = messages.length > 1;
   const bold = active
     ? [...otherRoutes.flat().map((hop) => (isRace ? litHop(hop) : boldHop(hop, "unused", "unused"))), ...route.map(litHop)]
     : pair && isShown(a) && isShown(b) ? [{ a, b, color: isOpen(sight[b]) ? "open" : "blocked" }] : []; // a replacement is on its way
-  scene.draw(time, { a: isShown(a) ? a : null, b: isShown(b) ? b : null, links, bold, lit: isLarge() || isPin(a) ? [...inSight, ...farInSight] : [], messages: active ? messages.map(placeOf) : [], named: active && !arrivals.areShown ? [...route, ...(isRace ? otherRoutes.flat().filter((hop) => hop.cable_km) : [])].flatMap((hop) => [hop.sender, hop.receiver]) : [], unnamed: arrivals.areShown ? [route[0].sender, route.at(-1).receiver] : [] }); // the names would cross the times that float up
+  scene.draw(now, time, { a: isShown(a) ? a : null, b: isShown(b) ? b : null, links, bold, lit: isLarge() || isPin(a) ? [...inSight, ...farInSight] : [], messages: active ? messages.map(placeOf) : [], named: active && !arrivals.areShown ? [...route, ...(isRace ? otherRoutes.flat().filter((hop) => hop.cable_km) : [])].flatMap((hop) => [hop.sender, hop.receiver]) : [], unnamed: arrivals.areShown ? [route[0].sender, route.at(-1).receiver] : [] }); // the names would cross the times that float up
   if (messages.length) arrivals.moveTo(scene.onScreen(route.at(-1).receiver));
 }
 

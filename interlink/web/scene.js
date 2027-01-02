@@ -2,11 +2,11 @@
 // Distances are in Earth radii. The frame is inertial: orbits stay put and the Earth turns.
 
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { DAY_MAP, NIGHT_MAP } from "./assets.js";
+import { GlobeControls } from "./globe-controls.js";
 
 const KM = 1 / 6378;
 const TRAIL_POINTS = 48;
@@ -195,9 +195,7 @@ export class OrbitScene {
     this.scene.background = new THREE.Color("#03090c");
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.01, 400);
     this.camera.position.copy(HOME);
-    this.controls = new OrbitControls(this.camera, this.canvas);
-    this.controls.enableDamping = true;
-    this.controls.enablePan = false;
+    this.controls = new GlobeControls(this.camera, this.canvas);
     this.controls.minDistance = 1.3;
     this.controls.maxDistance = 60;
     this.viewHeight = { value: 1 }; // in pixels
@@ -429,7 +427,7 @@ export class OrbitScene {
     });
     this.canvas.addEventListener("pointermove", (event) => {
       if (this.onPlace) return;
-      this.hovered = event.buttons ? null : this.#pointAt(event);
+      this.hovered = event.buttons || this.controls.isTurning ? null : this.#pointAt(event); // while it turns, names would flash by
       this.canvas.style.cursor = this.hovered === null ? "grab" : "pointer";
     });
     this.canvas.addEventListener("pointerleave", () => (this.hovered = null));
@@ -570,13 +568,14 @@ export class OrbitScene {
     for (const { onEarth, world } of [...this.pins, ...this.stations]) world.copy(onEarth).applyAxisAngle(this.earth.up, this.earth.rotation.y);
   }
 
-  /** links: [{a, b, open}], bold: [{a, b, color, cable}], messages: up to three, [{from, to, progress, cable, color, landing}].
+  /** now: when the frame started, as requestAnimationFrame gives it. time: of the simulation, in seconds.
+   *  links: [{a, b, open}], bold: [{a, b, color, cable}], messages: up to three, [{from, to, progress, cable, color, landing}].
    *  A cable follows the ground. landing goes from 0 to 1 while a message fades into its destination. named: the satellites and stations of the path, which get a label. unnamed: those that have none for now.
    *  lit: satellites to mark as in sight. All are indices of satellites or pins; a or b is null when hidden. */
-  draw(time, { a, b, links, bold, lit = [], messages = [], named = [], unnamed = [] }) {
-    const now = performance.now(), elapsed = Math.min(now - (this.drawnAt ?? now), LONGEST_FRAME_MS);
+  draw(now, time, { a, b, links, bold, lit = [], messages = [], named = [], unnamed = [] }) {
+    const elapsed = Math.min(now - (this.drawnAt ?? now), LONGEST_FRAME_MS);
     this.drawnAt = now;
-    this.controls.update();
+    this.controls.advance(elapsed);
     if (this.titleBottomNow !== this.titleBottom) this.#followTitle(elapsed);
     if (this.glide) this.#moveGlide(elapsed);
     this.pinReveal.value = this.arePinsComing ? this.reveal.value : 1;
