@@ -141,6 +141,30 @@ async function attempt(button, action) {
   try { await action(); } catch (error) { notify(error.message, { isError: true }); } finally { if (button) button.disabled = false; }
 }
 
+let runs = 0;              // simulations on their way
+let runText = "";          // how the latest of them is going
+
+/** Run simulation cannot be pressed while satellites download or a simulation is on its way, and it says which. */
+function showRun() {
+  const isDownloading = Boolean(groupList?.isLoading || opening?.isDownloading);
+  $("run").disabled = runs > 0 || isDownloading;
+  $("run").textContent = runs > 0 ? runText : isDownloading ? "Downloading" : "Run simulation";
+}
+
+function tellRun(text) {
+  runText = text;
+  showRun();
+}
+
+/** Run an action with a simulation in it, as attempt does. */
+async function attemptRun(action) {
+  runs++;
+  tellRun("Calculating");
+  await attempt(null, action);
+  runs--;
+  showRun();
+}
+
 const element = (tag, text, className = "") => Object.assign(document.createElement(tag), { textContent: text, className });
 const km = (value) => `${Math.round(value).toLocaleString("en")} km`;
 const clockAt = (seconds) => new Date(sim.startMs + seconds * 1000).toISOString();
@@ -197,6 +221,7 @@ const timelineWindow = new TimelineWindow({
 function showList(options) {
   list.show(others.rows(listed, endItems()), options);
   groupList.show(!listed.length);
+  showRun();
   $("list-tools").hidden = $("expand-list").hidden = !listed.length;
   if (!listed.length) {
     showWarnings([]);
@@ -361,7 +386,7 @@ const nextProgress = () => (selected.size >= 2 && !areEndsShown ? CALCULATING : 
 
 function runIfPossible(options) {
   if (selected.size < 2) notify("Select at least two satellites to run a simulation.", { passing: true });
-  else attempt($("run"), () => run(options));
+  else attemptRun(() => run(options));
 }
 
 // ---------- files
@@ -462,9 +487,10 @@ async function reveal() {
 
 /** Load the satellites of a shared path or the example, simulate them from now with its settings, and find the path at the start. */
 async function openPath(shared) {
-  const own = opening = {}, isCurrent = () => opening === own; // the user can start something else meanwhile
+  const own = opening = { isDownloading: true }, isCurrent = () => opening === own; // the user can start something else meanwhile
   notify("");
   openPanel(false);
+  showRun();
   try {
     for (const { group } of shared.parts) {
       if (groupRecords.has(group)) continue;
@@ -475,6 +501,7 @@ async function openPath(shared) {
   } catch (error) {
     if (!isCurrent()) return;
     opening = null;
+    showRun();
     pathToOpen = shared;
     progress = "";
     showWelcome(error.message);
@@ -490,9 +517,10 @@ async function openPath(shared) {
   await changePins(withCities(shared.pins.map((pin) => ({ ...pin, selected: true }))));
   if (!isCurrent()) return;
   if (!sim) scene.setPins([]); // they come in with the satellites, already in their colours
+  own.isDownloading = false;
   [listed, selected] = [satellites, new Set(satellites)];
   showList();
-  await attempt($("run"), async () => {
+  await attemptRun(async () => {
     let areBothHere = true;
     try {
       if (satellites.length < 2) throw new Error("The satellites of this link are no longer in CelesTrak.");
@@ -587,13 +615,12 @@ async function run({ chooseEnds = currentEnds } = {}) {
   const satellites = listed.filter((record) => selected.has(record));
   let result, ends, lastEnds, first, second;
   const isFirst = progress !== "";
-  $("run").textContent = "Calculating";
   try {
     result = await api.runSimulation({
       satellites, start: `${startMinute()}+00:00`,
       hours: Number($("hours").value), step_s: Number($("step").value), margin_km: Number($("margin").value),
     }, (done) => {
-      $("run").textContent = `Calculating ${Math.round(100 * done)}%`;
+      tellRun(`Calculating ${Math.round(100 * done)}%`);
       if (isFirst) tellProgress(`${CALCULATING}, ${Math.round(100 * done)}%`);
     });
     const count = result.satellites.length, excluded = new Set(result.excluded.map(({ index }) => index));
@@ -604,7 +631,6 @@ async function run({ chooseEnds = currentEnds } = {}) {
     [first, second] = await completeEnds(result, count, wanted);
     ends = await loadEnds(result, first, second);
   } finally {
-    $("run").textContent = "Run simulation";
     if (isFirst && !ends) tellProgress(""); // it failed, and says why at the top
   }
   const leftOut = new Set(result.excluded.map(({ index }) => index));
@@ -1366,7 +1392,7 @@ $("simulation-file").addEventListener("change", () => attempt(null, async () => 
 }));
 $("elevation").addEventListener("change", () => { elevationIsDefault = false; changePins(listedPins); });
 $("now").addEventListener("click", () => (startField.date = new Date()));
-$("setup").addEventListener("submit", (event) => { event.preventDefault(); attempt($("run"), () => run()); });
+$("setup").addEventListener("submit", (event) => { event.preventDefault(); attemptRun(() => run()); });
 $("swap").addEventListener("click", () => choosePair(b, a));
 $("find-route").addEventListener("click", () => attempt($("find-route"), async () => { await findPaths(); showInDeck($("find-route")); }));
 $("copy-link").addEventListener("click", () => attempt($("copy-link"), copyLink));
@@ -1408,7 +1434,7 @@ attempt(null, async () => {
   useNetwork(network);
   groupNames = sources.groups;
   picker = new Picker({ groups: sources.groups, loadGroup, parseTle: api.parseTle, onAdd: addToList });
-  groupList = new GroupList({ groups: sources.groups, loadGroup, onLoad: addToList });
+  groupList = new GroupList({ groups: sources.groups, loadGroup, onLoad: addToList, onChange: showRun });
   startField.date = new Date();
   groundList.show();
   showList();

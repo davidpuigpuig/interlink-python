@@ -5,9 +5,11 @@ const $ = (id) => document.getElementById(id);
 export class GroupList {
   #current = null; // the last group asked for; only that one is added
 
-  /** loadGroup(id) returns records. onLoad(records) receives those of the group that was chosen. */
-  constructor({ groups, loadGroup, onLoad }) {
-    Object.assign(this, { groups, loadGroup, onLoad });
+  isLoading = false;
+
+  /** loadGroup(id) returns records. onLoad(records) receives those of the group that was chosen. onChange() tells that isLoading may be another. */
+  constructor({ groups, loadGroup, onLoad, onChange }) {
+    Object.assign(this, { groups, loadGroup, onLoad, onChange });
     this.buttons = new Map(Object.entries(groups).map(([id, name]) => {
       const button = Object.assign(document.createElement("button"), { type: "button", textContent: name });
       button.addEventListener("click", () => this.#load(id));
@@ -40,5 +42,7 @@ export class GroupList {
     $("group-message").textContent = message;
     $("group-message").classList.toggle("failed", failed);
     $("group-retry").hidden = !failed;
+    this.isLoading = id !== null && !failed;
+    this.onChange();
   }
 }
